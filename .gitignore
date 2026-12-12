@@ -1,58 +1,22 @@
-# Build folders
+# Build outputs
 bin/
 obj/
-
-# Visual Studio
-.vs/
+publish/
+[Dd]ebug/
+[Rr]elease/
 *.user
 *.suo
 
-# VS Code
+# IDE
+.vs/
 .vscode/
-
-# Publish output
-publish/
-
-# Logs
-*.log
-
-# Operating System
-Thumbs.db
-Desktop.ini
-.DS_Store
-
-# Rider
 .idea/
 
-# Local secrets
-secrets.json
-
-# Test results
-TestResults/
-
-# Coverage
-coverage/
-
-# Temporary files
-*.tmp
-*.temp
-
-# Backup files
+# Backup / data
+*.backup
+*.bacpac
 *.bak
 
-# NuGet packages
-packages/
-
-# Local database backups
-Backups/
-DatabaseBackups/
-
-# Exported reports
-Exports/
-
-# Temporary uploads
-Uploads/
-
-# AI temporary output
-AIOutput/
-Temp/
+# OS
+Thumbs.db
+.DS_Store
