@@ -22,6 +22,60 @@ namespace Chandanala.ERP.Web.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Masters.Entities.PackType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PackTypes");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Masters.Entities.UnitOfMeasure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Symbol")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("UnitOfMeasures");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Web.Models.AuditLog", b =>
                 {
                     b.Property<int>("Id")
@@ -128,6 +182,32 @@ namespace Chandanala.ERP.Web.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Batches");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Web.Models.Bill", b =>
+                {
+                    b.Property<int>("BillId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("BillId"));
+
+                    b.Property<string>("PaymentMode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("TotalSavings")
+                        .HasColumnType("numeric");
+
+                    b.Property<DateTime>("TransactionDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BillId");
+
+                    b.ToTable("Bills");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Web.Models.Manufacturer", b =>
@@ -331,9 +411,9 @@ namespace Chandanala.ERP.Web.Migrations
                     b.HasIndex("BrandName")
                         .HasDatabaseName("IX_Medicines_BrandName");
 
-                    b.HasIndex("BrandName", "Strength")
+                    b.HasIndex("BrandName", "ManufacturerName")
                         .IsUnique()
-                        .HasDatabaseName("IX_Medicines_BrandName_Strength_Unique")
+                        .HasDatabaseName("IX_Medicines_BrandName_ManufacturerName_Unique")
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Medicines");
@@ -362,7 +442,12 @@ namespace Chandanala.ERP.Web.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<long?>("RoleId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
 
                     b.ToTable("Permissions");
                 });
@@ -1106,6 +1191,56 @@ namespace Chandanala.ERP.Web.Migrations
                     b.ToTable("UserRoles");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Web.Modules.MasterData.DosageForms.Models.DosageForm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("Name");
+
+                    b.ToTable("DosageForms", (string)null);
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Web.Models.Batch", b =>
                 {
                     b.HasOne("Chandanala.ERP.Web.Models.Medicine", null)
@@ -1113,6 +1248,13 @@ namespace Chandanala.ERP.Web.Migrations
                         .HasForeignKey("MedicineId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Web.Models.Permission", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Web.Models.Role", null)
+                        .WithMany("Permissions")
+                        .HasForeignKey("RoleId");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Web.Models.Purchase", b =>
@@ -1225,6 +1367,11 @@ namespace Chandanala.ERP.Web.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Web.Models.Role", b =>
+                {
+                    b.Navigation("Permissions");
                 });
 #pragma warning restore 612, 618
         }
