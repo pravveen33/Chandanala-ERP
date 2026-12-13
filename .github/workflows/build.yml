@@ -1,4 +1,4 @@
-nname: Build
+name: Build
 
 on:
   push:
@@ -22,10 +22,10 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restore
-        run: dotnet restore "CHANDANALA CORE.slnx"
+        run: dotnet restore "CHANDANALA-CORE.slnx"
 
       - name: Build
-        run: dotnet build "CHANDANALA CORE.slnx" --configuration Release --no-restore
+        run: dotnet build "CHANDANALA-CORE.slnx" --configuration Release --no-restore
 
       - name: Publish Web
         run: dotnet publish ./src/Chandanala.ERP.Web/Chandanala.ERP.Web.csproj --configuration Release --output ./publish --no-build

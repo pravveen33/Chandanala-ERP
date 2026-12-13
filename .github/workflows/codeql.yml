@@ -1,4 +1,4 @@
-﻿name: CodeQL
+name: CodeQL
 
 on:
   push:
@@ -44,10 +44,10 @@ jobs:
           languages: ${{ matrix.language }}
 
       - name: Restore
-        run: dotnet restore "CHANDANALA CORE.slnx"
+        run: dotnet restore "CHANDANALA-CORE.slnx"
 
       - name: Build
-        run: dotnet build "CHANDANALA CORE.slnx" --configuration Release --no-restore
+        run: dotnet build "CHANDANALA-CORE.slnx" --configuration Release --no-restore
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3
