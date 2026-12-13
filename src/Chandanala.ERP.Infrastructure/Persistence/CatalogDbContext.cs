@@ -21,6 +21,7 @@ public sealed class CatalogDbContext : DbContext, ICatalogDbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasDefaultSchema("catalog");
         var catalogNamespace = typeof(Medicine).Namespace;
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(CatalogDbContext).Assembly,

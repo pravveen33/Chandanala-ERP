@@ -54,7 +54,7 @@ public sealed class DbContextModelIsolationTests
         Assert.DoesNotContain("PackSizes", snapshotTableNames);
     }
     [Fact]
-    public void CatalogDbContext_ContainsOnlyCatalogEntities_AndExcludesCoreEntities()
+    public void CatalogDbContext_ContainsOnlyCatalogEntities_InCatalogSchema()
     {
         var options = new DbContextOptionsBuilder<CatalogDbContext>()
             .UseNpgsql(DummyConnectionString)
@@ -75,5 +75,28 @@ public sealed class DbContextModelIsolationTests
         Assert.Contains(typeof(MedicineBatch), entityTypes);
         Assert.DoesNotContain(typeof(Customer), entityTypes);
         Assert.DoesNotContain(typeof(MedicineKnowledge), entityTypes);
+        Assert.All(context.Model.GetEntityTypes(), e => Assert.Equal("catalog", e.GetSchema()));
+    }
+    [Fact]
+    public void CatalogDbContextModelSnapshot_ContainsOnlyCatalogEntities_InCatalogSchema()
+    {
+        var options = new DbContextOptionsBuilder<CatalogDbContext>()
+            .UseNpgsql(DummyConnectionString)
+            .Options;
+        using var context = new CatalogDbContext(options);
+        var migrationsAssembly = context.GetService<IMigrationsAssembly>();
+        Assert.NotNull(migrationsAssembly.ModelSnapshot);
+        var snapshotEntityNames = migrationsAssembly.ModelSnapshot!.Model.GetEntityTypes()
+            .Select(e => e.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains(typeof(Medicine).FullName!, snapshotEntityNames);
+        Assert.Contains(typeof(PackType).FullName!, snapshotEntityNames);
+        Assert.Contains(typeof(UnitOfMeasure).FullName!, snapshotEntityNames);
+        Assert.Contains(typeof(MedicineBatch).FullName!, snapshotEntityNames);
+        Assert.DoesNotContain(typeof(Customer).FullName!, snapshotEntityNames);
+        Assert.DoesNotContain(typeof(MedicineKnowledge).FullName!, snapshotEntityNames);
+        Assert.All(
+            migrationsAssembly.ModelSnapshot!.Model.GetEntityTypes(),
+            e => Assert.Equal("catalog", e.GetSchema()));
     }
 }
