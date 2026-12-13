@@ -34,13 +34,24 @@ public sealed class DbContextModelIsolationTests
         using var context = new CoreDbContext(options);
         var migrationsAssembly = context.GetService<IMigrationsAssembly>();
         Assert.NotNull(migrationsAssembly.ModelSnapshot);
-        var snapshotEntityTypes = migrationsAssembly.ModelSnapshot!.Model.GetEntityTypes()
-            .Select(e => e.ClrType)
-            .ToHashSet();
-        Assert.Contains(typeof(Customer), snapshotEntityTypes);
-        Assert.Contains(typeof(MedicineKnowledge), snapshotEntityTypes);
-        var catalogNamespace = typeof(Medicine).Namespace;
-        Assert.DoesNotContain(snapshotEntityTypes, t => t.Namespace == catalogNamespace);
+        var snapshotEntityNames = migrationsAssembly.ModelSnapshot!.Model.GetEntityTypes()
+            .Select(e => e.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains(typeof(Customer).FullName!, snapshotEntityNames);
+        Assert.Contains(typeof(MedicineKnowledge).FullName!, snapshotEntityNames);
+        var catalogPrefix = typeof(Medicine).Namespace + ".";
+        Assert.DoesNotContain(
+            snapshotEntityNames,
+            name => name.StartsWith(catalogPrefix, StringComparison.Ordinal));
+        var snapshotTableNames = migrationsAssembly.ModelSnapshot!.Model.GetEntityTypes()
+            .Select(e => e.GetTableName())
+            .Where(table => table is not null)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Contains("Customers", snapshotTableNames);
+        Assert.Contains("MedicineKnowledge", snapshotTableNames);
+        Assert.DoesNotContain("Medicines", snapshotTableNames);
+        Assert.DoesNotContain("Category", snapshotTableNames);
+        Assert.DoesNotContain("PackSizes", snapshotTableNames);
     }
     [Fact]
     public void CatalogDbContext_ContainsOnlyCatalogEntities_AndExcludesCoreEntities()
