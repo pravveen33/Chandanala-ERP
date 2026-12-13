@@ -30,7 +30,8 @@ namespace Chandanala.ERP.Web.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("integer");
@@ -40,11 +41,15 @@ namespace Chandanala.ERP.Web.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("PackTypes");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PackTypes", (string)null);
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Masters.Entities.UnitOfMeasure", b =>
@@ -55,7 +60,8 @@ namespace Chandanala.ERP.Web.Migrations
 
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("integer");
@@ -65,15 +71,20 @@ namespace Chandanala.ERP.Web.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Symbol")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
 
-                    b.ToTable("UnitOfMeasures");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("UnitOfMeasures", (string)null);
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Web.Models.AuditLog", b =>

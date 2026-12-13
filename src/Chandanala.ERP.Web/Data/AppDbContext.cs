@@ -82,6 +82,8 @@ public class AppDbContext : DbContext
 
         modelBuilder.ApplyConfiguration(new BatchConfiguration());
         modelBuilder.ApplyConfiguration(new DosageFormConfiguration());
+        modelBuilder.ApplyConfiguration(new Chandanala.ERP.Infrastructure.Persistence.Configurations.PackTypeConfiguration());
+        modelBuilder.ApplyConfiguration(new Chandanala.ERP.Infrastructure.Persistence.Configurations.UnitOfMeasureConfiguration());
 
         // ----- Supplier -----
          modelBuilder.Entity<Supplier>(entity =>
