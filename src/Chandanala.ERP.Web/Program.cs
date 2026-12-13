@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Medicines.Services;
+using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence;
@@ -85,6 +85,8 @@ else
 }
 app.UseHttpsRedirection();
 app.UseAntiforgery();
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

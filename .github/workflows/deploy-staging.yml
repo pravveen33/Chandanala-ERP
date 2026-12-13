@@ -7,7 +7,7 @@ on:
 
 env:
   DOTNET_VERSION: '10.0.x'
-  SOLUTION_PATH: 'CHANDANALA-CORE.sln'
+  SOLUTION_PATH: 'CHANDANALA-CORE.slnx'
   WEB_PROJECT_PATH: 'src/Chandanala.ERP.Web/Chandanala.ERP.Web.csproj'
   PUBLISH_DIR: './publish'
 
