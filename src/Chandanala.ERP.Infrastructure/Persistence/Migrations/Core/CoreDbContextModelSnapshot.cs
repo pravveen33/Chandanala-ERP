@@ -5,7 +5,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
+
 #nullable disable
+
 namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Core
 {
     [DbContext(typeof(CoreDbContext))]
@@ -17,162 +19,215 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Core
             modelBuilder
                 .HasAnnotation("ProductVersion", "10.0.9")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
+
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Customers.Entities.Customer", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedOn")
                         .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("CustomerCode")
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
                     b.HasKey("Id");
+
                     b.HasIndex("CustomerCode")
                         .IsUnique();
+
                     b.ToTable("Customers", (string)null);
                 });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.MedicineKnowledge.Entities.MedicineKnowledge", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
                     b.Property<string>("BrandName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
                     b.Property<DateTime>("CreatedOnUtc")
                         .HasColumnType("timestamp without time zone");
+
                     b.Property<string>("DosageForm")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
                     b.Property<string>("DrugSchedule")
                         .IsRequired()
                         .HasColumnType("text");
+
                     b.Property<string>("GenericName")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("text");
+
                     b.Property<string>("StorageType")
                         .IsRequired()
                         .HasColumnType("text");
+
                     b.Property<string>("Strength")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
                     b.Property<DateTime?>("UpdatedOnUtc")
                         .HasColumnType("timestamp without time zone");
+
                     b.HasKey("Id");
+
                     b.HasIndex("Code")
                         .IsUnique();
+
                     b.ToTable("MedicineKnowledge", (string)null);
                 });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Customers.Entities.Customer", b =>
                 {
                     b.OwnsOne("Chandanala.ERP.Domain.Common.ValueObjects.Address", "Address", b1 =>
                         {
                             b1.Property<Guid>("CustomerId")
                                 .HasColumnType("uuid");
+
                             b1.Property<string>("City")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("City");
+
                             b1.Property<string>("Country")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("Country");
+
                             b1.Property<string>("Line1")
                                 .IsRequired()
                                 .HasMaxLength(200)
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("AddressLine1");
+
                             b1.Property<string>("Line2")
                                 .HasMaxLength(200)
                                 .HasColumnType("character varying(200)")
                                 .HasColumnName("AddressLine2");
+
                             b1.Property<string>("PostalCode")
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
                                 .HasColumnName("PostalCode");
+
                             b1.Property<string>("State")
                                 .IsRequired()
                                 .HasMaxLength(100)
                                 .HasColumnType("character varying(100)")
                                 .HasColumnName("State");
+
                             b1.HasKey("CustomerId");
-                            b1.ToTable("Customers", (string)null);
+
+                            b1.ToTable("Customers");
+
                             b1.WithOwner()
                                 .HasForeignKey("CustomerId");
                         });
+
                     b.OwnsOne("Chandanala.ERP.Domain.Common.ValueObjects.EmailAddress", "Email", b1 =>
                         {
                             b1.Property<Guid>("CustomerId")
                                 .HasColumnType("uuid");
+
                             b1.Property<string>("Value")
                                 .IsRequired()
                                 .HasMaxLength(256)
                                 .HasColumnType("character varying(256)")
                                 .HasColumnName("Email");
+
                             b1.HasKey("CustomerId");
-                            b1.ToTable("Customers", (string)null);
+
+                            b1.ToTable("Customers");
+
                             b1.WithOwner()
                                 .HasForeignKey("CustomerId");
                         });
+
                     b.OwnsOne("Chandanala.ERP.Domain.Common.ValueObjects.PhoneNumber", "PhoneNumber", b1 =>
                         {
                             b1.Property<Guid>("CustomerId")
                                 .HasColumnType("uuid");
+
                             b1.Property<string>("Value")
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
                                 .HasColumnName("PhoneNumber");
+
                             b1.HasKey("CustomerId");
-                            b1.ToTable("Customers", (string)null);
+
+                            b1.ToTable("Customers");
+
                             b1.WithOwner()
                                 .HasForeignKey("CustomerId");
                         });
+
                     b.Navigation("Address");
+
                     b.Navigation("Email");
+
                     b.Navigation("PhoneNumber")
                         .IsRequired();
                 });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.MedicineKnowledge.Entities.MedicineKnowledge", b =>
                 {
                     b.OwnsOne("Chandanala.ERP.Domain.MedicineKnowledge.ValueObjects.Barcode", "Barcode", b1 =>
                         {
                             b1.Property<Guid>("MedicineKnowledgeId")
                                 .HasColumnType("uuid");
+
                             b1.Property<string>("Value")
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)")
                                 .HasColumnName("Barcode");
+
                             b1.HasKey("MedicineKnowledgeId");
-                            b1.ToTable("MedicineKnowledge", (string)null);
+
+                            b1.ToTable("MedicineKnowledge");
+
                             b1.WithOwner()
                                 .HasForeignKey("MedicineKnowledgeId");
                         });
+
                     b.Navigation("Barcode")
                         .IsRequired();
                 });
