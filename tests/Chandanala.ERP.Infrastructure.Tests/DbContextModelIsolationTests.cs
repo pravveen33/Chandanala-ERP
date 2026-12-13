@@ -24,6 +24,15 @@ public sealed class DbContextModelIsolationTests
         Assert.DoesNotContain(entityTypes, t => t.Namespace == catalogNamespace);
     }
     [Fact]
+    public void CoreDbContext_HasNoPendingModelChanges_AgainstReconciledSnapshot()
+    {
+        var options = new DbContextOptionsBuilder<CoreDbContext>()
+            .UseNpgsql(DummyConnectionString)
+            .Options;
+        using var context = new CoreDbContext(options);
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+    [Fact]
     public void CatalogDbContext_ContainsOnlyCatalogEntities_AndExcludesCoreEntities()
     {
         var options = new DbContextOptionsBuilder<CatalogDbContext>()
