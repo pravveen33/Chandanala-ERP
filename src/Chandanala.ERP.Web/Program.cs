@@ -10,6 +10,7 @@ using Chandanala.ERP.Web.Data;
 using Chandanala.ERP.Web.Services;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Services;
+using Chandanala.ERP.Application;
 using Microsoft.EntityFrameworkCore;
 
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
@@ -37,6 +38,7 @@ builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
 
 builder.Services.AddInfrastructure();
+builder.Services.AddApplication();
 builder.Services.AddScoped<IMedicineService, MedicineService>();
 
 // ======================================================

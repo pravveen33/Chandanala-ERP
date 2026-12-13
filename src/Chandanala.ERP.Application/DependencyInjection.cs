@@ -1,24 +1,30 @@
-﻿using Chandanala.ERP.Application.Medicines.CommandHandlers;
+using Chandanala.ERP.Application.Common.Behaviors;
+using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
+using Chandanala.ERP.Application.Medicines.CommandHandlers;
 using Chandanala.ERP.Application.Medicines.QueryHandlers;
+using FluentValidation;
+using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-
 namespace Chandanala.ERP.Application;
-
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(
         this IServiceCollection services)
     {
-        // Medicine Query Handlers
         services.AddScoped<GetMedicinesQueryHandler>();
         services.AddScoped<GetMedicineByIdQueryHandler>();
         services.AddScoped<SearchMedicineQueryHandler>();
-
-        // Medicine Command Handlers
         services.AddScoped<CreateMedicineCommandHandler>();
         services.AddScoped<UpdateMedicineCommandHandler>();
         services.AddScoped<DeleteMedicineCommandHandler>();
-
+        services.AddMediatR(cfg =>
+            cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
+        services.AddScoped<
+            IValidator<CreateCustomerCommand>,
+            CreateCustomerCommandValidator>();
+        services.AddTransient(
+            typeof(IPipelineBehavior<,>),
+            typeof(ValidationBehavior<,>));
         return services;
     }
 }
