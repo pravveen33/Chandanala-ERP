@@ -1,4 +1,4 @@
-using Chandanala.ERP.Application.Medicines.Services;
+﻿using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence;
@@ -12,89 +12,69 @@ using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Services;
 using Chandanala.ERP.Application;
 using Microsoft.EntityFrameworkCore;
-
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
-
 var builder = WebApplication.CreateBuilder(args);
-
 builder.WebHost.UseStaticWebAssets();
-
 // ======================================================
 // Database Configuration
 // ======================================================
-
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<CatalogDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "catalog")));
 builder.Services.AddDbContext<CoreDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
-
-
 builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
-
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddScoped<IMedicineService, MedicineService>();
-
 // ======================================================
 // Core ERP Services
 // ======================================================
-
 builder.Services.AddScoped<SupplierService>();
 builder.Services.AddScoped<PurchaseService>();
 builder.Services.AddScoped<VerificationService>();
-
 // ======================================================
 // Procurement Module Services
 // ======================================================
-
 builder.Services.AddScoped<ISupplierRepository, SupplierRepository>();
 builder.Services.AddScoped<ISupplierMasterService, SupplierMasterService>();
-
 // ======================================================
 // Medicine Knowledge Module Services
 // ======================================================
-
 builder.Services.AddScoped<IMedicineKnowledgeRepository, MedicineKnowledgeRepository>();
-
 // ======================================================
 // Engineering Services
 // ======================================================
-
 // Register EngineeringDashboardService here when implemented.
 // Example:
 // builder.Services.AddScoped<EngineeringDashboardService>();
-
 // ======================================================
 // Razor Components
 // ======================================================
-
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
-
-
 var app = builder.Build();
-
 using (var scope = app.Services.CreateScope())
 {
-    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-    // Apply EF Core migrations
-    await dbContext.Database.MigrateAsync();
-
+    var appDbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    var coreDbContext = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
+    var catalogDbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+    // Apply EF Core migrations across isolated persistence boundaries
+    await appDbContext.Database.MigrateAsync();
+    await coreDbContext.Database.MigrateAsync();
+    await catalogDbContext.Database.MigrateAsync();
     // Seed master data
-    await MasterDataSeeder.SeedAsync(dbContext);
+    await MasterDataSeeder.SeedAsync(appDbContext);
 }
-
 // ======================================================
 // HTTP Pipeline
 // ======================================================
-
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -103,21 +83,9 @@ else
 {
     app.UseDeveloperExceptionPage();
 }
-
 app.UseHttpsRedirection();
-
 app.UseAntiforgery();
-
 app.MapStaticAssets();
-
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
-
 app.Run();
-
-
-
-
-
-
-
