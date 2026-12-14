@@ -1,4 +1,0 @@
-# Inventory Module
-
-Generated automatically.
-

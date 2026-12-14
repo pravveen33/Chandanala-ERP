@@ -1,4 +1,0 @@
-# Supplier Module
-
-Generated automatically.
-

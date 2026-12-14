@@ -1,4 +1,0 @@
-# Purchase Module
-
-Generated automatically.
-
