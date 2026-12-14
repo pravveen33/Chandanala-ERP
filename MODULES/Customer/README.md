@@ -1,4 +1,0 @@
-# Customer Module
-
-Generated automatically.
-

@@ -1,4 +1,0 @@
-# Finance Module
-
-Generated automatically.
-

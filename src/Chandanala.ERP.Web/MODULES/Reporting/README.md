@@ -1,4 +1,0 @@
-# Reporting Module
-
-Generated automatically.
-
