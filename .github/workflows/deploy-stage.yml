@@ -14,18 +14,17 @@ jobs:
   deploy-stage:
     name: Deploy to Staging
     runs-on: ubuntu-latest
-
+    name: Deploy to Staging
     environment:
       name: staging
+      url: ${{ vars.STAGING_URL }}
 
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+      - name: Download artifact
+        uses: actions/download-artifact@v4
         with:
-          dotnet-version: "10.0.x"
+          name: chandanala-erp-staging
+          path: ./staging-deploy
 
       - name: Restore
         run: dotnet restore "CHANDANALA-CORE.slnx"

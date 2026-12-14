@@ -1,0 +1,5 @@
+    - name: Restore dependencies
+      run: dotnet restore "CHANDANALA CORE.slnx"
+
+    - name: Build
+      run: dotnet build "CHANDANALA CORE.slnx" --configuration Release --no-restore
