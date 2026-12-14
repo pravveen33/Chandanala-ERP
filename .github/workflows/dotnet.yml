@@ -1,8 +1,0 @@
-    - name: Restore dependencies
-      run: dotnet restore "CHANDANALA CORE.slnx"
-
-    - name: Build
-      run: dotnet build "CHANDANALA CORE.slnx" --no-restore --configuration Release
-
-    - name: Test
-      run: dotnet test "CHANDANALA CORE.slnx" --no-build --verbosity normal

@@ -1,4 +1,0 @@
-# Medicine Module
-
-Generated automatically.
-
