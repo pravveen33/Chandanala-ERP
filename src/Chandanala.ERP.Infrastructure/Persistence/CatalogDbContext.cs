@@ -2,6 +2,7 @@
 using Chandanala.ERP.Domain.Medicines.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class CatalogDbContext : DbContext, ICatalogDbContext
 {
     public CatalogDbContext(DbContextOptions<CatalogDbContext> options)

@@ -4,6 +4,7 @@ using Chandanala.ERP.Web.Models;
 using Chandanala.ERP.Web.Modules.MasterData.DosageForms.Models;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Web.Data;
+
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
@@ -86,61 +87,61 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyConfiguration(new Chandanala.ERP.Infrastructure.Persistence.Configurations.UnitOfMeasureConfiguration());
 
         // ----- Supplier -----
-         modelBuilder.Entity<Supplier>(entity =>
+        modelBuilder.Entity<Supplier>(entity =>
 {
-    entity.Property(s => s.SupplierCode)
-                .IsRequired()
-                .HasMaxLength(30);
+   entity.Property(s => s.SupplierCode)
+               .IsRequired()
+               .HasMaxLength(30);
 
-            entity.Property(s => s.SupplierName)
-                .IsRequired()
-                .HasMaxLength(200);
+   entity.Property(s => s.SupplierName)
+        .IsRequired()
+        .HasMaxLength(200);
 
-            entity.Property(s => s.GSTIN)
-                .HasMaxLength(15);
+   entity.Property(s => s.GSTIN)
+        .HasMaxLength(15);
 
-            entity.Property(s => s.DrugLicenseNumber)
-                .HasMaxLength(100);
+   entity.Property(s => s.DrugLicenseNumber)
+        .HasMaxLength(100);
 
-            entity.Property(s => s.ContactPerson)
-                .HasMaxLength(200);
+   entity.Property(s => s.ContactPerson)
+        .HasMaxLength(200);
 
-            entity.Property(s => s.MobileNumber)
-                .HasMaxLength(20);
+   entity.Property(s => s.MobileNumber)
+        .HasMaxLength(20);
 
-            entity.Property(s => s.Email)
-                .HasMaxLength(100);
+   entity.Property(s => s.Email)
+        .HasMaxLength(100);
 
-            entity.Property(s => s.Address)
-                .HasMaxLength(500);
+   entity.Property(s => s.Address)
+        .HasMaxLength(500);
 
-            entity.Property(s => s.City)
-                .HasMaxLength(100);
+   entity.Property(s => s.City)
+        .HasMaxLength(100);
 
-            entity.Property(s => s.State)
-                .HasMaxLength(100);
+   entity.Property(s => s.State)
+        .HasMaxLength(100);
 
-            entity.Property(s => s.Pincode)
-                .HasMaxLength(10);
+   entity.Property(s => s.Pincode)
+        .HasMaxLength(10);
 
-            entity.Property(s => s.CreditLimit)
-                .HasPrecision(18, 2);
+   entity.Property(s => s.CreditLimit)
+        .HasPrecision(18, 2);
 
-            entity.Property(s => s.CreatedAt)
-                .HasColumnType("timestamp with time zone");
+   entity.Property(s => s.CreatedAt)
+        .HasColumnType("timestamp with time zone");
 
-            entity.Property(s => s.UpdatedAt)
-                .HasColumnType("timestamp with time zone");
+   entity.Property(s => s.UpdatedAt)
+        .HasColumnType("timestamp with time zone");
 
-            // Optimistic concurrency token backed by Postgres' native xmin
-            // system column — no extra storage, automatically maintained by
-            // Postgres on every row version.
-            entity.Property(s => s.RowVersion)
-                .HasColumnName("xmin")
-                .HasColumnType("xid")
-                .ValueGeneratedOnAddOrUpdate()
-                .IsConcurrencyToken();
-        });
+    // Optimistic concurrency token backed by Postgres' native xmin
+    // system column — no extra storage, automatically maintained by
+    // Postgres on every row version.
+   entity.Property(s => s.RowVersion)
+        .HasColumnName("xmin")
+        .HasColumnType("xid")
+        .ValueGeneratedOnAddOrUpdate()
+        .IsConcurrencyToken();
+});
 
         // ----- SupplierHistory -----
         modelBuilder.Entity<SupplierHistory>(entity =>

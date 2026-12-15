@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class CoreDbContextFactory : IDesignTimeDbContextFactory<CoreDbContext>
 {
     public CoreDbContext CreateDbContext(string[] args)

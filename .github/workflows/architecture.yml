@@ -46,3 +46,5 @@ jobs:
 
       - name: Verify Formatting
         run: dotnet format "CHANDANALA-CORE.slnx" --verify-no-changes
+      - name: Verify Structural Invariants (ENG-INVARIANTS-001)
+        run: pwsh -NoProfile -File "./scripts/verify-invariants.ps1"

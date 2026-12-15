@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 namespace Chandanala.ERP.Infrastructure.Tests;
+
 public sealed class DbContextModelIsolationTests
 {
     private const string DummyConnectionString =
