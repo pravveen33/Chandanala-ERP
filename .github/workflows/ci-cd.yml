@@ -1,6 +1,6 @@
-# ============================================================
-# CHANDANALA CORE™ — CI/CD Pipeline
-# Build → Test → Security Scan → Deploy to Cloud Run
+﻿# ============================================================
+# CHANDANALA COREâ„¢ â€” CI/CD Pipeline
+# Build â†’ Test â†’ Security Scan â†’ Deploy to Cloud Run
 # ============================================================
 
 name: CI/CD
@@ -54,7 +54,7 @@ jobs:
         run: docker build -t chandanala-core:scan .
       
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: 'chandanala-core:scan'
           format: 'sarif'

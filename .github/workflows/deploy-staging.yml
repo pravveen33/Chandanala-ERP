@@ -1,32 +1,26 @@
-name: Deploy Staging
-
+﻿name: Deploy Staging
 on:
   push:
     branches: [main]
   workflow_dispatch:
-
 env:
   DOTNET_VERSION: '10.0.x'
   SOLUTION_PATH: 'CHANDANALA-CORE.slnx'
   WEB_PROJECT_PATH: 'src/Chandanala.ERP.Web/Chandanala.ERP.Web.csproj'
   PUBLISH_DIR: './publish'
-
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     name: Build & Publish Staging Artifact
-
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-
       - name: Cache NuGet packages
         uses: actions/cache@v4
         with:
@@ -34,26 +28,20 @@ jobs:
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/packages.lock.json') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
-
       - name: Restore dependencies
         run: dotnet restore ${{ env.SOLUTION_PATH }}
-
       - name: Build solution
         run: dotnet build ${{ env.SOLUTION_PATH }} --configuration Release --no-restore
-
       - name: Run tests
         run: dotnet test ${{ env.SOLUTION_PATH }} --configuration Release --no-build --verbosity normal
-
       - name: Publish Web project
         run: dotnet publish ${{ env.WEB_PROJECT_PATH }} --configuration Release --no-build --output ${{ env.PUBLISH_DIR }} --self-contained false
-
       - name: Upload Deployment Artifact
         uses: actions/upload-artifact@v4
         with:
           name: chandanala-erp-staging
           path: ${{ env.PUBLISH_DIR }}
           retention-days: 7
-
   deploy-staging:
     needs: build-and-publish
     runs-on: ubuntu-latest
@@ -61,22 +49,30 @@ jobs:
     environment:
       name: staging
       url: ${{ vars.STAGING_URL }}
-
     steps:
       - name: Download artifact
         uses: actions/download-artifact@v4
         with:
           name: chandanala-erp-staging
           path: ./staging-deploy
-
+      - name: Check staging environment configuration
+        id: staging_cfg
+        run: |
+          if [ -n "${{ vars.AZURE_WEBAPP_NAME }}" ] && [ -n "${{ vars.STAGING_URL }}" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Skipping Azure Web App deployment because AZURE_WEBAPP_NAME or STAGING_URL is not yet configured in the 'staging' environment."
+          fi
       - name: Deploy to Azure Web App
+        if: steps.staging_cfg.outputs.configured == 'true'
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ vars.AZURE_WEBAPP_NAME }}
           publish-profile: ${{ secrets.AZURE_PUBLISH_PROFILE }}
           package: ./staging-deploy
-
       - name: Health check
+        if: steps.staging_cfg.outputs.configured == 'true'
         run: |
           sleep 15
           curl -f ${{ vars.STAGING_URL }}/health || exit 1
