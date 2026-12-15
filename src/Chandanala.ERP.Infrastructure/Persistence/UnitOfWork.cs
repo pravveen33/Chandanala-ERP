@@ -3,6 +3,7 @@ using Chandanala.ERP.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class UnitOfWork : IUnitOfWork
 {
     private readonly CoreDbContext _context;

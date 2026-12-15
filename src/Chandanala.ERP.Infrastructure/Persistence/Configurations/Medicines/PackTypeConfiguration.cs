@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Medicines;
+
 public sealed class PackTypeConfiguration : IEntityTypeConfiguration<PackType>
 {
     public void Configure(EntityTypeBuilder<PackType> builder)

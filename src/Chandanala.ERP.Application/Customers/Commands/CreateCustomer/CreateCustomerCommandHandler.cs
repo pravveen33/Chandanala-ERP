@@ -5,6 +5,7 @@ using Chandanala.ERP.Domain.Common.ValueObjects;
 using Chandanala.ERP.Domain.Customers.Entities;
 using MediatR;
 namespace Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
+
 public sealed class CreateCustomerCommandHandler
     : IRequestHandler<CreateCustomerCommand, Guid>
 {

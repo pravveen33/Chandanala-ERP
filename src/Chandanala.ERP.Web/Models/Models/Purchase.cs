@@ -9,7 +9,7 @@ public class Purchase
     public int SupplierId { get; set; }
 
     public string InvoiceNumber { get; set; } = string.Empty;
-    
+
     public DateTime InvoiceDate { get; set; } = DateTime.Today;
 
     public DateTime PurchaseDate { get; set; } = DateTime.Today;

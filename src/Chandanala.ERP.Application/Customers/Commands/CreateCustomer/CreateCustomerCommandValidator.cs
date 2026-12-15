@@ -1,5 +1,6 @@
 using FluentValidation;
 namespace Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
+
 public sealed class CreateCustomerCommandValidator
     : AbstractValidator<CreateCustomerCommand>
 {

@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Medicines;
+
 public sealed class MedicineBatchConfiguration : IEntityTypeConfiguration<MedicineBatch>
 {
     public void Configure(EntityTypeBuilder<MedicineBatch> builder)

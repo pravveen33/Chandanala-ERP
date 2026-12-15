@@ -28,6 +28,6 @@ public sealed class PackSizeConfiguration : IEntityTypeConfiguration<PackSize>
             .IsRequired();
 
         builder.Property(x => x.Quantity)
-            .HasPrecision(10,2);
+            .HasPrecision(10, 2);
     }
 }

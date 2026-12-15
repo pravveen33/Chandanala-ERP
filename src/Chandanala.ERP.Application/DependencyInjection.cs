@@ -6,6 +6,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 namespace Chandanala.ERP.Application;
+
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(

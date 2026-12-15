@@ -5,18 +5,18 @@ namespace Chandanala.ERP.Domain.Customers.Entities;
 public class Customer
 {
     // Required by EF Core
-private Customer()
-{
-    CustomerCode = string.Empty;
-    FullName = string.Empty;
+    private Customer()
+    {
+        CustomerCode = string.Empty;
+        FullName = string.Empty;
 
-    PhoneNumber = null!;
-    Email = null;
-    Address = null;
+        PhoneNumber = null!;
+        Email = null;
+        Address = null;
 
-    CreatedOn = default;
-    IsActive = true;
-}
+        CreatedOn = default;
+        IsActive = true;
+    }
     public Guid Id { get; private set; }
 
     public string CustomerCode { get; private set; }
