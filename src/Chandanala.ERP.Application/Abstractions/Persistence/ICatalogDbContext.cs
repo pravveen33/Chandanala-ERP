@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Medicines.Entities;
+using Chandanala.ERP.Domain.Medicines.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Chandanala.ERP.Application.Abstractions.Persistence;
@@ -16,6 +16,8 @@ public interface ICatalogDbContext
     DbSet<MedicineBatch> MedicineBatches { get; }
 
     DbSet<PackType> PackTypes { get; }
+
+    DbSet<PackSize> PackSizes { get; }
 
     DbSet<UnitOfMeasure> UnitOfMeasures { get; }
 
