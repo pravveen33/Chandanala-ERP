@@ -1,4 +1,4 @@
-﻿name: CHANDANALA COREâ„¢ CI/CD Build & Test
+name: CHANDANALA COREâ„¢ CI/CD Build & Test
 
 on:
   push:

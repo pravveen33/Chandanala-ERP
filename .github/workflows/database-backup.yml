@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 # CHANDANALA COREâ„¢ â€” Database Backup Workflow
 # Priority: P0 (Data Integrity) / P1 (Security / DR)
 # Invariant: No Backup = No Update

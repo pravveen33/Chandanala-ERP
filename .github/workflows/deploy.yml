@@ -1,4 +1,4 @@
-﻿name: Chandanala Core ERP - Build & Verify CI/CD
+name: Chandanala Core ERP - Build & Verify CI/CD
 
 on:
   push:

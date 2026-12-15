@@ -1,4 +1,4 @@
-﻿# The display name of the workflow in the GitHub Actions UI.
+# The display name of the workflow in the GitHub Actions UI.
 name: ERP Core Integration
 
 # The 'on' block defines the events that trigger this workflow.

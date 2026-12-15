@@ -1,4 +1,4 @@
-﻿name: Architecture Validation
+name: Architecture Validation
 
 on:
   pull_request:

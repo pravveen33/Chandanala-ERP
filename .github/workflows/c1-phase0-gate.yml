@@ -1,4 +1,4 @@
-﻿name: Phase 0 - Baseline Reconciliation Gate
+name: Phase 0 - Baseline Reconciliation Gate
 
 on:
   workflow_dispatch:
