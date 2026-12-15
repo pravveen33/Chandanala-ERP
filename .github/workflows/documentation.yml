@@ -1,4 +1,4 @@
-name: Documentation
+﻿name: Documentation
 
 on:
   push:
@@ -15,9 +15,9 @@ jobs:
 
     steps:
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: "10.0.x"
 
@@ -34,7 +34,7 @@ jobs:
             CHANDANALA-CORE.slnx
 
       - name: Upload Documentation
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: documentation
           path: |

@@ -1,4 +1,4 @@
-name: Deploy Staging
+﻿name: Deploy Staging
 
 on:
   workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
 
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v5
         with:
           name: chandanala-erp-staging
           path: ./staging-deploy
@@ -40,7 +40,7 @@ jobs:
           --output publish
 
       - name: Upload Deployment Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: staging-package
           path: publish

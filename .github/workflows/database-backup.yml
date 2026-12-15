@@ -1,5 +1,5 @@
-# ============================================================
-# CHANDANALA CORE™ — Database Backup Workflow
+﻿# ============================================================
+# CHANDANALA COREâ„¢ â€” Database Backup Workflow
 # Priority: P0 (Data Integrity) / P1 (Security / DR)
 # Invariant: No Backup = No Update
 # ============================================================
@@ -41,7 +41,7 @@ jobs:
     
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Google Auth
         uses: google-github-actions/auth@v2

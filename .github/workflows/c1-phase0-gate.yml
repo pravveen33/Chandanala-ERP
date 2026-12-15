@@ -1,4 +1,4 @@
-name: Phase 0 - Baseline Reconciliation Gate
+﻿name: Phase 0 - Baseline Reconciliation Gate
 
 on:
   workflow_dispatch:
@@ -26,10 +26,10 @@ jobs:
 
     steps:
       - name: Checkout Source Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
@@ -67,7 +67,7 @@ jobs:
           "
 
       - name: Upload Canonical Baseline Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: c1-canonical-baseline-sql
           path: ./artifacts/c1_canonical_baseline.sql

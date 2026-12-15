@@ -1,4 +1,4 @@
-# The display name of the workflow in the GitHub Actions UI.
+﻿# The display name of the workflow in the GitHub Actions UI.
 name: ERP Core Integration
 
 # The 'on' block defines the events that trigger this workflow.
@@ -18,11 +18,11 @@ jobs:
     steps:
     # Step 1: Pulls your repository's code down to the runner.
     - name: Checkout Repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v5
 
     # Step 2: Installs the specific version of the .NET SDK required.
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v5
       with:
         dotnet-version: '8.0.x' # Ensure this matches your project's target framework
 

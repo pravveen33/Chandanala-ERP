@@ -1,4 +1,4 @@
-name: Policy Validation
+﻿name: Policy Validation
 
 on:
   pull_request:
@@ -18,7 +18,7 @@ jobs:
 
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
@@ -27,7 +27,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "=== CHANDANALA CORE™ Policy Validation ==="
+          echo "=== CHANDANALA COREâ„¢ Policy Validation ==="
 
           test -f ".specifications/policies/architecture.yaml"
           test -f ".specifications/policies/security.yaml"
@@ -222,7 +222,7 @@ jobs:
           mkdir -p policy-evidence
 
           cat > policy-evidence/policy-validation.md <<EOF
-          # CHANDANALA CORE™ Policy Validation
+          # CHANDANALA COREâ„¢ Policy Validation
 
           - Commit: $GITHUB_SHA
           - Workflow: $GITHUB_WORKFLOW
@@ -247,7 +247,7 @@ jobs:
 
       - name: Upload Policy Evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: policy-validation-evidence
           path: policy-evidence/
