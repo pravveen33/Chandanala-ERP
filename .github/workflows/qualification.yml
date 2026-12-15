@@ -21,15 +21,15 @@ jobs:
 
       - name: 3. Restore dependencies
         # FIX: Explicitly targeting the solution file to resolve MSB1011
-        run: dotnet restore "CHANDANALA CORE.slnx"
+        run: dotnet restore "CHANDANALA-CORE.slnx"
 
       - name: 4. Build
         # FIX: Explicitly targeting the solution file
-        run: dotnet build "CHANDANALA CORE.slnx" --configuration Release --no-restore
+        run: dotnet build "CHANDANALA-CORE.slnx" --configuration Release --no-restore
 
       - name: 5. Execute Tests & Generate Evidence
         # FIX: Running tests against the solution and capturing the raw .trx artifact
-        run: dotnet test "CHANDANALA CORE.slnx" --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=qualification_evidence_FINAL.trx" --results-directory ./evidence
+        run: dotnet test "CHANDANALA-CORE.slnx" --configuration Release --no-build --verbosity normal --logger "trx;LogFileName=qualification_evidence_FINAL.trx" --results-directory ./evidence
 
       - name: 6. Upload Immutable Evidence Artifact
         uses: actions/upload-artifact@v5
