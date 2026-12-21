@@ -7,6 +7,7 @@ using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 namespace Chandanala.ERP.Infrastructure;
+
 public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
