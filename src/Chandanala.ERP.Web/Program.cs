@@ -1,4 +1,3 @@
-using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence;
@@ -32,7 +31,6 @@ builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
-builder.Services.AddScoped<IMedicineService, MedicineService>();
 // ======================================================
 // Core ERP Services
 // ======================================================
