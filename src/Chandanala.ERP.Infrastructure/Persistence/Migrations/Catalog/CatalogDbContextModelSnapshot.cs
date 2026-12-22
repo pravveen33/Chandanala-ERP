@@ -113,6 +113,10 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -130,6 +134,10 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<string>("Email")
                         .HasColumnType("text");
 
+                    b.Property<string>("GSTNumber")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -141,6 +149,10 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<DateTime?>("LastModifiedUtc")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<string>("LicenseNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -148,6 +160,18 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
 
                     b.Property<string>("Phone")
                         .HasColumnType("text");
+
+                    b.Property<string>("Pincode")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ShortName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
 
