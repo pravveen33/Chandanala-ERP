@@ -211,6 +211,14 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<decimal>("GstPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<string>("HsnCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
@@ -240,11 +248,18 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<int>("MinimumStock")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PackSizeId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PackTypeId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("RackId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("ReorderLevel")
                         .HasColumnType("integer");
