@@ -1,24 +1,20 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
-
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
 
 public sealed class SearchMedicineQueryHandler
 {
     private readonly ICatalogDbContext _catalog;
-
     public SearchMedicineQueryHandler(ICatalogDbContext catalog)
     {
         _catalog = catalog;
     }
-
     public async Task<IReadOnlyList<MedicineDto>> HandleAsync(
         string searchTerm,
         CancellationToken cancellationToken = default)
     {
         searchTerm = (searchTerm ?? string.Empty).Trim();
-
         return await _catalog.Medicines
             .AsNoTracking()
             .Where(m =>
@@ -33,6 +29,18 @@ public sealed class SearchMedicineQueryHandler
                 BrandName = m.BrandName,
                 GenericName = m.GenericName,
                 Barcode = m.Barcode,
+                ManufacturerId = m.ManufacturerId,
+                CategoryId = m.CategoryId,
+                DosageFormId = m.DosageFormId,
+                PackTypeId = m.PackTypeId,
+                UnitOfMeasureId = m.UnitOfMeasureId,
+                StorageConditionId = m.StorageConditionId,
+                MedicineScheduleId = m.MedicineScheduleId,
+                RackId = m.RackId,
+                ShelfId = m.ShelfId,
+                MinimumStock = m.MinimumStock,
+                MaximumStock = m.MaximumStock,
+                ReorderLevel = m.ReorderLevel,
                 RequiresPrescription = m.RequiresPrescription,
                 IsActive = m.IsActive,
                 IsDiscontinued = m.IsDiscontinued

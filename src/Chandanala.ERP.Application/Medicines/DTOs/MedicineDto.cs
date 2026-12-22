@@ -1,20 +1,25 @@
-﻿namespace Chandanala.ERP.Application.Medicines.DTOs;
+namespace Chandanala.ERP.Application.Medicines.DTOs;
 
 public sealed class MedicineDto
 {
     public Guid Id { get; init; }
-
     public string MedicineCode { get; init; } = string.Empty;
-
     public string BrandName { get; init; } = string.Empty;
-
     public string GenericName { get; init; } = string.Empty;
-
     public string Barcode { get; init; } = string.Empty;
-
+    public Guid ManufacturerId { get; init; }
+    public Guid CategoryId { get; init; }
+    public Guid DosageFormId { get; init; }
+    public Guid PackTypeId { get; init; }
+    public Guid UnitOfMeasureId { get; init; }
+    public Guid StorageConditionId { get; init; }
+    public Guid MedicineScheduleId { get; init; }
+    public Guid? RackId { get; init; }
+    public Guid? ShelfId { get; init; }
+    public int MinimumStock { get; init; }
+    public int MaximumStock { get; init; }
+    public int ReorderLevel { get; init; }
     public bool RequiresPrescription { get; init; }
-
     public bool IsActive { get; init; }
-
     public bool IsDiscontinued { get; init; }
 }
