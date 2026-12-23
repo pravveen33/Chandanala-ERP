@@ -1,4 +1,4 @@
-using Chandanala.ERP.Infrastructure;
+﻿using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Seed;
@@ -29,6 +29,8 @@ builder.Services.AddDbContext<CoreDbContext>(options =>
         builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
+builder.Services.AddScoped<ICoreDbContext>(
+    sp => sp.GetRequiredService<CoreDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 // ======================================================
@@ -89,3 +91,4 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.Run();
+

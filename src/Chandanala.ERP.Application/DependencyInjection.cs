@@ -1,3 +1,4 @@
+﻿using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
 using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
@@ -25,6 +26,10 @@ public static class DependencyInjection
         services.AddScoped<CreateManufacturerCommandHandler>();
         services.AddScoped<UpdateManufacturerCommandHandler>();
         services.AddScoped<DeactivateManufacturerCommandHandler>();
+        services.AddScoped<GetUsersAndRoleMatrixHandler>();
+        services.AddScoped<SaveUserHandler>();
+        services.AddScoped<AssignUserRolesHandler>();
+        services.AddScoped<SetUserActiveStateHandler>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
