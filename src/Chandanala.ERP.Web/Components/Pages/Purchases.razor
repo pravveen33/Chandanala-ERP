@@ -1,12 +1,14 @@
-@page "/purchases"
+﻿@page "/purchases"
 @rendermode InteractiveServer
 
-@using Chandanala.ERP.Web.Data
-@using Chandanala.ERP.Web.Models
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Medicines.Entities
+@using Chandanala.ERP.Domain.Procurement.Entities
 @using Chandanala.ERP.Web.Services
 @using Microsoft.EntityFrameworkCore
 
-@inject AppDbContext Db
+@inject IProcurementDbContext ProcurementDb
+@inject ICatalogDbContext CatalogDb
 @inject PurchaseService PurchaseService
 @inject IJSRuntime JS
 @inject ILogger<Purchases> Logger
@@ -240,10 +242,10 @@
     private List<Supplier> suppliers = new();
     private List<Medicine> medicines = new();
     private List<PurchaseListItem> purchases = new();
-    private List<PurchaseItem> items = new();
-    private Purchase purchase = NewPurchaseModel();
+    private List<PurchaseItemFormModel> items = new();
+    private PurchaseFormModel purchase = NewPurchaseModel();
 
-    private int? editingId;
+    private Guid? editingId;
     private string searchText = string.Empty;
     private string message = string.Empty;
     private string validationMessage = string.Empty;
@@ -265,15 +267,15 @@
 
     private async Task LoadReferenceDataAsync()
     {
-        suppliers = await Db.Suppliers.AsNoTracking()
+        suppliers = await ProcurementDb.Suppliers.AsNoTracking()
             .Where(s => !s.IsDeleted && s.IsActive)
             .OrderBy(s => s.SupplierName)
             .ToListAsync();
 
-        medicines = await Db.Medicines.AsNoTracking()
-            .Where(m => !m.IsDeleted && m.IsActive)
+        medicines = await CatalogDb.Medicines.AsNoTracking()
+            .Where(m => m.IsActive)
             .OrderBy(m => m.BrandName)
-            .ThenBy(m => m.Strength)
+            .ThenBy(m => m.GenericName)
             .ToListAsync();
     }
 
@@ -316,13 +318,13 @@
 
             if (editingId is null)
             {
-                await PurchaseService.CreatePurchaseAsync(purchase, items);
+                await PurchaseService.CreatePurchaseAsync(purchase.ToEntity(), items.Select(i => i.ToEntity(purchase.Id)).ToList());
                 ShowSuccess("Purchase saved successfully.");
             }
             else
             {
                 purchase.Id = editingId.Value;
-                await PurchaseService.UpdatePurchaseAsync(purchase, items);
+                await PurchaseService.UpdatePurchaseAsync(purchase.ToEntity(), items.Select(i => i.ToEntity(purchase.Id)).ToList());
                 ShowSuccess("Purchase updated successfully.");
             }
 
@@ -348,7 +350,7 @@
         }
     }
 
-    private async Task EditAsync(int id)
+    private async Task EditAsync(Guid id)
     {
         try
         {
@@ -371,7 +373,7 @@
         }
     }
 
-    private async Task CancelPurchaseAsync(int id)
+    private async Task CancelPurchaseAsync(Guid id)
     {
         var confirmed = await JS.InvokeAsync<bool>("confirm", "Cancel this purchase and reverse its stock receipt?");
         if (!confirmed)
@@ -395,7 +397,7 @@
         }
     }
 
-    private async Task DeletePurchaseAsync(int id)
+    private async Task DeletePurchaseAsync(Guid id)
     {
         var confirmed = await JS.InvokeAsync<bool>("confirm", "Delete this purchase and reverse its stock receipt?");
         if (!confirmed)
@@ -435,7 +437,7 @@
     private void NewPurchase()
     {
         purchase = NewPurchaseModel();
-        items = new List<PurchaseItem> { NewItem() };
+        items = new List<PurchaseItemFormModel> { NewItem() };
         editingId = null;
         validationMessage = string.Empty;
     }
@@ -445,7 +447,7 @@
         items.Add(NewItem());
     }
 
-    private void RemoveItem(PurchaseItem item)
+    private void RemoveItem(PurchaseItemFormModel item)
     {
         if (items.Count <= 1)
         {
@@ -455,34 +457,29 @@
         items.Remove(item);
     }
 
-    private void OnMedicineChanged(PurchaseItem item, ChangeEventArgs e)
+    private void OnMedicineChanged(PurchaseItemFormModel item, ChangeEventArgs e)
     {
-        if (!int.TryParse(e.Value?.ToString(), out var medicineId))
+        if (!Guid.TryParse(e.Value?.ToString(), out var medicineId))
         {
-            medicineId = 0;
+            medicineId = Guid.Empty;
         }
-
         item.MedicineId = medicineId;
         var medicine = medicines.FirstOrDefault(m => m.Id == medicineId);
         if (medicine is null)
         {
             return;
         }
-
-        item.PurchaseRate = medicine.PurchasePrice;
-        item.MRP = medicine.MRP;
-        item.SellingPrice = medicine.SellingPrice;
         item.GSTPercentage = medicine.GstPercent;
     }
 
     private string MedicineLabel(Medicine medicine)
     {
-        return string.IsNullOrWhiteSpace(medicine.Strength)
+        return string.IsNullOrWhiteSpace(medicine.GenericName)
             ? medicine.BrandName
-            : $"{medicine.BrandName} ({medicine.Strength})";
+            : $"{medicine.BrandName} ({medicine.GenericName})";
     }
 
-    private static decimal LineTotal(PurchaseItem item)
+    private static decimal LineTotal(PurchaseItemFormModel item)
     {
         var gross = item.Quantity * item.PurchaseRate;
         var discount = gross * (item.DiscountPercentage / 100m);
@@ -491,20 +488,20 @@
         return taxable + gst;
     }
 
-    private static Purchase NewPurchaseModel() => new()
+    private static PurchaseFormModel NewPurchaseModel() => new()
     {
-        InvoiceDate = DateTime.Today,
-        PurchaseDate = DateTime.Today,
+        InvoiceDate = DateOnly.FromDateTime(DateTime.Today),
+        PurchaseDate = DateOnly.FromDateTime(DateTime.Today),
         Status = PurchaseStatus.Completed
     };
 
-    private static PurchaseItem NewItem() => new()
+    private static PurchaseItemFormModel NewItem() => new()
     {
-        ExpiryDate = DateTime.Today.AddYears(1),
+        ExpiryDate = DateOnly.FromDateTime(DateTime.Today.AddMonths(12)),
         Quantity = 1
     };
 
-    private static Purchase CopyPurchase(Purchase source) => new()
+    private static PurchaseFormModel CopyPurchase(Purchase source) => new()
     {
         Id = source.Id,
         PurchaseNumber = source.PurchaseNumber,
@@ -514,17 +511,15 @@
         PurchaseDate = source.PurchaseDate,
         Subtotal = source.Subtotal,
         DiscountAmount = source.DiscountAmount,
-        GSTAmount = source.GSTAmount,
+        GSTAmount = source.GstAmount,
         OtherCharges = source.OtherCharges,
         RoundOff = source.RoundOff,
         GrandTotal = source.GrandTotal,
         Status = source.Status,
-        Remarks = source.Remarks,
-        CreatedAt = source.CreatedAt,
-        UpdatedAt = source.UpdatedAt
+        Remarks = source.Remarks
     };
 
-    private static PurchaseItem CopyItem(PurchaseItem source) => new()
+    private static PurchaseItemFormModel CopyItem(PurchaseItem source) => new()
     {
         Id = source.Id,
         PurchaseId = source.PurchaseId,
@@ -533,9 +528,9 @@
         ManufactureDate = source.ManufactureDate,
         ExpiryDate = source.ExpiryDate,
         PurchaseRate = source.PurchaseRate,
-        MRP = source.MRP,
+        MRP = source.Mrp,
         SellingPrice = source.SellingPrice,
-        GSTPercentage = source.GSTPercentage,
+        GSTPercentage = source.GstPercentage,
         Quantity = source.Quantity,
         FreeQuantity = source.FreeQuantity,
         DiscountPercentage = source.DiscountPercentage,
@@ -558,4 +553,66 @@
     {
         message = string.Empty;
     }
+    private sealed class PurchaseFormModel
+    {
+        public Guid Id { get; set; }
+        public string PurchaseNumber { get; set; } = string.Empty;
+        public Guid SupplierId { get; set; }
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public DateOnly InvoiceDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public DateOnly PurchaseDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public decimal Subtotal { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal GSTAmount { get; set; }
+        public decimal OtherCharges { get; set; }
+        public decimal RoundOff { get; set; }
+        public decimal GrandTotal { get; set; }
+        public string Status { get; set; } = PurchaseStatus.Completed;
+        public string Remarks { get; set; } = string.Empty;
+        public Purchase ToEntity() => Purchase.Create(
+            purchaseNumber: string.IsNullOrWhiteSpace(PurchaseNumber) ? "PENDING" : PurchaseNumber,
+            supplierId: SupplierId,
+            invoiceNumber: InvoiceNumber,
+            invoiceDate: InvoiceDate,
+            purchaseDate: PurchaseDate,
+            subtotal: Subtotal,
+            discountAmount: DiscountAmount,
+            gstAmount: GSTAmount,
+            otherCharges: OtherCharges,
+            roundOff: RoundOff,
+            grandTotal: GrandTotal,
+            remarks: Remarks);
+    }
+    private sealed class PurchaseItemFormModel
+    {
+        public Guid Id { get; set; }
+        public Guid PurchaseId { get; set; }
+        public Guid MedicineId { get; set; }
+        public string BatchNumber { get; set; } = string.Empty;
+        public DateOnly? ManufactureDate { get; set; }
+        public DateOnly ExpiryDate { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddMonths(12));
+        public decimal PurchaseRate { get; set; }
+        public decimal MRP { get; set; }
+        public decimal SellingPrice { get; set; }
+        public decimal GSTPercentage { get; set; }
+        public int Quantity { get; set; } = 1;
+        public int FreeQuantity { get; set; }
+        public decimal DiscountPercentage { get; set; }
+        public decimal LineTotal { get; set; }
+        public PurchaseItem ToEntity(Guid purchaseId) => PurchaseItem.Create(
+            purchaseId: purchaseId,
+            medicineId: MedicineId,
+            batchNumber: BatchNumber,
+            manufactureDate: ManufactureDate,
+            expiryDate: ExpiryDate,
+            purchaseRate: PurchaseRate,
+            mrp: MRP,
+            sellingPrice: SellingPrice,
+            gstPercentage: GSTPercentage,
+            quantity: Quantity,
+            freeQuantity: FreeQuantity,
+            discountPercentage: DiscountPercentage,
+            lineTotal: LineTotal);
+    }
 }
+
