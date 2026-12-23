@@ -39,8 +39,7 @@ jobs:
 
       - name: Detect Merge Conflicts
         run: |
-         if git grep -n '^<<<<<<< ' -- ':!.github/workflows/architecture.yml'; then
-
+          if git grep -n '^<<<<<<< ' -- ':!.github/workflows/architecture.yml'; then
             echo "Merge conflict markers found."
             exit 1
           fi
