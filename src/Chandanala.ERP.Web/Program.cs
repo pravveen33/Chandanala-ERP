@@ -84,7 +84,7 @@ var operationsDbContext = scope.ServiceProvider.GetRequiredService<OperationsDbC
 await procurementDbContext.Database.MigrateAsync();
 await operationsDbContext.Database.MigrateAsync();
     // Seed master data
-    await MasterDataSeeder.SeedAsync(appDbContext);
+    await MasterDataSeeder.SeedAsync(catalogDbContext);
 }
 // ======================================================
 // HTTP Pipeline

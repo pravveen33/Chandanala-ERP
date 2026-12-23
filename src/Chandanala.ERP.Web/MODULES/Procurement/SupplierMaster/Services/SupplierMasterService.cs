@@ -1,4 +1,4 @@
-using Chandanala.ERP.Web.Models;
+using Chandanala.ERP.Domain.Procurement.Entities;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 
 namespace Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Services;
@@ -17,7 +17,7 @@ public class SupplierMasterService : ISupplierMasterService
         return await _repository.GetAllAsync();
     }
 
-    public async Task<Supplier?> GetByIdAsync(int id)
+    public async Task<Supplier?> GetByIdAsync(Guid id)
     {
         return await _repository.GetByIdAsync(id);
     }
@@ -27,20 +27,15 @@ public class SupplierMasterService : ISupplierMasterService
         if (await _repository.ExistsAsync(supplier.SupplierCode))
             throw new InvalidOperationException("Supplier code already exists.");
 
-        supplier.CreatedAt = DateTime.UtcNow;
-        supplier.IsActive = true;
-        supplier.IsDeleted = false;
-
         await _repository.AddAsync(supplier);
     }
 
     public async Task UpdateAsync(Supplier supplier)
     {
-        supplier.UpdatedAt = DateTime.UtcNow;
         await _repository.UpdateAsync(supplier);
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(Guid id)
     {
         await _repository.DeleteAsync(id);
     }
