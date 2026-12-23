@@ -1,4 +1,4 @@
-﻿@page "/sales"
+@page "/sales"
 @rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
@@ -43,12 +43,12 @@
                 @if (selectedMedicineId != Guid.Empty)
                 {
                     <div class="mb-3">
-                        <label class="form-label">Batch (earliest expiry selected by default â€” FEFO)</label>
+                        <label class="form-label">Batch (earliest expiry selected by default — FEFO)</label>
                         <select class="form-select" @bind="selectedBatchId">
                             <option value="0">-- Select Batch --</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNumber â€” Avail: @b.QuantityAvailable â€” Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber — Avail: @b.QuantityAvailable — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -65,14 +65,14 @@
                         <div class="col-6 mb-3">
                             <label class="form-label">Rate (pre-tax) *</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineRate" />
-                            <div class="form-text">Defaulted from Medicine.SellingPrice â€” assumed pre-tax. Adjust if that assumption is wrong for this item.</div>
+                            <div class="form-text">Defaulted from Medicine.SellingPrice — assumed pre-tax. Adjust if that assumption is wrong for this item.</div>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="form-label">GST %</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineGstPercent" />
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">Discount (â‚¹)</label>
+                            <label class="form-label">Discount (₹)</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineDiscount" />
                         </div>
                     </div>
@@ -115,7 +115,7 @@
                                         <td>@line.GstPercent.ToString("N1")</td>
                                         <td>@line.NetAmount.ToString("N2")</td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">âœ•</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">✕</button>
                                         </td>
                                     </tr>
                                 }
@@ -126,9 +126,9 @@
                     <div class="row justify-content-end">
                         <div class="col-md-5">
                             <table class="table table-sm mb-0">
-                                <tr><td>Subtotal (taxable value)</td><td class="text-end">â‚¹@cartSubTotal.ToString("N2")</td></tr>
-                                <tr><td>GST</td><td class="text-end">â‚¹@cartTax.ToString("N2")</td></tr>
-                                <tr class="fw-bold"><td>Total</td><td class="text-end">â‚¹@cartNet.ToString("N2")</td></tr>
+                                <tr><td>Subtotal (taxable value)</td><td class="text-end">₹@cartSubTotal.ToString("N2")</td></tr>
+                                <tr><td>GST</td><td class="text-end">₹@cartTax.ToString("N2")</td></tr>
+                                <tr class="fw-bold"><td>Total</td><td class="text-end">₹@cartNet.ToString("N2")</td></tr>
                             </table>
                         </div>
                     </div>
@@ -160,7 +160,7 @@
                     </div>
 
                     <button class="btn btn-success w-100 mt-2" disabled="@isCheckingOut" @onclick="CompleteSale">
-                        @(isCheckingOut ? "Processing..." : $"Complete Sale â€” â‚¹{cartNet:N2}")
+                        @(isCheckingOut ? "Processing..." : $"Complete Sale — ₹{cartNet:N2}")
                     </button>
                 }
 
@@ -195,7 +195,7 @@
                                 <td>@s.InvoiceNumber</td>
                                 <td>@s.SaleDate=DateTime.UtcNow.ToString("dd-MMM-yyyy HH:mm")</td>
                                 <td>@s.CustomerName</td>
-                                <td>â‚¹@s.GrandTotal.ToString("N2")</td>
+                                <td>₹@s.GrandTotal.ToString("N2")</td>
                                 <td>
                                     @if (s.Status == SaleStatus.Cancelled)
                                     {
@@ -290,7 +290,7 @@
             .OrderBy(b => b.ExpiryDate) // FEFO
             .ToListAsync();
 
-        // Default to the earliest-expiry batch, matching FEFO â€” user can override.
+        // Default to the earliest-expiry batch, matching FEFO — user can override.
         selectedBatchId = availableBatches.FirstOrDefault()?.Id ?? Guid.Empty;
     }
 
@@ -376,7 +376,7 @@
                 var freshBatch = await OperationsDb.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == line.BatchId);
                 if (freshBatch is null || freshBatch.QuantityAvailable < line.Quantity)
                 {
-                    message = $"Stock changed since this item was added â€” {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
+                    message = $"Stock changed since this item was added — {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
                 }
             }
@@ -491,7 +491,7 @@
                 action: AuditActions.Update,
                 details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
             await CoreDb.SaveChangesAsync();
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
+            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully — stock restored.";
             await LoadRecentSales();
         }
         catch (Exception ex)
