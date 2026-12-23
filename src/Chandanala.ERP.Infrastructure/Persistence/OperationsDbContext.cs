@@ -2,6 +2,7 @@
 using Chandanala.ERP.Domain.Operations.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class OperationsDbContext : DbContext, IOperationsDbContext
 {
     public OperationsDbContext(DbContextOptions<OperationsDbContext> options)

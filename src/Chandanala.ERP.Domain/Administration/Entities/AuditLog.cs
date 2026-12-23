@@ -1,4 +1,5 @@
 ﻿namespace Chandanala.ERP.Domain.Administration.Entities;
+
 public sealed class AuditLog
 {
     public Guid Id { get; private set; } = Guid.NewGuid();

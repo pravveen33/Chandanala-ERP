@@ -1,4 +1,5 @@
 ﻿namespace Chandanala.ERP.Application.Medicines.DTOs;
+
 public sealed class MedicineDto
 {
     public Guid Id { get; init; }

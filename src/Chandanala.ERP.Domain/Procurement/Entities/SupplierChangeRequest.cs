@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Procurement.Entities;
+
 public static class SupplierChangeRequestStatus
 {
     public const string Pending = "Pending";

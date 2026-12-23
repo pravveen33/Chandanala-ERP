@@ -1,4 +1,5 @@
 ﻿namespace Chandanala.ERP.Application.Administration.UserManagement;
+
 public sealed record RoleDto(
     Guid Id,
     string Name,

@@ -2,6 +2,7 @@
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
+
 public sealed class SearchMedicineQueryHandler
 {
     private readonly ICatalogDbContext _catalog;

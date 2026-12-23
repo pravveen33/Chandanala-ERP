@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Operations.Entities;
+
 public sealed class Batch : AuditableEntity
 {
     private Batch() { }

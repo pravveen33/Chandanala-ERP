@@ -2,6 +2,7 @@
 using Chandanala.ERP.Domain.Administration.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Administration.UserManagement;
+
 public sealed class AssignUserRolesHandler
 {
     private readonly ICoreDbContext _core;

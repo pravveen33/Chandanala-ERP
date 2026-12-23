@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Domain.Operations.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Abstractions.Persistence;
+
 public interface IOperationsDbContext
 {
     DbSet<Batch> Batches { get; }

@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Administration.Entities;
+
 public sealed class UserRole : AuditableEntity
 {
     private UserRole() { }

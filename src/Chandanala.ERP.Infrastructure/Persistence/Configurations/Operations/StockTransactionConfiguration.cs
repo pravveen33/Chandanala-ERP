@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Operations;
+
 public sealed class StockTransactionConfiguration : IEntityTypeConfiguration<StockTransaction>
 {
     public void Configure(EntityTypeBuilder<StockTransaction> builder)

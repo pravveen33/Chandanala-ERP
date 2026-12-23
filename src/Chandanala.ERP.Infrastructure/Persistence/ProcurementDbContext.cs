@@ -2,6 +2,7 @@
 using Chandanala.ERP.Domain.Procurement.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class ProcurementDbContext : DbContext, IProcurementDbContext
 {
     public ProcurementDbContext(DbContextOptions<ProcurementDbContext> options)

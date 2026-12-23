@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Application.Abstractions.Persistence;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Administration.UserManagement;
+
 public sealed class GetUsersAndRoleMatrixHandler
 {
     private readonly ICoreDbContext _core;

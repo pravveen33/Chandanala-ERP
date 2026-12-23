@@ -2,6 +2,7 @@
 using Chandanala.ERP.Domain.Administration.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Administration.UserManagement;
+
 public sealed class SetUserActiveStateHandler
 {
     private readonly ICoreDbContext _core;

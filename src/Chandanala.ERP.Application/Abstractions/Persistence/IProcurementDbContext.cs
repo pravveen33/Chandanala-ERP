@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Domain.Procurement.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Abstractions.Persistence;
+
 public interface IProcurementDbContext
 {
     DbSet<Supplier> Suppliers { get; }

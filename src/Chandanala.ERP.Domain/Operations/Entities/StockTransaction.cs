@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Operations.Entities;
+
 public static class StockTransactionType
 {
     public const string PurchaseIn = "PurchaseIn";

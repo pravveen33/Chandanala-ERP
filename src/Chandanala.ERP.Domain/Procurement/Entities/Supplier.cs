@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Procurement.Entities;
+
 public sealed class Supplier : AuditableEntity
 {
     private Supplier() { }

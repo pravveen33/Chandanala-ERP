@@ -2,6 +2,7 @@
 using Chandanala.ERP.Application.Medicines.Commands;
 using Chandanala.ERP.Domain.Medicines.Entities;
 namespace Chandanala.ERP.Application.Medicines.CommandHandlers;
+
 public sealed class CreateMedicineCommandHandler
 {
     private readonly ICatalogDbContext _catalog;
