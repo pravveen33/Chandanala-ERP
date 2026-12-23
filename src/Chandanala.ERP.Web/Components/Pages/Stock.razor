@@ -5,6 +5,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Domain.Administration.Entities
 
@@ -98,7 +99,7 @@
                         <option value="0">-- Select Batch --</option>
                         @foreach (var b in batches.OrderBy(x => x.ExpiryDate))
                         {
-                            <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @b.QuantityAvailable, Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
+                            <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)), Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
                         }
                     </select>
                 </div>
@@ -174,8 +175,8 @@
                                 <td>@MedicineName(b.MedicineId)</td>
                                 <td>@b.BatchNumber</td>
                                 <td>@b.ExpiryDate.ToString("dd-MMM-yyyy")</td>
-                                <td>@b.QuantityAvailable</td>
-                                <td>@b.QuantityReceived</td>
+                                <td>@RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId))</td>
+                                <td>@RetailPricingCalculator.FormatStockDisplay(b.QuantityReceived, UnitsPerStripForMedicine(b.MedicineId))</td>
                                 <td>@b.PurchaseRate.ToString("N2")</td>
                                 <td>@b.Mrp.ToString("N2")</td>
                                 <td>
@@ -207,6 +208,7 @@
 
 @code {
     private List<Medicine> medicines = new();
+    private Dictionary<Guid, int> packSizeQuantities = new();
     private List<Batch> batches = new();
 
     private BatchFormModel newBatch = NewBatchModel();
@@ -240,6 +242,11 @@
                 .OrderBy(m => m.BrandName)
                 .ToListAsync();
 
+            var packSizes = await CatalogDb.PackSizes.AsNoTracking().ToListAsync();
+            packSizeQuantities = packSizes.ToDictionary(
+                p => p.Id,
+                p => p.Quantity >= 1m && decimal.Truncate(p.Quantity) == p.Quantity ? (int)p.Quantity : 1);
+
             batches = await OperationsDb.Batches.AsNoTracking()
                 .Where(b => b.IsActive)
                 .ToListAsync();
@@ -256,6 +263,12 @@
 
     private string MedicineName(Guid medicineId) =>
         medicines.FirstOrDefault(m => m.Id == medicineId)?.BrandName ?? $"(Medicine #{medicineId})";
+
+    private int UnitsPerStripForMedicine(Guid medicineId)
+    {
+        var packSizeId = medicines.FirstOrDefault(m => m.Id == medicineId)?.PackSizeId;
+        return packSizeId.HasValue && packSizeQuantities.TryGetValue(packSizeId.Value, out var qty) ? qty : 1;
+    }
 
     private IEnumerable<Batch> FilteredBatches =>
         batches.Where(b =>

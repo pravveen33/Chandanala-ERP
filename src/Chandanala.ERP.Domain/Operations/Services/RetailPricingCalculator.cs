@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Chandanala.ERP.Domain.Operations.Services;
 
 /// <summary>
@@ -60,6 +62,41 @@ public static class RetailPricingCalculator
         var totalAmount = taxableAmount + gstAmount;
 
         return new GstBreakdown(taxableAmount, gstAmount, totalAmount);
+    }
+
+    public static int ToBaseUnits(int quantity, int unitsPerStrip, bool isLoose)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(quantity);
+        ArgumentOutOfRangeException.ThrowIfLessThan(unitsPerStrip, 1);
+
+        if (isLoose || unitsPerStrip == 1)
+            return quantity;
+
+        var total = (long)quantity * unitsPerStrip;
+        if (total > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Total base units exceed Int32.MaxValue.");
+
+        return (int)total;
+    }
+
+    public static string FormatStockDisplay(int baseUnits, int unitsPerStrip)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(baseUnits);
+        ArgumentOutOfRangeException.ThrowIfLessThan(unitsPerStrip, 1);
+
+        if (unitsPerStrip <= 1 || baseUnits == 0)
+            return baseUnits.ToString(CultureInfo.InvariantCulture);
+
+        var strips = baseUnits / unitsPerStrip;
+        var tabs = baseUnits % unitsPerStrip;
+
+        if (strips == 0)
+            return $"{tabs} {(tabs == 1 ? "tab" : "tabs")}";
+
+        if (tabs == 0)
+            return $"{strips} {(strips == 1 ? "strip" : "strips")}";
+
+        return $"{strips} {(strips == 1 ? "strip" : "strips")} + {tabs} {(tabs == 1 ? "tab" : "tabs")}";
     }
 
     private static void ValidateGstInputs(decimal amount, decimal gstPercent, string amountParamName)
