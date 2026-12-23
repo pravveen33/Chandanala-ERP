@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Operations.Entities;
+using Chandanala.ERP.Domain.Operations.Services;
 using Chandanala.ERP.Domain.Procurement.Entities;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -281,7 +282,11 @@ public class PurchaseService
     }
     private async Task ApplyStockInAsync(Purchase purchase, PurchaseItem item, CancellationToken ct)
     {
-        var receivedQty = item.Quantity + item.FreeQuantity;
+        var unitsPerStrip = await GetUnitsPerStripAsync(item.MedicineId, ct);
+        var receivedQty = RetailPricingCalculator.ToBaseUnits(
+            item.Quantity + item.FreeQuantity,
+            unitsPerStrip,
+            isLoose: false);
         var batch = await operationsDb.Batches.FirstOrDefaultAsync(b =>
             b.MedicineId == item.MedicineId && b.BatchNumber == item.BatchNumber, ct);
         if (batch is null)
@@ -318,7 +323,11 @@ public class PurchaseService
     }
     private async Task ReverseStockAsync(Purchase purchase, PurchaseItem item, string remarks, CancellationToken ct)
     {
-        var qty = item.Quantity + item.FreeQuantity;
+        var unitsPerStrip = await GetUnitsPerStripAsync(item.MedicineId, ct);
+        var qty = RetailPricingCalculator.ToBaseUnits(
+            item.Quantity + item.FreeQuantity,
+            unitsPerStrip,
+            isLoose: false);
         var batch = await operationsDb.Batches.FirstOrDefaultAsync(b =>
             b.MedicineId == item.MedicineId && b.BatchNumber == item.BatchNumber, ct);
         if (batch is null)
@@ -336,6 +345,24 @@ public class PurchaseService
             referenceId: purchase.Id,
             referenceNumber: purchase.PurchaseNumber,
             remarks: remarks));
+    }
+    private async Task<int> GetUnitsPerStripAsync(Guid medicineId, CancellationToken ct)
+    {
+        var packSizeId = await catalogDb.Medicines
+            .AsNoTracking()
+            .Where(m => m.Id == medicineId)
+            .Select(m => m.PackSizeId)
+            .FirstOrDefaultAsync(ct);
+        if (packSizeId is null)
+        {
+            return 1;
+        }
+        var packQty = await catalogDb.PackSizes
+            .AsNoTracking()
+            .Where(p => p.Id == packSizeId.Value)
+            .Select(p => p.Quantity)
+            .FirstOrDefaultAsync(ct);
+        return packQty >= 1m && decimal.Truncate(packQty) == packQty ? (int)packQty : 1;
     }
     private async Task ValidatePurchaseAsync(
         Purchase purchase,

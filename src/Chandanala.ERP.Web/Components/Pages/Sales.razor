@@ -49,7 +49,7 @@
                             <option value="0">-- Select Batch --</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNumber — Avail: @b.QuantityAvailable — MRP: ₹@b.Mrp.ToString("N2") — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber — Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)) — MRP: ₹@b.Mrp.ToString("N2") — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -240,6 +240,7 @@
 
 @code {
     private List<Medicine> medicines = new();
+    private Dictionary<Guid, int> packSizeQuantities = new();
     private List<Batch> availableBatches = new();
     private List<Sale> recentSales = new();
 
@@ -275,6 +276,11 @@
             .Where(m => m.IsActive)
             .OrderBy(m => m.BrandName)
             .ToListAsync();
+
+        var packSizes = await CatalogDb.PackSizes.AsNoTracking().ToListAsync();
+        packSizeQuantities = packSizes.ToDictionary(
+            p => p.Id,
+            p => p.Quantity >= 1m && decimal.Truncate(p.Quantity) == p.Quantity ? (int)p.Quantity : 1);
 
         await LoadRecentSales();
     }
@@ -396,12 +402,18 @@
             return;
         }
 
-        // Account for quantity already added to the cart from this same batch,
+        var unitsPerStrip = unitsPerPack >= 1m && decimal.Truncate(unitsPerPack) == unitsPerPack ? (int)unitsPerPack : 1;
+        var requestedBaseUnits = RetailPricingCalculator.ToBaseUnits(lineQuantity, unitsPerStrip, sellLooseUnit);
+
+        // Account for base units already added to the cart from this same batch,
         // so the cart can't oversell a batch across multiple line additions.
-        var alreadyInCart = cart.Where(l => l.BatchId == selectedBatchId).Sum(l => l.Quantity);
-        if (alreadyInCart + lineQuantity > batch.QuantityAvailable)
+        var alreadyInCartBaseUnits = cart.Where(l => l.BatchId == selectedBatchId).Sum(l => l.BaseUnits);
+        if (alreadyInCartBaseUnits + requestedBaseUnits > batch.QuantityAvailable)
         {
-            message = $"Only {batch.QuantityAvailable - alreadyInCart} more unit(s) available in this batch.";
+            var remainingDisplay = RetailPricingCalculator.FormatStockDisplay(
+                Math.Max(0, batch.QuantityAvailable - alreadyInCartBaseUnits),
+                unitsPerStrip);
+            message = $"Only {remainingDisplay} available in this batch.";
             return;
         }
 
@@ -418,6 +430,8 @@
             BatchId = selectedBatchId,
             BatchNo = batch.BatchNumber,
             Quantity = lineQuantity,
+            UnitsPerStrip = unitsPerStrip,
+            IsLooseUnit = sellLooseUnit,
             Mrp = lineMrp > 0m ? lineMrp : batch.Mrp,
             Rate = lineRate,
             GstPercent = lineGstPercent,
@@ -460,7 +474,7 @@
             foreach (var line in cart)
             {
                 var freshBatch = await OperationsDb.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == line.BatchId);
-                if (freshBatch is null || freshBatch.QuantityAvailable < line.Quantity)
+                if (freshBatch is null || freshBatch.QuantityAvailable < line.BaseUnits)
                 {
                     message = $"Stock changed since this item was added — {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
@@ -494,21 +508,23 @@
                     discountPercentage: 0m,
                     gstPercentage: line.GstPercent,
                     lineTotal: line.NetAmount));
+                var baseQty = line.BaseUnits;
                 var batch = await OperationsDb.Batches.FindAsync(line.BatchId);
                 if (batch is not null)
                 {
-                    batch.DeductStock(line.Quantity);
+                    batch.DeductStock(baseQty);
                 }
+                var unitLabel = line.IsLooseUnit ? "tab(s)" : (line.UnitsPerStrip > 1 ? "strip(s)" : "unit(s)");
                 OperationsDb.StockTransactions.Add(StockTransaction.Record(
                     medicineId: line.MedicineId,
                     batchId: line.BatchId,
                     transactionType: StockTransactionType.SaleOut,
-                    quantityChange: -line.Quantity,
+                    quantityChange: -baseQty,
                     balanceAfter: batch?.QuantityAvailable ?? 0,
                     referenceType: nameof(Sale),
                     referenceId: sale.Id,
                     referenceNumber: sale.InvoiceNumber,
-                    remarks: $"Invoice {sale.InvoiceNumber}"));
+                    remarks: $"Invoice {sale.InvoiceNumber} ({line.Quantity} {unitLabel})"));
             }
             await OperationsDb.SaveChangesAsync();
             CoreDb.AuditLogs.Add(AuditLog.Create(
@@ -550,18 +566,33 @@
             var entity = await OperationsDb.Sales.FindAsync(sale.Id);
             if (entity is null || entity.Status == SaleStatus.Cancelled) return;
             var items = await OperationsDb.SaleItems.Where(si => si.SaleId == sale.Id).ToListAsync();
+            var saleOutTransactions = await OperationsDb.StockTransactions.AsNoTracking()
+                .Where(t => t.ReferenceType == nameof(Sale)
+                    && t.ReferenceId == entity.Id
+                    && t.TransactionType == StockTransactionType.SaleOut)
+                .ToListAsync();
             foreach (var item in items)
             {
+                var matchingTx = saleOutTransactions.FirstOrDefault(t =>
+                    t.BatchId == item.BatchId && t.MedicineId == item.MedicineId);
+                var restoreQty = matchingTx is not null
+                    ? Math.Abs(matchingTx.QuantityChange)
+                    : item.Quantity;
+                if (matchingTx is not null)
+                {
+                    saleOutTransactions.Remove(matchingTx);
+                }
+
                 var batch = await OperationsDb.Batches.FindAsync(item.BatchId);
                 if (batch is not null)
                 {
-                    batch.AdjustStock(batch.QuantityAvailable + item.Quantity);
+                    batch.AdjustStock(batch.QuantityAvailable + restoreQty);
                 }
                 OperationsDb.StockTransactions.Add(StockTransaction.Record(
                     medicineId: item.MedicineId,
                     batchId: item.BatchId,
                     transactionType: StockTransactionType.ReturnIn,
-                    quantityChange: item.Quantity,
+                    quantityChange: restoreQty,
                     balanceAfter: batch?.QuantityAvailable ?? 0,
                     referenceType: nameof(Sale),
                     referenceId: entity.Id,
@@ -593,6 +624,12 @@
         return $"INV-{today}-{(countToday + 1):D4}";
     }
 
+    private int UnitsPerStripForMedicine(Guid medicineId)
+    {
+        var packSizeId = medicines.FirstOrDefault(m => m.Id == medicineId)?.PackSizeId;
+        return packSizeId.HasValue && packSizeQuantities.TryGetValue(packSizeId.Value, out var qty) ? qty : 1;
+    }
+
     private class CartLine
     {
         public Guid MedicineId { get; set; }
@@ -600,6 +637,9 @@
         public Guid BatchId { get; set; }
         public string BatchNo { get; set; } = string.Empty;
         public int Quantity { get; set; }
+        public int UnitsPerStrip { get; set; } = 1;
+        public bool IsLooseUnit { get; set; }
+        public int BaseUnits => RetailPricingCalculator.ToBaseUnits(Quantity, UnitsPerStrip, IsLooseUnit);
         public decimal Mrp { get; set; }
         public decimal Rate { get; set; }
         public decimal GstPercent { get; set; }

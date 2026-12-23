@@ -127,4 +127,68 @@ public sealed class RetailPricingCalculatorTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             RetailPricingCalculator.CalculateExclusiveGst(taxableAmount, gstPercent));
     }
+
+    [Theory]
+    [InlineData(2, 10, false, 20)]
+    [InlineData(2, 10, true, 2)]
+    [InlineData(5, 1, false, 5)]
+    [InlineData(5, 1, true, 5)]
+    [InlineData(0, 10, false, 0)]
+    [InlineData(0, 10, true, 0)]
+    public void ToBaseUnits_ComputesStripAndLooseUnits(
+        int quantity,
+        int unitsPerStrip,
+        bool isLoose,
+        int expectedBaseUnits)
+    {
+        var actual = RetailPricingCalculator.ToBaseUnits(quantity, unitsPerStrip, isLoose);
+
+        Assert.Equal(expectedBaseUnits, actual);
+    }
+
+    [Theory]
+    [InlineData(-1, 10, false)]
+    [InlineData(1, 0, false)]
+    [InlineData(1, -5, true)]
+    [InlineData(int.MaxValue, 2, false)]
+    public void ToBaseUnits_InvalidInputs_ThrowsArgumentOutOfRangeException(
+        int quantity,
+        int unitsPerStrip,
+        bool isLoose)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            RetailPricingCalculator.ToBaseUnits(quantity, unitsPerStrip, isLoose));
+    }
+
+    [Theory]
+    [InlineData(20, 10, "2 strips")]
+    [InlineData(10, 10, "1 strip")]
+    [InlineData(24, 10, "2 strips + 4 tabs")]
+    [InlineData(11, 10, "1 strip + 1 tab")]
+    [InlineData(4, 10, "4 tabs")]
+    [InlineData(1, 10, "1 tab")]
+    [InlineData(0, 10, "0")]
+    [InlineData(15, 1, "15")]
+    [InlineData(0, 1, "0")]
+    public void FormatStockDisplay_FormatsStripsRemainderZeroAndSingleUnit(
+        int baseUnits,
+        int unitsPerStrip,
+        string expected)
+    {
+        var actual = RetailPricingCalculator.FormatStockDisplay(baseUnits, unitsPerStrip);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(-1, 10)]
+    [InlineData(10, 0)]
+    [InlineData(10, -2)]
+    public void FormatStockDisplay_InvalidInputs_ThrowsArgumentOutOfRangeException(
+        int baseUnits,
+        int unitsPerStrip)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            RetailPricingCalculator.FormatStockDisplay(baseUnits, unitsPerStrip));
+    }
 }
