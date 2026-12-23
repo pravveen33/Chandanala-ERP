@@ -1,32 +1,33 @@
-using System.ComponentModel.DataAnnotations;
-using Chandanala.ERP.Web.Data;
-using Chandanala.ERP.Web.Models;
+﻿using System.ComponentModel.DataAnnotations;
+using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Procurement.Entities;
 using Microsoft.EntityFrameworkCore;
-
 namespace Chandanala.ERP.Web.Services;
-
 public class SupplierService
 {
     private const string ModuleName = "Supplier Master";
-
-    private readonly AppDbContext db;
+    private readonly IProcurementDbContext procurementDb;
+    private readonly ICoreDbContext coreDb;
     private readonly ILogger<SupplierService> logger;
-
-    public SupplierService(AppDbContext db, ILogger<SupplierService> logger)
+    public SupplierService(
+        IProcurementDbContext procurementDb,
+        ICoreDbContext coreDb,
+        ILogger<SupplierService> logger)
     {
-        this.db = db;
+        this.procurementDb = procurementDb;
+        this.coreDb = coreDb;
         this.logger = logger;
     }
-
-    public async Task<List<Supplier>> GetAllAsync()
+    public async Task<List<Supplier>> GetAllAsync(CancellationToken ct = default)
     {
         try
         {
-            return await db.Suppliers
+            return await procurementDb.Suppliers
                 .AsNoTracking()
                 .Where(s => !s.IsDeleted)
                 .OrderBy(s => s.SupplierName)
-                .ToListAsync();
+                .ToListAsync(ct);
         }
         catch (Exception ex)
         {
@@ -34,15 +35,13 @@ public class SupplierService
             throw new SupplierServiceException("Could not load suppliers. Please refresh the page.", ex);
         }
     }
-
-    public async Task<List<Supplier>> SearchAsync(string? searchText)
+    public async Task<List<Supplier>> SearchAsync(string? searchText, CancellationToken ct = default)
     {
         try
         {
-            var query = db.Suppliers
+            var query = procurementDb.Suppliers
                 .AsNoTracking()
                 .Where(s => !s.IsDeleted);
-
             if (!string.IsNullOrWhiteSpace(searchText))
             {
                 var term = searchText.Trim().ToLower();
@@ -51,14 +50,13 @@ public class SupplierService
                     s.SupplierName.ToLower().Contains(term) ||
                     (s.ContactPerson != null && s.ContactPerson.ToLower().Contains(term)) ||
                     (s.MobileNumber != null && s.MobileNumber.ToLower().Contains(term)) ||
-                    (s.GSTIN != null && s.GSTIN.ToLower().Contains(term)) ||
+                    (s.Gstin != null && s.Gstin.ToLower().Contains(term)) ||
                     (s.City != null && s.City.ToLower().Contains(term)) ||
                     (s.State != null && s.State.ToLower().Contains(term)));
             }
-
             return await query
                 .OrderBy(s => s.SupplierName)
-                .ToListAsync();
+                .ToListAsync(ct);
         }
         catch (Exception ex)
         {
@@ -66,14 +64,13 @@ public class SupplierService
             throw new SupplierServiceException("Could not search suppliers. Please try again.", ex);
         }
     }
-
-    public async Task<Supplier?> GetByIdAsync(int id)
+    public async Task<Supplier?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         try
         {
-            return await db.Suppliers
+            return await procurementDb.Suppliers
                 .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
+                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
         }
         catch (Exception ex)
         {
@@ -81,290 +78,189 @@ public class SupplierService
             throw new SupplierServiceException("Could not load this supplier. Please try again.", ex);
         }
     }
-
-    public async Task<Supplier> CreateAsync(Supplier supplier)
-    {
-        Normalize(supplier);
-        await ValidateSupplierAsync(supplier);
-
-        try
-        {
-            supplier.Id = 0;
-            supplier.IsDeleted = false;
-
-            db.Suppliers.Add(supplier);
-            await db.SaveChangesAsync();
-
-            await AddAuditAsync(supplier, AuditActions.Create);
-            return supplier;
-        }
-        catch (DbUpdateException ex)
-        {
-            logger.LogError(ex, "Database error while creating supplier {SupplierCode}", supplier.SupplierCode);
-            throw new SupplierServiceException("Could not save this supplier. Please check for duplicate values and try again.", ex);
-        }
-        catch (Exception ex) when (ex is not SupplierValidationException)
-        {
-            logger.LogError(ex, "Failed to create supplier {SupplierCode}", supplier.SupplierCode);
-            throw new SupplierServiceException("Something went wrong while saving this supplier. Please try again.", ex);
-        }
-    }
-
-    public async Task<Supplier> UpdateAsync(Supplier supplier, string? reason = null)
-    {
-        Normalize(supplier);
-        await ValidateSupplierAsync(supplier);
-
-        try
-        {
-            var existing = await db.Suppliers
-                .FirstOrDefaultAsync(s => s.Id == supplier.Id && !s.IsDeleted);
-
-            if (existing is null)
-            {
-                throw new SupplierValidationException("Supplier was not found or has already been deleted.");
-            }
-
-            var changedRegulatedFields = GetChangedRegulatedFields(existing, supplier);
-            if (changedRegulatedFields.Count > 0)
-            {
-                var changeRequest = new SupplierChangeRequest
-                {
-                    SupplierId = existing.Id,
-                    SupplierCode = supplier.SupplierCode,
-                    SupplierName = supplier.SupplierName,
-                    GSTIN = supplier.GSTIN,
-                    DrugLicenseNumber = supplier.DrugLicenseNumber,
-                    ContactPerson = supplier.ContactPerson,
-                    MobileNumber = supplier.MobileNumber,
-                    Email = supplier.Email,
-                    Address = supplier.Address,
-                    City = supplier.City,
-                    State = supplier.State,
-                    Pincode = supplier.Pincode,
-                    CreditDays = supplier.CreditDays,
-                    CreditLimit = supplier.CreditLimit,
-                    IsActive = supplier.IsActive,
-                    ChangedRegulatedFields = string.Join(", ", changedRegulatedFields),
-                    ExpectedRowVersion = supplier.RowVersion,
-                    RequestedBy = "System",
-                    RequestReason = reason
-                };
-
-                db.SupplierChangeRequests.Add(changeRequest);
-                await db.SaveChangesAsync();
-
-                throw new SupplierApprovalRequiredException(changeRequest.Id, changeRequest.ChangedRegulatedFields);
-            }
-
-            // Enforce optimistic concurrency using the token the caller loaded
-            // this record with — not the token on the freshly-fetched `existing`.
-            // If someone else saved a change in between, this mismatch is what
-            // makes SaveChangesAsync throw DbUpdateConcurrencyException below.
-            db.Entry(existing).Property(e => e.RowVersion).OriginalValue = supplier.RowVersion;
-
-            // Snapshot the current (about-to-be-overwritten) state into history
-            // before applying the new values, tagged with the version it was at.
-            db.SupplierHistories.Add(new SupplierHistory
-            {
-                SupplierId = existing.Id,
-                VersionNumber = existing.CurrentVersion,
-                SupplierCode = existing.SupplierCode,
-                SupplierName = existing.SupplierName,
-                GSTIN = existing.GSTIN,
-                DrugLicenseNumber = existing.DrugLicenseNumber,
-                ContactPerson = existing.ContactPerson,
-                MobileNumber = existing.MobileNumber,
-                Email = existing.Email,
-                Address = existing.Address,
-                City = existing.City,
-                State = existing.State,
-                Pincode = existing.Pincode,
-                CreditDays = existing.CreditDays,
-                CreditLimit = existing.CreditLimit,
-                IsActive = existing.IsActive,
-                ChangedBy = "System",
-                Reason = reason
-            });
-
-            existing.CurrentVersion += 1;
-            existing.SupplierCode = supplier.SupplierCode;
-            existing.SupplierName = supplier.SupplierName;
-            existing.GSTIN = supplier.GSTIN;
-            existing.DrugLicenseNumber = supplier.DrugLicenseNumber;
-            existing.ContactPerson = supplier.ContactPerson;
-            existing.MobileNumber = supplier.MobileNumber;
-            existing.Email = supplier.Email;
-            existing.Address = supplier.Address;
-            existing.City = supplier.City;
-            existing.State = supplier.State;
-            existing.Pincode = supplier.Pincode;
-            existing.CreditDays = supplier.CreditDays;
-            existing.CreditLimit = supplier.CreditLimit;
-            existing.IsActive = supplier.IsActive;
-            existing.UpdatedAt = DateTime.UtcNow;
-
-            await db.SaveChangesAsync();
-            await AddAuditAsync(existing, AuditActions.Update);
-
-            return existing;
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            logger.LogWarning(ex, "Concurrency conflict while updating supplier {SupplierId}", supplier.Id);
-            throw new SupplierServiceException("This supplier was changed by someone else after you loaded it. Please refresh and try again.", ex);
-        }
-        catch (DbUpdateException ex)
-        {
-            logger.LogError(ex, "Database error while updating supplier {SupplierId}", supplier.Id);
-            throw new SupplierServiceException("Could not update this supplier. Please check for duplicate values and try again.", ex);
-        }
-        catch (Exception ex) when (ex is not SupplierValidationException and not SupplierApprovalRequiredException)
-        {
-            logger.LogError(ex, "Failed to update supplier {SupplierId}", supplier.Id);
-            throw new SupplierServiceException("Something went wrong while updating this supplier. Please try again.", ex);
-        }
-    }
-
-    /// <summary>
-    /// Full version history for a distributor, most recent first — the point-in-time
-    /// audit trail described in the Distributor History design (separate from
-    /// Purchase-level commercial snapshots, which copy values directly onto the
-    /// Purchase itself rather than referencing this table).
-    /// </summary>
-    public async Task<List<SupplierHistory>> GetHistoryAsync(int supplierId)
+    public async Task<List<SupplierChangeRequest>> GetPendingChangeRequestsAsync(CancellationToken ct = default)
     {
         try
         {
-            return await db.SupplierHistories
+            return await procurementDb.SupplierChangeRequests
                 .AsNoTracking()
-                .Where(h => h.SupplierId == supplierId)
-                .OrderByDescending(h => h.VersionNumber)
-                .ToListAsync();
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to load supplier history for {SupplierId}", supplierId);
-            throw new SupplierServiceException("Could not load this distributor's change history. Please try again.", ex);
-        }
-    }
-
-    /// <summary>
-    /// The Master Data Review Queue for distributors — every request still
-    /// awaiting a decision, oldest first so reviewers clear the backlog in order.
-    /// </summary>
-    public async Task<List<SupplierChangeRequest>> GetPendingChangeRequestsAsync()
-    {
-        try
-        {
-            return await db.SupplierChangeRequests
-                .AsNoTracking()
-                .Include(r => r.Supplier)
                 .Where(r => r.Status == SupplierChangeRequestStatus.Pending)
-                .OrderBy(r => r.RequestedAt)
-                .ToListAsync();
+                .OrderByDescending(r => r.RequestedAtUtc)
+                .ToListAsync(ct);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load pending supplier change requests");
-            throw new SupplierServiceException("Could not load the pending approvals list. Please try again.", ex);
+            throw new SupplierServiceException("Could not load pending change requests. Please try again.", ex);
         }
     }
-
-    /// <summary>
-    /// Applies a pending request's proposed values to the live Supplier record,
-    /// writing a SupplierHistory snapshot the same way a direct UpdateAsync
-    /// would — approval is just a delayed, reviewed version of the same update.
-    /// </summary>
-    public async Task<Supplier> ApproveChangeRequestAsync(int requestId, string? reviewNotes = null)
+    public async Task<Supplier> CreateAsync(SupplierFormModel model, CancellationToken ct = default)
+    {
+        Normalize(model);
+        await ValidateSupplierAsync(model, ct);
+        try
+        {
+            var supplier = Supplier.Create(
+                supplierCode: model.SupplierCode,
+                supplierName: model.SupplierName,
+                gstin: model.Gstin,
+                drugLicenseNumber: model.DrugLicenseNumber,
+                contactPerson: model.ContactPerson,
+                mobileNumber: model.MobileNumber,
+                email: model.Email,
+                address: model.Address,
+                city: model.City,
+                state: model.State,
+                pincode: model.Pincode,
+                creditDays: model.CreditDays,
+                creditLimit: model.CreditLimit,
+                isActive: model.IsActive);
+            procurementDb.Suppliers.Add(supplier);
+            await procurementDb.SaveChangesAsync(ct);
+            procurementDb.SupplierHistories.Add(SupplierHistory.SnapshotFrom(supplier, "System", "Initial creation"));
+            await procurementDb.SaveChangesAsync(ct);
+            await AddAuditAsync(supplier, AuditActions.Create, ct);
+            return supplier;
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogError(ex, "Database error while creating supplier {SupplierCode}", model.SupplierCode);
+            throw new SupplierServiceException("Could not save this supplier. Please try again.", ex);
+        }
+        catch (Exception ex) when (ex is not SupplierValidationException)
+        {
+            logger.LogError(ex, "Failed to create supplier {SupplierCode}", model.SupplierCode);
+            throw new SupplierServiceException("Something went wrong while saving this supplier. Please try again.", ex);
+        }
+    }
+    public async Task UpdateAsync(SupplierFormModel model, CancellationToken ct = default)
+    {
+        Normalize(model);
+        await ValidateSupplierAsync(model, ct);
+        try
+        {
+            var existing = await procurementDb.Suppliers
+                .FirstOrDefaultAsync(s => s.Id == model.Id && !s.IsDeleted, ct);
+            if (existing is null)
+            {
+                throw new SupplierValidationException("Supplier was not found or has already been deleted.");
+            }
+            if (model.RowVersion != 0 && existing.RowVersion != model.RowVersion)
+            {
+                throw new SupplierValidationException("This supplier was modified by another user. Please refresh and try again.");
+            }
+            var changedRegulated = GetChangedRegulatedFields(existing, model);
+            if (changedRegulated.Count > 0)
+            {
+                var changedList = string.Join(", ", changedRegulated);
+                var request = SupplierChangeRequest.Create(
+                    supplierId: existing.Id,
+                    supplierCode: model.SupplierCode,
+                    supplierName: model.SupplierName,
+                    gstin: model.Gstin,
+                    drugLicenseNumber: model.DrugLicenseNumber,
+                    contactPerson: model.ContactPerson,
+                    mobileNumber: model.MobileNumber,
+                    email: model.Email,
+                    address: model.Address,
+                    city: model.City,
+                    state: model.State,
+                    pincode: model.Pincode,
+                    creditDays: model.CreditDays,
+                    creditLimit: model.CreditLimit,
+                    isActive: model.IsActive,
+                    changedRegulatedFields: changedList,
+                    expectedRowVersion: model.RowVersion != 0 ? model.RowVersion : existing.RowVersion,
+                    requestedBy: "System",
+                    requestReason: $"Regulated field change: {changedList}");
+                procurementDb.SupplierChangeRequests.Add(request);
+                await procurementDb.SaveChangesAsync(ct);
+                throw new SupplierApprovalRequiredException(request.Id, changedList);
+            }
+            procurementDb.SetOriginalRowVersion(existing, model.RowVersion != 0 ? model.RowVersion : existing.RowVersion);
+            procurementDb.SupplierHistories.Add(SupplierHistory.SnapshotFrom(existing, "System", "Before update"));
+            existing.UpdateDetails(
+                supplierName: model.SupplierName,
+                gstin: model.Gstin,
+                drugLicenseNumber: model.DrugLicenseNumber,
+                contactPerson: model.ContactPerson,
+                mobileNumber: model.MobileNumber,
+                email: model.Email,
+                address: model.Address,
+                city: model.City,
+                state: model.State,
+                pincode: model.Pincode,
+                creditDays: model.CreditDays,
+                creditLimit: model.CreditLimit,
+                isActive: model.IsActive);
+            await procurementDb.SaveChangesAsync(ct);
+            await AddAuditAsync(existing, AuditActions.Update, ct);
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            logger.LogWarning(ex, "Concurrency conflict updating supplier {SupplierId}", model.Id);
+            throw new SupplierValidationException("This supplier was modified by another user. Please refresh and try again.");
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogError(ex, "Database error while updating supplier {SupplierId}", model.Id);
+            throw new SupplierServiceException("Could not update this supplier. Please try again.", ex);
+        }
+        catch (Exception ex) when (ex is not SupplierValidationException and not SupplierApprovalRequiredException)
+        {
+            logger.LogError(ex, "Failed to update supplier {SupplierId}", model.Id);
+            throw new SupplierServiceException("Something went wrong while updating this supplier. Please try again.", ex);
+        }
+    }
+    public async Task ApproveChangeRequestAsync(Guid requestId, CancellationToken ct = default)
     {
         try
         {
-            var request = await db.SupplierChangeRequests
-                .FirstOrDefaultAsync(r => r.Id == requestId);
-
+            var request = await procurementDb.SupplierChangeRequests
+                .FirstOrDefaultAsync(r => r.Id == requestId, ct);
             if (request is null)
             {
                 throw new SupplierValidationException("Change request was not found.");
             }
-
             if (request.Status != SupplierChangeRequestStatus.Pending)
             {
-                throw new SupplierValidationException($"This request has already been {request.Status.ToLowerInvariant()} and can't be approved again.");
+                throw new SupplierValidationException($"This request has already been {request.Status.ToLowerInvariant()} and can't be approved.");
             }
-
-            var existing = await db.Suppliers
-                .FirstOrDefaultAsync(s => s.Id == request.SupplierId && !s.IsDeleted);
-
-            if (existing is null)
+            var supplier = await procurementDb.Suppliers
+                .FirstOrDefaultAsync(s => s.Id == request.SupplierId && !s.IsDeleted, ct);
+            if (supplier is null)
             {
-                throw new SupplierValidationException("The distributor this request was raised for was not found or has since been deleted.");
+                throw new SupplierValidationException("Supplier was not found or has already been deleted.");
             }
-
-            // Same concurrency guard as a direct update, but checked against
-            // the token captured when the request was submitted rather than
-            // one just loaded — if something else changed the supplier in the
-            // meantime, this throws instead of silently overwriting it.
-            db.Entry(existing).Property(e => e.RowVersion).OriginalValue = request.ExpectedRowVersion;
-
-            db.SupplierHistories.Add(new SupplierHistory
-            {
-                SupplierId = existing.Id,
-                VersionNumber = existing.CurrentVersion,
-                SupplierCode = existing.SupplierCode,
-                SupplierName = existing.SupplierName,
-                GSTIN = existing.GSTIN,
-                DrugLicenseNumber = existing.DrugLicenseNumber,
-                ContactPerson = existing.ContactPerson,
-                MobileNumber = existing.MobileNumber,
-                Email = existing.Email,
-                Address = existing.Address,
-                City = existing.City,
-                State = existing.State,
-                Pincode = existing.Pincode,
-                CreditDays = existing.CreditDays,
-                CreditLimit = existing.CreditLimit,
-                IsActive = existing.IsActive,
-                ChangedBy = "System",
-                Reason = $"Approved change request #{request.Id} ({request.ChangedRegulatedFields})"
-            });
-
-            existing.CurrentVersion += 1;
-            existing.SupplierCode = request.SupplierCode;
-            existing.SupplierName = request.SupplierName;
-            existing.GSTIN = request.GSTIN;
-            existing.DrugLicenseNumber = request.DrugLicenseNumber;
-            existing.ContactPerson = request.ContactPerson;
-            existing.MobileNumber = request.MobileNumber;
-            existing.Email = request.Email;
-            existing.Address = request.Address;
-            existing.City = request.City;
-            existing.State = request.State;
-            existing.Pincode = request.Pincode;
-            existing.CreditDays = request.CreditDays;
-            existing.CreditLimit = request.CreditLimit;
-            existing.IsActive = request.IsActive;
-            existing.UpdatedAt = DateTime.UtcNow;
-
-            request.Status = SupplierChangeRequestStatus.Approved;
-            request.ReviewedBy = "System";
-            request.ReviewedAt = DateTime.UtcNow;
-            request.ReviewNotes = reviewNotes;
-
-            await db.SaveChangesAsync();
-            await AddAuditAsync(existing, AuditActions.Update);
-
-            return existing;
+            procurementDb.SetOriginalRowVersion(supplier, request.ExpectedRowVersion);
+            procurementDb.SupplierHistories.Add(SupplierHistory.SnapshotFrom(supplier, "System", $"Approved change request {request.Id}"));
+            supplier.UpdateDetails(
+                supplierName: request.SupplierName,
+                gstin: request.Gstin,
+                drugLicenseNumber: request.DrugLicenseNumber,
+                contactPerson: request.ContactPerson,
+                mobileNumber: request.MobileNumber,
+                email: request.Email,
+                address: request.Address,
+                city: request.City,
+                state: request.State,
+                pincode: request.Pincode,
+                creditDays: request.CreditDays,
+                creditLimit: request.CreditLimit,
+                isActive: request.IsActive);
+            request.Approve("System", $"Applied to supplier version {supplier.CurrentVersion}");
+            await procurementDb.SaveChangesAsync(ct);
+            await AddAuditAsync(supplier, AuditActions.Update, ct);
         }
         catch (DbUpdateConcurrencyException ex)
         {
-            logger.LogWarning(ex, "Concurrency conflict while approving change request {RequestId}", requestId);
-            throw new SupplierServiceException("This distributor was changed by someone else since the request was submitted. Please review the current record and resubmit.", ex);
+            logger.LogWarning(ex, "Concurrency conflict approving change request {RequestId}", requestId);
+            throw new SupplierValidationException("The supplier record changed after this request was submitted. Please refresh and submit a new request.");
         }
         catch (DbUpdateException ex)
         {
             logger.LogError(ex, "Database error while approving change request {RequestId}", requestId);
-            throw new SupplierServiceException("Could not approve this request. Please check for duplicate values and try again.", ex);
+            throw new SupplierServiceException("Could not approve this request. Please try again.", ex);
         }
         catch (Exception ex) when (ex is not SupplierValidationException)
         {
@@ -372,36 +268,26 @@ public class SupplierService
             throw new SupplierServiceException("Something went wrong while approving this request. Please try again.", ex);
         }
     }
-
-    /// <summary>Rejects a pending request — per the governance design, this makes NO change to the Supplier record at all.</summary>
-    public async Task RejectChangeRequestAsync(int requestId, string reason)
+    public async Task RejectChangeRequestAsync(Guid requestId, string reason, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
         {
             throw new SupplierValidationException("A reason is required to reject a change request.");
         }
-
         try
         {
-            var request = await db.SupplierChangeRequests
-                .FirstOrDefaultAsync(r => r.Id == requestId);
-
+            var request = await procurementDb.SupplierChangeRequests
+                .FirstOrDefaultAsync(r => r.Id == requestId, ct);
             if (request is null)
             {
                 throw new SupplierValidationException("Change request was not found.");
             }
-
             if (request.Status != SupplierChangeRequestStatus.Pending)
             {
                 throw new SupplierValidationException($"This request has already been {request.Status.ToLowerInvariant()} and can't be rejected.");
             }
-
-            request.Status = SupplierChangeRequestStatus.Rejected;
-            request.ReviewedBy = "System";
-            request.ReviewedAt = DateTime.UtcNow;
-            request.ReviewNotes = reason.Trim();
-
-            await db.SaveChangesAsync();
+            request.Reject("System", reason.Trim());
+            await procurementDb.SaveChangesAsync(ct);
         }
         catch (DbUpdateException ex)
         {
@@ -414,33 +300,26 @@ public class SupplierService
             throw new SupplierServiceException("Something went wrong while rejecting this request. Please try again.", ex);
         }
     }
-
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {
         try
         {
-            var supplier = await db.Suppliers
-                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
-
+            var supplier = await procurementDb.Suppliers
+                .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted, ct);
             if (supplier is null)
             {
                 throw new SupplierValidationException("Supplier was not found or has already been deleted.");
             }
-
-            var hasPurchases = await db.Purchases
+            var hasPurchases = await procurementDb.Purchases
                 .AsNoTracking()
-                .AnyAsync(p => p.SupplierId == id);
-
+                .AnyAsync(p => p.SupplierId == id, ct);
             if (hasPurchases)
             {
                 throw new SupplierValidationException("Cannot delete this supplier because purchases are recorded against it.");
             }
-
-            supplier.IsDeleted = true;
-            supplier.IsActive = false;
-
-            await db.SaveChangesAsync();
-            await AddAuditAsync(supplier, AuditActions.Delete);
+            supplier.SoftDelete();
+            await procurementDb.SaveChangesAsync(ct);
+            await AddAuditAsync(supplier, AuditActions.Delete, ct);
         }
         catch (DbUpdateException ex)
         {
@@ -453,128 +332,129 @@ public class SupplierService
             throw new SupplierServiceException("Something went wrong while deleting this supplier. Please try again.", ex);
         }
     }
-
-    public async Task<bool> ExistsAsync(string supplierCode, int? excludeId = null)
+    public async Task<bool> ExistsAsync(string supplierCode, Guid? excludeId = null, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(supplierCode))
         {
             return false;
         }
-
         var normalizedCode = supplierCode.Trim().ToLower();
-
-        return await db.Suppliers
+        return await procurementDb.Suppliers
             .AsNoTracking()
             .AnyAsync(s => !s.IsDeleted
                 && s.SupplierCode.ToLower() == normalizedCode
-                && (!excludeId.HasValue || s.Id != excludeId.Value));
+                && (!excludeId.HasValue || s.Id != excludeId.Value), ct);
     }
-
-    private async Task ValidateSupplierAsync(Supplier supplier)
+    private async Task ValidateSupplierAsync(SupplierFormModel model, CancellationToken ct)
     {
         var validationResults = new List<ValidationResult>();
-        var validationContext = new ValidationContext(supplier);
-
-        if (!Validator.TryValidateObject(supplier, validationContext, validationResults, true))
+        var validationContext = new ValidationContext(model);
+        if (!Validator.TryValidateObject(model, validationContext, validationResults, true))
         {
             throw new SupplierValidationException(string.Join(" ", validationResults.Select(r => r.ErrorMessage)));
         }
-
-        if (await ExistsAsync(supplier.SupplierCode, supplier.Id == 0 ? null : supplier.Id))
+        if (await ExistsAsync(model.SupplierCode, model.Id == Guid.Empty ? null : model.Id, ct))
         {
             throw new SupplierValidationException("A supplier with this Supplier Code already exists.");
         }
     }
-
-    private async Task AddAuditAsync(Supplier supplier, string action)
+    private async Task AddAuditAsync(Supplier supplier, string action, CancellationToken ct)
     {
-        db.AuditLogs.Add(new AuditLog
-        {
-            Module = ModuleName,
-            EntityName = nameof(Supplier),
-            EntityId = supplier.Id,
-            Action = action,
-            Details = $"{supplier.SupplierCode} - {supplier.SupplierName}"
-        });
-
-        await db.SaveChangesAsync();
+        coreDb.AuditLogs.Add(AuditLog.Create(
+            module: ModuleName,
+            entityName: nameof(Supplier),
+            entityId: supplier.Id.ToString(),
+            action: action,
+            details: $"{supplier.SupplierCode} - {supplier.SupplierName}"));
+        await coreDb.SaveChangesAsync(ct);
     }
-
-    private static void Normalize(Supplier supplier)
+    private static void Normalize(SupplierFormModel model)
     {
-        supplier.SupplierCode = NormalizeRequired(supplier.SupplierCode).ToUpperInvariant();
-        supplier.SupplierName = NormalizeRequired(supplier.SupplierName);
-        supplier.GSTIN = NormalizeOptional(supplier.GSTIN)?.ToUpperInvariant();
-        supplier.DrugLicenseNumber = NormalizeOptional(supplier.DrugLicenseNumber);
-        supplier.ContactPerson = NormalizeOptional(supplier.ContactPerson);
-        supplier.MobileNumber = NormalizeOptional(supplier.MobileNumber);
-        supplier.Email = NormalizeOptional(supplier.Email);
-        supplier.Address = NormalizeOptional(supplier.Address);
-        supplier.City = NormalizeOptional(supplier.City);
-        supplier.State = NormalizeOptional(supplier.State);
-        supplier.Pincode = NormalizeOptional(supplier.Pincode);
+        model.SupplierCode = NormalizeRequired(model.SupplierCode).ToUpperInvariant();
+        model.SupplierName = NormalizeRequired(model.SupplierName);
+        model.Gstin = NormalizeOptional(model.Gstin)?.ToUpperInvariant();
+        model.DrugLicenseNumber = NormalizeOptional(model.DrugLicenseNumber);
+        model.ContactPerson = NormalizeOptional(model.ContactPerson);
+        model.MobileNumber = NormalizeOptional(model.MobileNumber);
+        model.Email = NormalizeOptional(model.Email);
+        model.Address = NormalizeOptional(model.Address);
+        model.City = NormalizeOptional(model.City);
+        model.State = NormalizeOptional(model.State);
+        model.Pincode = NormalizeOptional(model.Pincode);
     }
-
     private static string NormalizeRequired(string? value) => value?.Trim() ?? string.Empty;
-
     private static string? NormalizeOptional(string? value)
     {
         var trimmed = value?.Trim();
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
     }
-
-    /// <summary>
-    /// Regulated fields per the Distributor governance design: changes to
-    /// these require approval before taking effect, unlike the rest of the
-    /// Supplier record which updates immediately. Compares against `proposed`
-    /// after Normalize() has already run on it, so both sides are consistently
-    /// trimmed/cased (GSTIN is stored upper-invariant).
-    /// </summary>
-    private static List<string> GetChangedRegulatedFields(Supplier existing, Supplier proposed)
+    private static List<string> GetChangedRegulatedFields(Supplier existing, SupplierFormModel proposed)
     {
         var changed = new List<string>();
-
-        if (!string.Equals(existing.GSTIN, proposed.GSTIN, StringComparison.Ordinal))
+        if (!string.Equals(existing.Gstin, proposed.Gstin, StringComparison.Ordinal))
         {
             changed.Add("GSTIN");
         }
-
         if (!string.Equals(existing.DrugLicenseNumber, proposed.DrugLicenseNumber, StringComparison.Ordinal))
         {
             changed.Add("Drug License Number");
         }
-
         return changed;
     }
 }
-
+public class SupplierFormModel
+{
+    public Guid Id { get; set; }
+    [Required] public string SupplierCode { get; set; } = string.Empty;
+    [Required] public string SupplierName { get; set; } = string.Empty;
+    public string? Gstin { get; set; }
+    public string? DrugLicenseNumber { get; set; }
+    public string? ContactPerson { get; set; }
+    public string? MobileNumber { get; set; }
+    public string? Email { get; set; }
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? Pincode { get; set; }
+    public int CreditDays { get; set; }
+    public decimal CreditLimit { get; set; }
+    public bool IsActive { get; set; } = true;
+    public int CurrentVersion { get; set; } = 1;
+    public uint RowVersion { get; set; }
+    public static SupplierFormModel FromEntity(Supplier s) => new()
+    {
+        Id = s.Id,
+        SupplierCode = s.SupplierCode,
+        SupplierName = s.SupplierName,
+        Gstin = s.Gstin,
+        DrugLicenseNumber = s.DrugLicenseNumber,
+        ContactPerson = s.ContactPerson,
+        MobileNumber = s.MobileNumber,
+        Email = s.Email,
+        Address = s.Address,
+        City = s.City,
+        State = s.State,
+        Pincode = s.Pincode,
+        CreditDays = s.CreditDays,
+        CreditLimit = s.CreditLimit,
+        IsActive = s.IsActive,
+        CurrentVersion = s.CurrentVersion,
+        RowVersion = s.RowVersion
+    };
+}
 public class SupplierValidationException : Exception
 {
-    public SupplierValidationException(string message) : base(message)
-    {
-    }
+    public SupplierValidationException(string message) : base(message) { }
 }
-
 public class SupplierServiceException : Exception
 {
-    public SupplierServiceException(string message, Exception innerException) : base(message, innerException)
-    {
-    }
+    public SupplierServiceException(string message, Exception innerException) : base(message, innerException) { }
 }
-
-/// <summary>
-/// Not an error — signals that an update was diverted into a pending
-/// SupplierChangeRequest because it touched a regulated field, and needs
-/// approval before it takes effect. Callers (e.g. Suppliers.razor) should
-/// catch this distinctly from real failures and show an informational
-/// "submitted for approval" message rather than an error.
-/// </summary>
 public class SupplierApprovalRequiredException : Exception
 {
-    public int RequestId { get; }
+    public Guid RequestId { get; }
     public string ChangedFields { get; }
-
-    public SupplierApprovalRequiredException(int requestId, string changedFields)
+    public SupplierApprovalRequiredException(Guid requestId, string changedFields)
         : base($"This change touches regulated field(s) ({changedFields}) and requires approval before it takes effect.")
     {
         RequestId = requestId;
