@@ -4,6 +4,7 @@
 @using Microsoft.EntityFrameworkCore
 @using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Domain.Administration.Entities
 
@@ -58,14 +59,24 @@
                     </div>
 
                     <div class="row">
+                        @if (unitsPerPack > 1m)
+                        {
+                            <div class="col-12 mb-3">
+                                <label class="form-label d-block">Unit Mode (@unitsPerPack.ToString("0.##") / pack)</label>
+                                <div class="btn-group btn-group-sm w-100" role="group">
+                                    <button type="button" class="btn @(sellLooseUnit ? "btn-outline-secondary" : "btn-secondary")" @onclick="() => OnUnitModeChanged(false)">Pack/Strip</button>
+                                    <button type="button" class="btn @(sellLooseUnit ? "btn-secondary" : "btn-outline-secondary")" @onclick="() => OnUnitModeChanged(true)">Loose Unit</button>
+                                </div>
+                            </div>
+                        }
                         <div class="col-6 mb-3">
                             <label class="form-label">Quantity</label>
                             <input type="number" class="form-control" @bind="lineQuantity" min="1" />
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">Rate (pre-tax) *</label>
+                            <label class="form-label">@(isGstInclusive ? "Rate (GST inclusive) *" : "Rate (pre-tax) *")</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineRate" />
-                            <div class="form-text">Defaulted from Medicine.SellingPrice — assumed pre-tax. Adjust if that assumption is wrong for this item.</div>
+                            <div class="form-text">Defaulted from Batch.SellingPrice / MRP. Adjust if needed.</div>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="form-label">GST %</label>
@@ -74,6 +85,12 @@
                         <div class="col-6 mb-3">
                             <label class="form-label">Discount (₹)</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineDiscount" />
+                        </div>
+                        <div class="col-12 mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="gstInclusiveCheck" @bind="isGstInclusive" />
+                                <label class="form-check-label" for="gstInclusiveCheck">GST Inclusive</label>
+                            </div>
                         </div>
                     </div>
 
@@ -233,6 +250,9 @@
     private decimal lineRate = 0;
     private decimal lineGstPercent = 0;
     private decimal lineDiscount = 0;
+    private decimal unitsPerPack = 1m;
+    private bool sellLooseUnit = false;
+    private bool isGstInclusive = false;
 
     private List<CartLine> cart = new();
 
@@ -274,6 +294,8 @@
         selectedMedicineId = Guid.TryParse(e.Value?.ToString(), out var parsedMedId) ? parsedMedId : Guid.Empty;
         selectedBatchId = Guid.Empty;
         availableBatches = new();
+        unitsPerPack = 1m;
+        sellLooseUnit = false;
 
         if (selectedMedicineId == Guid.Empty) return;
 
@@ -283,6 +305,15 @@
         lineGstPercent = medicine.GstPercent;
         lineDiscount = 0;
         lineQuantity = 1;
+
+        if (medicine.PackSizeId is Guid packSizeId)
+        {
+            var packQty = await CatalogDb.PackSizes.AsNoTracking()
+                .Where(p => p.Id == packSizeId)
+                .Select(p => p.Quantity)
+                .FirstOrDefaultAsync();
+            unitsPerPack = packQty > 0m ? packQty : 1m;
+        }
 
         availableBatches = await OperationsDb.Batches.AsNoTracking()
             .Where(b => b.IsActive
@@ -316,10 +347,30 @@
         ApplyBatchPricing(batch, medicine);
     }
 
+    private void OnUnitModeChanged(bool loose)
+    {
+        sellLooseUnit = unitsPerPack > 1m && loose;
+        var batch = availableBatches.FirstOrDefault(b => b.Id == selectedBatchId);
+        if (batch is not null)
+        {
+            var medicine = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+            ApplyBatchPricing(batch, medicine);
+        }
+    }
+
     private void ApplyBatchPricing(Batch batch, Medicine? medicine = null)
     {
-        lineMrp = batch.Mrp;
-        lineRate = batch.SellingPrice > 0m ? batch.SellingPrice : batch.Mrp;
+        var basePrice = batch.SellingPrice > 0m ? batch.SellingPrice : batch.Mrp;
+        if (sellLooseUnit && unitsPerPack > 1m)
+        {
+            lineMrp = RetailPricingCalculator.CalculateUnitPriceFromPack(batch.Mrp, unitsPerPack);
+            lineRate = RetailPricingCalculator.CalculateUnitPriceFromPack(basePrice, unitsPerPack);
+        }
+        else
+        {
+            lineMrp = batch.Mrp;
+            lineRate = basePrice;
+        }
         lineGstPercent = batch.GstPercentage > 0m ? batch.GstPercentage : (medicine?.GstPercent ?? lineGstPercent);
     }
 
@@ -356,7 +407,9 @@
 
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
         var amount = (lineQuantity * lineRate) - lineDiscount;
-        var gstAmount = Math.Round(amount * lineGstPercent / 100m, 2);
+        var gstBreakdown = isGstInclusive
+            ? RetailPricingCalculator.ExtractInclusiveGst(amount, lineGstPercent)
+            : RetailPricingCalculator.CalculateExclusiveGst(amount, lineGstPercent);
 
         cart.Add(new CartLine
         {
@@ -369,14 +422,16 @@
             Rate = lineRate,
             GstPercent = lineGstPercent,
             DiscountAmount = lineDiscount,
-            Amount = amount,
-            GstAmount = gstAmount,
-            NetAmount = amount + gstAmount
+            Amount = gstBreakdown.TaxableAmount,
+            GstAmount = gstBreakdown.GstAmount,
+            NetAmount = gstBreakdown.TotalAmount
         });
 
         selectedMedicineId = Guid.Empty;
         selectedBatchId = Guid.Empty;
         lineMrp = 0m;
+        unitsPerPack = 1m;
+        sellLooseUnit = false;
         availableBatches = new();
     }
 
