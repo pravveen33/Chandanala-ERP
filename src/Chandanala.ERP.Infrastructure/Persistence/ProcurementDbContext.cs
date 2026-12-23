@@ -13,6 +13,10 @@ public sealed class ProcurementDbContext : DbContext, IProcurementDbContext
     public DbSet<SupplierChangeRequest> SupplierChangeRequests => Set<SupplierChangeRequest>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+    public void SetOriginalRowVersion(Supplier entity, uint rowVersion)
+    {
+        Entry(entity).Property(e => e.RowVersion).OriginalValue = rowVersion;
+    }
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
