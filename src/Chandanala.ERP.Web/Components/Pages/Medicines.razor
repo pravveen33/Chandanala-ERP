@@ -1,19 +1,21 @@
-@using Chandanala.ERP.Application.Medicines.Services
-@inject IMedicineService MedicineService
-@page "/medicines"
+﻿@page "/medicines"
 @rendermode InteractiveServer
-
+@using System.ComponentModel.DataAnnotations
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
-@using Chandanala.ERP.Web.Models
-@using Chandanala.ERP.Web.Data
-
-@inject AppDbContext Db
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Medicines.Commands
+@using Chandanala.ERP.Application.Medicines.CommandHandlers
+@using Chandanala.ERP.Application.Medicines.DTOs
+@using Chandanala.ERP.Application.Medicines.QueryHandlers
+@inject GetMedicinesQueryHandler GetMedicinesHandler
+@inject CreateMedicineCommandHandler CreateMedicineHandler
+@inject UpdateMedicineCommandHandler UpdateMedicineHandler
+@inject DeleteMedicineCommandHandler DeleteMedicineHandler
+@inject ICatalogDbContext CatalogDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<Medicines> Logger
-
 <h3 class="mb-4">Medicine Master</h3>
-
 @if (!string.IsNullOrWhiteSpace(message))
 {
     <div class="alert @(message.Contains("Successfully") ? "alert-success" : "alert-danger") alert-dismissible fade show">
@@ -21,263 +23,171 @@
         <button type="button" class="btn-close" @onclick="() => message = string.Empty"></button>
     </div>
 }
-
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-primary text-white">
         <strong>@(editingId is null ? "Add" : "Update") Medicine</strong>
     </div>
-
     <div class="card-body">
-
-        <EditForm Model="@medicine"
-          OnValidSubmit="SaveMedicine"
-          FormName="MedicineForm">
-
-    <DataAnnotationsValidator />
-    <ValidationSummary />
-
+        <EditForm Model="@form" OnValidSubmit="SaveMedicine" FormName="MedicineForm">
+            <DataAnnotationsValidator />
+            <ValidationSummary />
             <div class="row">
-
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Medicine Code</label>
-                    <input class="form-control"
-                           @bind="medicine.MedicineCode"
-                           placeholder="Auto generated on save"
-                           readonly />
+                    <label class="form-label">Medicine Code *</label>
+                    <InputText class="form-control" @bind-Value="form.MedicineCode" disabled="@(editingId is not null)" />
+                    <ValidationMessage For="@(() => form.MedicineCode)" />
                 </div>
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Barcode</label>
-                    <input class="form-control"
-                           @bind="medicine.Barcode" />
+                    <InputText class="form-control" @bind-Value="form.Barcode" />
                 </div>
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Brand Name *</label>
-                    <InputText class="form-control" @bind-Value="medicine.BrandName" />
-                    <ValidationMessage For="@(() => medicine.BrandName)" />
+                    <InputText class="form-control" @bind-Value="form.BrandName" />
+                    <ValidationMessage For="@(() => form.BrandName)" />
                 </div>
-
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Dosage Form</label>
-
-                    <select class="form-select"
-                            @bind="medicine.DosageForm">
-
-                        <option value="">Select</option>
-                        <option>Tablet</option>
-                        <option>Capsule</option>
-                        <option>Syrup</option>
-                        <option>Injection</option>
-                        <option>Drops</option>
-                        <option>Cream</option>
-                        <option>Ointment</option>
-                        <option>Gel</option>
-                        <option>Lotion</option>
-                        <option>Powder</option>
-                        <option>Spray</option>
-                        <option>Inhaler</option>
-
+                    <label class="form-label">Generic Name *</label>
+                    <InputText class="form-control" @bind-Value="form.GenericName" />
+                    <ValidationMessage For="@(() => form.GenericName)" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Manufacturer</label>
+                    <select class="form-select" @bind="form.ManufacturerId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in manufacturers)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
                     </select>
                 </div>
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Category</label>
-
-                    <select class="form-select" @bind="medicine.Category">
-                        <option value="">Select</option>
-                        <option>OTC</option>
-                        <option>Pharma</option>
-                        <option>Generic</option>
-                        <option>General</option>
-                        <option>Ayurvedic</option>
-                        <option>Unani</option>
-                        <option>Homeo</option>
-                        <option>Surgical</option>
-                        <option>Nutrition</option>
-                        <option>FMCG</option>
+                    <select class="form-select" @bind="form.CategoryId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in categories)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
                     </select>
                 </div>
-
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Dosage Form</label>
+                    <select class="form-select" @bind="form.DosageFormId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in dosageForms)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
+                </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Pack Type</label>
-                    <input class="form-control"
-                           @bind="medicine.PackType" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Pack Size</label>
-                    <input class="form-control"
-                           @bind="medicine.PackSize" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Unit</label>
-                    <input class="form-control"
-                           @bind="medicine.Unit" />
-                </div>
-
-                <div class="col-md-8 mb-3">
-                    <label class="form-label">Manufacturer</label>
-                    <input class="form-control"
-                           @bind="medicine.ManufacturerName" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Schedule</label>
-
-                    <select class="form-select"
-                            @bind="medicine.ScheduleType">
-
-                        <option value="">Select</option>
-                        <option>OTC</option>
-                        <option>Schedule H</option>
-                        <option>Schedule H1</option>
-                        <option>Schedule X</option>
-                        <option>Narcotic</option>
-
+                    <select class="form-select" @bind="form.PackTypeId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in packTypes)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
                     </select>
                 </div>
-
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">HSN Code</label>
-                    <input class="form-control"
-                           @bind="medicine.HsnCode" />
+                    <label class="form-label">Pack Size</label>
+                    <select class="form-select" @bind="form.PackSizeId">
+                        <option value="">Select</option>
+                        @foreach (var item in packSizes)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
                 </div>
-
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">GST %</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.GstPercent" />
-                    <ValidationMessage For="@(() => medicine.GstPercent)" />
+                    <label class="form-label">Unit of Measure</label>
+                    <select class="form-select" @bind="form.UnitOfMeasureId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in unitOfMeasures)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
                 </div>
-
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Purchase Price</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.PurchasePrice" />
-                    <ValidationMessage For="@(() => medicine.PurchasePrice)" />
+                    <label class="form-label">Schedule</label>
+                    <select class="form-select" @bind="form.MedicineScheduleId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in medicineSchedules)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
                 </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">MRP</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.MRP" />
-                    <ValidationMessage For="@(() => medicine.MRP)" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Selling Price</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.SellingPrice" />
-                    <ValidationMessage For="@(() => medicine.SellingPrice)" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Reorder Level</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.ReorderLevel" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Minimum Stock</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.MinimumStock" />
-                    <ValidationMessage For="@(() => medicine.MinimumStock)" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Maximum Stock</label>
-                    <InputNumber class="form-control" @bind-Value="medicine.MaximumStock" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Rack Number</label>
-                    <input class="form-control"
-                           @bind="medicine.RackNumber" />
-                </div>
-
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Shelf Number</label>
-                    <input class="form-control"
-                           @bind="medicine.ShelfNumber" />
-                </div>
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Storage Condition</label>
-                    <input class="form-control"
-                           @bind="medicine.StorageCondition" />
+                    <select class="form-select" @bind="form.StorageConditionId">
+                        <option value="@Guid.Empty">Select</option>
+                        @foreach (var item in storageConditions)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
                 </div>
-
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">HSN Code</label>
+                    <InputText class="form-control" @bind-Value="form.HsnCode" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">GST %</label>
+                    <InputNumber class="form-control" @bind-Value="form.GstPercent" />
+                    <ValidationMessage For="@(() => form.GstPercent)" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Reorder Level</label>
+                    <InputNumber class="form-control" @bind-Value="form.ReorderLevel" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Minimum Stock</label>
+                    <InputNumber class="form-control" @bind-Value="form.MinimumStock" />
+                    <ValidationMessage For="@(() => form.MinimumStock)" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Maximum Stock</label>
+                    <InputNumber class="form-control" @bind-Value="form.MaximumStock" />
+                </div>
                 <div class="col-md-12 mb-3">
                     <label class="form-label">Remarks</label>
-                    <textarea class="form-control"
-                              rows="3"
-                              @bind="medicine.Remarks"></textarea>
+                    <textarea class="form-control" rows="2" @bind="form.Remarks"></textarea>
                 </div>
-
                 <div class="col-md-6">
-
                     <div class="form-check mb-2">
-                        <input class="form-check-input"
-                               type="checkbox"
-                               @bind="medicine.PrescriptionRequired" />
-                        <label class="form-check-label">
-                            Prescription Required
-                        </label>
+                        <input class="form-check-input" type="checkbox" id="rxRequired" @bind="form.RequiresPrescription" />
+                        <label class="form-check-label" for="rxRequired">Prescription Required</label>
                     </div>
-
-                    <div class="form-check">
-                        <input class="form-check-input"
-                               type="checkbox"
-                               @bind="medicine.IsActive" />
-                        <label class="form-check-label">
-                            Active
-                        </label>
-                    </div>
-
                 </div>
-
             </div>
-
             <hr />
-
             <div class="mt-3">
-
-                <button type="submit"
-                        class="btn btn-primary"
-                        disabled="@isSaving">
-
-                    @if (isSaving)
-                    {
-                        <span class="spinner-border spinner-border-sm me-2"
-                              role="status"
-                              aria-hidden="true"></span>
-                        <span>Saving...</span>
-                    }
-                    else
-                    {
-                        @(editingId is null ? "Save Medicine" : "Update Medicine")
-                    }
-
+                <button type="submit" class="btn btn-primary" disabled="@isSaving">
+                    @(isSaving ? "Saving..." : (editingId is null ? "Save Medicine" : "Update Medicine"))
                 </button>
-
-                <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">
-                    Cancel
-                </button>
-
+                @if (editingId is not null)
+                {
+                    <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">
+                        Cancel
+                    </button>
+                }
             </div>
-
         </EditForm>
-
     </div>
 </div>
-
 <div class="card shadow-sm">
     <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
         <strong>Medicine List (@FilteredMedicines.Count() total)</strong>
-
         <div style="min-width: 280px;">
             <input class="form-control"
-                   placeholder="Search Brand / Barcode / Manufacturer..."
+                   placeholder="Search Code / Brand / Generic / Barcode..."
                    value="@searchText"
                    @oninput="OnSearchChanged" />
         </div>
-
         <div style="width: 100px;">
             <select class="form-select" @onchange="OnPageSizeChanged">
                 <option value="10">10</option>
@@ -287,9 +197,7 @@
             </select>
         </div>
     </div>
-
     <div class="card-body">
-
         @if (isLoading)
         {
             <div class="text-center py-4">
@@ -313,11 +221,9 @@
                             <th role="button" @onclick='() => SortBy("BrandName")'>
                                 Brand Name @(sortColumn == "BrandName" ? (sortAscending ? "▲" : "▼") : "")
                             </th>
-                            <th>Form</th>
-                            <th role="button" @onclick='() => SortBy("MRP")'>
-                                MRP @(sortColumn == "MRP" ? (sortAscending ? "▲" : "▼") : "")
-                            </th>
-                            <th>Stock (Min/Max)</th>
+                            <th>Generic Name</th>
+                            <th>HSN / GST</th>
+                            <th>Stock (Min/Max/Re)</th>
                             <th>Status</th>
                             <th></th>
                         </tr>
@@ -329,11 +235,15 @@
                                 <td>@m.MedicineCode</td>
                                 <td>@m.Barcode</td>
                                 <td>@m.BrandName</td>
-                                <td>@m.DosageForm</td>
-                                <td>@m.MRP.ToString("N2")</td>
-                                <td>@m.MinimumStock / @m.MaximumStock</td>
+                                <td>@m.GenericName</td>
+                                <td>@m.HsnCode @if (m.GstPercent > 0) { <span class="text-muted small">(@m.GstPercent.ToString("0.##")%)</span> }</td>
+                                <td>@m.MinimumStock / @m.MaximumStock / @m.ReorderLevel</td>
                                 <td>
-                                    @if (m.IsActive)
+                                    @if (m.IsDiscontinued)
+                                    {
+                                        <span class="badge bg-danger">Discontinued</span>
+                                    }
+                                    else if (m.IsActive)
                                     {
                                         <span class="badge bg-success">Active</span>
                                     }
@@ -346,16 +256,18 @@
                                     <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditMedicine(m)">
                                         Edit
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteMedicine(m)">
-                                        Delete
-                                    </button>
+                                    @if (!m.IsDiscontinued)
+                                    {
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DiscontinueMedicine(m)">
+                                            Discontinue
+                                        </button>
+                                    }
                                 </td>
                             </tr>
                         }
                     </tbody>
                 </table>
             </div>
-
             @if (totalPages > 1)
             {
                 <nav>
@@ -363,7 +275,6 @@
                         <li class="page-item @(currentPage == 1 ? "disabled" : "")">
                             <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">Previous</button>
                         </li>
-
                         @for (int i = 1; i <= totalPages; i++)
                         {
                             var pageNumber = i;
@@ -371,7 +282,6 @@
                                 <button class="page-link" @onclick="() => GoToPage(pageNumber)">@pageNumber</button>
                             </li>
                         }
-
                         <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
                             <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">Next</button>
                         </li>
@@ -379,107 +289,134 @@
                 </nav>
             }
         }
-
     </div>
 </div>
-
 @code {
-
-    private const string ModuleName = "Medicine Master";
-
-    private IReadOnlyList<Medicine> medicines = Array.Empty<Medicine>();
-    private Medicine medicine = new();
-
+    private sealed record LookupItem(Guid Id, string Name);
+    private sealed class MedicineFormModel
+    {
+        [Required(ErrorMessage = "Medicine Code is required.")]
+        public string MedicineCode { get; set; } = string.Empty;
+        public string Barcode { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Brand Name is required.")]
+        public string BrandName { get; set; } = string.Empty;
+        [Required(ErrorMessage = "Generic Name is required.")]
+        public string GenericName { get; set; } = string.Empty;
+        public Guid ManufacturerId { get; set; }
+        public Guid CategoryId { get; set; }
+        public Guid DosageFormId { get; set; }
+        public Guid PackTypeId { get; set; }
+        public Guid? PackSizeId { get; set; }
+        public Guid UnitOfMeasureId { get; set; }
+        public Guid StorageConditionId { get; set; }
+        public Guid MedicineScheduleId { get; set; }
+        public string? HsnCode { get; set; }
+        [Range(0, 100, ErrorMessage = "GST % must be between 0 and 100.")]
+        public decimal GstPercent { get; set; }
+        public string? Remarks { get; set; }
+        [Range(0, int.MaxValue, ErrorMessage = "Minimum Stock cannot be negative.")]
+        public int MinimumStock { get; set; }
+        [Range(0, int.MaxValue, ErrorMessage = "Maximum Stock cannot be negative.")]
+        public int MaximumStock { get; set; }
+        [Range(0, int.MaxValue, ErrorMessage = "Reorder Level cannot be negative.")]
+        public int ReorderLevel { get; set; }
+        public bool RequiresPrescription { get; set; }
+    }
+    private IReadOnlyList<MedicineDto> medicines = Array.Empty<MedicineDto>();
+    private MedicineFormModel form = new();
+    private List<LookupItem> manufacturers = new();
+    private List<LookupItem> categories = new();
+    private List<LookupItem> dosageForms = new();
+    private List<LookupItem> packTypes = new();
+    private List<LookupItem> packSizes = new();
+    private List<LookupItem> unitOfMeasures = new();
+    private List<LookupItem> medicineSchedules = new();
+    private List<LookupItem> storageConditions = new();
     private string searchText = string.Empty;
     private string message = string.Empty;
-
     private bool isSaving = false;
     private bool isLoading = true;
-
-    private int? editingId = null;
-
+    private Guid? editingId = null;
     private int currentPage = 1;
     private int pageSize = 10;
-
     private string sortColumn = "BrandName";
     private bool sortAscending = true;
-
     protected override async Task OnInitializedAsync()
-{
-    medicines = await Db.Medicines
-    .AsNoTracking()
-    .Where(m => !m.IsDeleted)
-    .OrderBy(m => m.BrandName)
-    .ToListAsync();
-}
-
-    private async Task LoadMedicines()
-{
-    isLoading = true;
-
-    try
     {
-        medicines = await Db.Medicines
-    .AsNoTracking()
-    .Where(m => !m.IsDeleted)
-    .OrderBy(m => m.BrandName)
-    .ToListAsync();
+        await LoadDataAsync();
     }
-    catch (Exception ex)
+    private async Task LoadDataAsync()
     {
-        Logger.LogError(ex, "Failed to load medicines.");
-        message = "Could not load the medicine list. Please refresh the page.";
+        isLoading = true;
+        try
+        {
+            medicines = await GetMedicinesHandler.HandleAsync();
+            manufacturers = await CatalogDb.Manufacturers.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            categories = await CatalogDb.Categories.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            dosageForms = await CatalogDb.DosageForms.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            packTypes = await CatalogDb.PackTypes.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            packSizes = await CatalogDb.PackSizes.AsNoTracking()
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.DisplayOrder)
+                .ThenBy(x => x.DisplayName)
+                .Select(x => new LookupItem(x.Id, x.DisplayName)).ToListAsync();
+            unitOfMeasures = await CatalogDb.UnitOfMeasures.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            medicineSchedules = await CatalogDb.MedicineSchedules.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            storageConditions = await CatalogDb.StorageConditions.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load medicines.");
+            message = "Could not load the medicine list. Please refresh the page.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
-    finally
-    {
-        isLoading = false;
-    }
-}
-
-private IEnumerable<Medicine> FilteredMedicines =>
+    private IEnumerable<MedicineDto> FilteredMedicines =>
         medicines.Where(x =>
             string.IsNullOrWhiteSpace(searchText) ||
             (x.BrandName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+            (x.GenericName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
             (x.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.MedicineCode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            
-            (x.Category?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false));
-
-    private IEnumerable<Medicine> SortedMedicines
+            (x.MedicineCode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false));
+    private IEnumerable<MedicineDto> SortedMedicines
     {
         get
         {
-            IOrderedEnumerable<Medicine> sorted = sortColumn switch
+            IOrderedEnumerable<MedicineDto> sorted = sortColumn switch
             {
                 "MedicineCode" => FilteredMedicines.OrderBy(m => m.MedicineCode),
                 "BrandName" => FilteredMedicines.OrderBy(m => m.BrandName),
-
                 _ => FilteredMedicines.OrderBy(m => m.BrandName)
             };
             return sortAscending ? sorted : sorted.Reverse();
         }
     }
-
     private int totalPages =>
         (int)Math.Ceiling(FilteredMedicines.Count() / (double)pageSize);
-
-    private IEnumerable<Medicine> PagedMedicines =>
+    private IEnumerable<MedicineDto> PagedMedicines =>
         SortedMedicines
             .Skip((currentPage - 1) * pageSize)
             .Take(pageSize);
-
     private void OnSearchChanged(ChangeEventArgs e)
     {
         searchText = e.Value?.ToString() ?? string.Empty;
         currentPage = 1;
     }
-
     private void OnPageSizeChanged(ChangeEventArgs e)
     {
         pageSize = int.Parse(e.Value?.ToString() ?? "10");
         currentPage = 1;
     }
-
     private void SortBy(string column)
     {
         if (sortColumn == column)
@@ -493,217 +430,165 @@ private IEnumerable<Medicine> FilteredMedicines =>
         }
         currentPage = 1;
     }
-
     private void GoToPage(int page)
     {
         if (page < 1 || page > totalPages) return;
         currentPage = page;
     }
-
     private async Task SaveMedicine()
     {
         isSaving = true;
         message = string.Empty;
-
         try
         {
             bool isNew = editingId is null;
-
-            if (isNew && string.IsNullOrWhiteSpace(medicine.MedicineCode))
+            if (isNew)
             {
-                medicine.MedicineCode = await GenerateMedicineCodeAsync();
-            }
-
-            if (!string.IsNullOrWhiteSpace(medicine.MedicineCode))
-            {
-                var duplicateCode = await Db.Medicines
-                    .AsNoTracking()
-                    .AnyAsync(m => !m.IsDeleted && m.MedicineCode == medicine.MedicineCode && m.Id != medicine.Id);
-
+                var duplicateCode = medicines.Any(m =>
+                    string.Equals(m.MedicineCode, form.MedicineCode.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (duplicateCode)
                 {
                     message = "A medicine with this Medicine Code already exists.";
                     return;
                 }
             }
-
-            if (!string.IsNullOrWhiteSpace(medicine.Barcode))
+            if (!string.IsNullOrWhiteSpace(form.Barcode))
             {
-                var duplicateBarcode = await Db.Medicines
-                    .AsNoTracking()
-                    .AnyAsync(m => !m.IsDeleted && m.Barcode == medicine.Barcode && m.Id != medicine.Id);
-
+                var duplicateBarcode = medicines.Any(m =>
+                    (isNew || m.Id != editingId) &&
+                    string.Equals(m.Barcode, form.Barcode.Trim(), StringComparison.OrdinalIgnoreCase));
                 if (duplicateBarcode)
                 {
                     message = "A medicine with this Barcode already exists.";
                     return;
                 }
             }
-
-            var duplicateCombo = await Db.Medicines
-                .AsNoTracking()
-                .AnyAsync(m => !m.IsDeleted
-                    && m.Id != medicine.Id
-                    && m.BrandName == medicine.BrandName
-                    && m.ManufacturerName == medicine.ManufacturerName);
-
-            if (duplicateCombo)
-            {
-                message = "A medicine with the same Brand Name and Manufacturer already exists.";
-                return;
-            }
-
             if (isNew)
             {
-                medicine.CreatedDate = DateTime.UtcNow;
-                Db.Medicines.Add(medicine);
+                var command = new CreateMedicineCommand(
+                    MedicineCode: form.MedicineCode.Trim(),
+                    BrandName: form.BrandName.Trim(),
+                    GenericName: form.GenericName.Trim(),
+                    Barcode: form.Barcode,
+                    ManufacturerId: form.ManufacturerId,
+                    CategoryId: form.CategoryId,
+                    DosageFormId: form.DosageFormId,
+                    PackTypeId: form.PackTypeId,
+                    PackSizeId: form.PackSizeId,
+                    UnitOfMeasureId: form.UnitOfMeasureId,
+                    StorageConditionId: form.StorageConditionId,
+                    MedicineScheduleId: form.MedicineScheduleId,
+                    HsnCode: form.HsnCode,
+                    GstPercent: form.GstPercent,
+                    Remarks: form.Remarks,
+                    MinimumStock: form.MinimumStock,
+                    MaximumStock: form.MaximumStock,
+                    ReorderLevel: form.ReorderLevel,
+                    RequiresPrescription: form.RequiresPrescription);
+                await CreateMedicineHandler.HandleAsync(command);
+                message = "Medicine Saved Successfully.";
             }
             else
             {
-                medicine.ModifiedDate = DateTime.UtcNow;
-                Db.Medicines.Update(medicine);
+                var command = new UpdateMedicineCommand(
+                    Id: editingId!.Value,
+                    BrandName: form.BrandName.Trim(),
+                    GenericName: form.GenericName.Trim(),
+                    Barcode: form.Barcode,
+                    ManufacturerId: form.ManufacturerId,
+                    CategoryId: form.CategoryId,
+                    DosageFormId: form.DosageFormId,
+                    PackTypeId: form.PackTypeId,
+                    PackSizeId: form.PackSizeId,
+                    UnitOfMeasureId: form.UnitOfMeasureId,
+                    StorageConditionId: form.StorageConditionId,
+                    MedicineScheduleId: form.MedicineScheduleId,
+                    HsnCode: form.HsnCode,
+                    GstPercent: form.GstPercent,
+                    Remarks: form.Remarks,
+                    MinimumStock: form.MinimumStock,
+                    MaximumStock: form.MaximumStock,
+                    ReorderLevel: form.ReorderLevel,
+                    RequiresPrescription: form.RequiresPrescription);
+                var updated = await UpdateMedicineHandler.HandleAsync(command);
+                message = updated
+                    ? "Medicine Updated Successfully."
+                    : "Medicine not found.";
             }
-
-            await Db.SaveChangesAsync();
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = ModuleName,
-                EntityName = nameof(Medicine),
-                EntityId = medicine.Id,
-                Action = isNew ? AuditActions.Create : AuditActions.Update,
-                Details = $"{medicine.BrandName} — {medicine.GenericName}"
-            });
-            await Db.SaveChangesAsync();
-
-            message = isNew
-                ? "Medicine Saved Successfully."
-                : "Medicine Updated Successfully.";
-
-            await LoadMedicines();
+            await LoadDataAsync();
             ClearForm();
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Failed to save Medicine (Id={MedicineId}, BrandName={BrandName})", medicine.Id, medicine.BrandName);
-            message = "Something went wrong while saving this medicine. Please try again, and contact support if the problem continues.";
+            Logger.LogError(ex, "Failed to save Medicine (Id={MedicineId}, BrandName={BrandName})", editingId, form.BrandName);
+            message = $"Error saving medicine: {ex.Message}";
         }
         finally
         {
             isSaving = false;
         }
     }
-
-    private async Task<string> GenerateMedicineCodeAsync()
+    private void EditMedicine(MedicineDto selected)
     {
-        var lastId = await Db.Medicines
-            .AsNoTracking()
-            .OrderByDescending(m => m.Id)
-            .Select(m => m.Id)
-            .FirstOrDefaultAsync();
-
-        return $"MED{lastId + 1:000000}";
-    }
-    private void EditMedicine(Medicine selected)
-    {
-        medicine = new Medicine
+        form = new MedicineFormModel
         {
-            Id = selected.Id,
             MedicineCode = selected.MedicineCode,
             Barcode = selected.Barcode,
             BrandName = selected.BrandName,
-            DosageForm = selected.DosageForm,
-            Category = selected.Category,
-            PackType = selected.PackType,
-            PackSize = selected.PackSize,
-            Unit = selected.Unit,
-            ManufacturerName = selected.ManufacturerName,
-            ScheduleType = selected.ScheduleType,
+            GenericName = selected.GenericName,
+            ManufacturerId = selected.ManufacturerId,
+            CategoryId = selected.CategoryId,
+            DosageFormId = selected.DosageFormId,
+            PackTypeId = selected.PackTypeId,
+            PackSizeId = selected.PackSizeId,
+            UnitOfMeasureId = selected.UnitOfMeasureId,
+            StorageConditionId = selected.StorageConditionId,
+            MedicineScheduleId = selected.MedicineScheduleId,
             HsnCode = selected.HsnCode,
             GstPercent = selected.GstPercent,
-            PurchasePrice = selected.PurchasePrice,
-            MRP = selected.MRP,
-            SellingPrice = selected.SellingPrice,
-            ReorderLevel = selected.ReorderLevel,
+            Remarks = selected.Remarks,
             MinimumStock = selected.MinimumStock,
             MaximumStock = selected.MaximumStock,
-            RackNumber = selected.RackNumber,
-            ShelfNumber = selected.ShelfNumber,
-            StorageCondition = selected.StorageCondition,
-            Remarks = selected.Remarks,
-            PrescriptionRequired = selected.PrescriptionRequired,
-            IsActive = selected.IsActive,
-            CreatedDate = selected.CreatedDate,
-            IsDeleted = selected.IsDeleted,
-            DeletedOn = selected.DeletedOn
+            ReorderLevel = selected.ReorderLevel,
+            RequiresPrescription = selected.RequiresPrescription
         };
-
         editingId = selected.Id;
         message = string.Empty;
     }
-
-    private async Task DeleteMedicine(Medicine selected)
+    private async Task DiscontinueMedicine(MedicineDto selected)
     {
         var confirmed = await JS.InvokeAsync<bool>(
             "confirm",
-            $"Are you sure you want to delete \"{selected.BrandName}\"? This can be reversed later from the database if needed.");
-
+            $"Are you sure you want to discontinue \"{selected.BrandName}\"?");
         if (!confirmed) return;
-
         try
         {
-            var entity = await Db.Medicines.FindAsync(selected.Id);
-            if (entity is not null)
+            var discontinued = await DeleteMedicineHandler.HandleAsync(selected.Id);
+            if (discontinued)
             {
-                entity.IsDeleted = true;
-                entity.DeletedOn = DateTime.UtcNow;
-                entity.IsActive = false;
-
-                await Db.SaveChangesAsync();
-
-                Db.AuditLogs.Add(new AuditLog
-                {
-                    Module = ModuleName,
-                    EntityName = nameof(Medicine),
-                    EntityId = entity.Id,
-                    Action = AuditActions.Delete,
-                    Details = $"{entity.BrandName} — {entity.GenericName}"
-                });
-                await Db.SaveChangesAsync();
-
-                message = "Medicine Deleted Successfully.";
-                await LoadMedicines();
-
+                message = "Medicine Discontinued Successfully.";
+                await LoadDataAsync();
                 if (editingId == selected.Id)
                 {
                     ClearForm();
                 }
             }
+            else
+            {
+                message = "Medicine not found.";
+            }
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "Failed to delete Medicine (Id={MedicineId})", selected.Id);
-            message = "Something went wrong while deleting this medicine. Please try again, and contact support if the problem continues.";
+            Logger.LogError(ex, "Failed to discontinue Medicine (Id={MedicineId})", selected.Id);
+            message = $"Error discontinuing medicine: {ex.Message}";
         }
     }
-
     private void ClearForm()
     {
-        medicine = new Medicine();
+        form = new MedicineFormModel();
         editingId = null;
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 

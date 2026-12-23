@@ -1,8 +1,7 @@
-using Chandanala.ERP.Application.Abstractions.Persistence;
+﻿using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
-
 public sealed class SearchMedicineQueryHandler
 {
     private readonly ICatalogDbContext _catalog;
@@ -33,11 +32,15 @@ public sealed class SearchMedicineQueryHandler
                 CategoryId = m.CategoryId,
                 DosageFormId = m.DosageFormId,
                 PackTypeId = m.PackTypeId,
+                PackSizeId = m.PackSizeId,
                 UnitOfMeasureId = m.UnitOfMeasureId,
                 StorageConditionId = m.StorageConditionId,
                 MedicineScheduleId = m.MedicineScheduleId,
                 RackId = m.RackId,
                 ShelfId = m.ShelfId,
+                HsnCode = m.HsnCode,
+                GstPercent = m.GstPercent,
+                Remarks = m.Remarks,
                 MinimumStock = m.MinimumStock,
                 MaximumStock = m.MaximumStock,
                 ReorderLevel = m.ReorderLevel,

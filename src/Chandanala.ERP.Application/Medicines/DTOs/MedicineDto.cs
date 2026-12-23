@@ -1,5 +1,4 @@
-namespace Chandanala.ERP.Application.Medicines.DTOs;
-
+﻿namespace Chandanala.ERP.Application.Medicines.DTOs;
 public sealed class MedicineDto
 {
     public Guid Id { get; init; }
@@ -11,11 +10,15 @@ public sealed class MedicineDto
     public Guid CategoryId { get; init; }
     public Guid DosageFormId { get; init; }
     public Guid PackTypeId { get; init; }
+    public Guid? PackSizeId { get; init; }
     public Guid UnitOfMeasureId { get; init; }
     public Guid StorageConditionId { get; init; }
     public Guid MedicineScheduleId { get; init; }
     public Guid? RackId { get; init; }
     public Guid? ShelfId { get; init; }
+    public string? HsnCode { get; init; }
+    public decimal GstPercent { get; init; }
+    public string? Remarks { get; init; }
     public int MinimumStock { get; init; }
     public int MaximumStock { get; init; }
     public int ReorderLevel { get; init; }
