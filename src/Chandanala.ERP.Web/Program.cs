@@ -27,6 +27,9 @@ builder.Services.AddDbContext<CatalogDbContext>(options =>
 builder.Services.AddDbContext<CoreDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<OperationsDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<ProcurementDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -36,6 +39,8 @@ builder.Services.AddScoped<ICoreDbContext>(
     sp => sp.GetRequiredService<CoreDbContext>());
 builder.Services.AddScoped<IProcurementDbContext>(
     sp => sp.GetRequiredService<ProcurementDbContext>());
+builder.Services.AddScoped<IOperationsDbContext>(
+    sp => sp.GetRequiredService<OperationsDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 // ======================================================
@@ -71,11 +76,13 @@ using (var scope = app.Services.CreateScope())
     var coreDbContext = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
     var catalogDbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
 var procurementDbContext = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
+var operationsDbContext = scope.ServiceProvider.GetRequiredService<OperationsDbContext>();
     // Apply EF Core migrations across isolated persistence boundaries
     await appDbContext.Database.MigrateAsync();
     await coreDbContext.Database.MigrateAsync();
     await catalogDbContext.Database.MigrateAsync();
 await procurementDbContext.Database.MigrateAsync();
+await operationsDbContext.Database.MigrateAsync();
     // Seed master data
     await MasterDataSeeder.SeedAsync(appDbContext);
 }
@@ -98,6 +105,7 @@ app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.Run();
+
 
 
 
