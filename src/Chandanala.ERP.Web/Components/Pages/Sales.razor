@@ -44,11 +44,11 @@
                 {
                     <div class="mb-3">
                         <label class="form-label">Batch (earliest expiry selected by default — FEFO)</label>
-                        <select class="form-select" @bind="selectedBatchId">
+                        <select class="form-select" value="@selectedBatchId" @onchange="OnBatchChanged">
                             <option value="0">-- Select Batch --</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNumber — Avail: @b.QuantityAvailable — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber — Avail: @b.QuantityAvailable — MRP: ₹@b.Mrp.ToString("N2") — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -229,6 +229,7 @@
     private Guid selectedMedicineId = Guid.Empty;
     private Guid selectedBatchId = Guid.Empty;
     private int lineQuantity = 1;
+    private decimal lineMrp = 0m;
     private decimal lineRate = 0;
     private decimal lineGstPercent = 0;
     private decimal lineDiscount = 0;
@@ -277,6 +278,7 @@
         if (selectedMedicineId == Guid.Empty) return;
 
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
+        lineMrp = 0m;
         lineRate = 0m;
         lineGstPercent = medicine.GstPercent;
         lineDiscount = 0;
@@ -291,7 +293,34 @@
             .ToListAsync();
 
         // Default to the earliest-expiry batch, matching FEFO — user can override.
-        selectedBatchId = availableBatches.FirstOrDefault()?.Id ?? Guid.Empty;
+        var defaultBatch = availableBatches.FirstOrDefault();
+        selectedBatchId = defaultBatch?.Id ?? Guid.Empty;
+        if (defaultBatch is not null)
+        {
+            ApplyBatchPricing(defaultBatch, medicine);
+        }
+    }
+
+    private void OnBatchChanged(ChangeEventArgs e)
+    {
+        selectedBatchId = Guid.TryParse(e.Value?.ToString(), out var parsedBatchId) ? parsedBatchId : Guid.Empty;
+        var batch = availableBatches.FirstOrDefault(b => b.Id == selectedBatchId);
+        if (batch is null)
+        {
+            lineRate = 0m;
+            lineMrp = 0m;
+            return;
+        }
+
+        var medicine = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+        ApplyBatchPricing(batch, medicine);
+    }
+
+    private void ApplyBatchPricing(Batch batch, Medicine? medicine = null)
+    {
+        lineMrp = batch.Mrp;
+        lineRate = batch.SellingPrice > 0m ? batch.SellingPrice : batch.Mrp;
+        lineGstPercent = batch.GstPercentage > 0m ? batch.GstPercentage : (medicine?.GstPercent ?? lineGstPercent);
     }
 
     private void AddToCart()
@@ -336,6 +365,7 @@
             BatchId = selectedBatchId,
             BatchNo = batch.BatchNumber,
             Quantity = lineQuantity,
+            Mrp = lineMrp > 0m ? lineMrp : batch.Mrp,
             Rate = lineRate,
             GstPercent = lineGstPercent,
             DiscountAmount = lineDiscount,
@@ -346,6 +376,7 @@
 
         selectedMedicineId = Guid.Empty;
         selectedBatchId = Guid.Empty;
+        lineMrp = 0m;
         availableBatches = new();
     }
 
@@ -404,7 +435,7 @@
                     batchNumber: line.BatchNo,
                     quantity: line.Quantity,
                     unitPrice: line.Rate,
-                    mrp: line.Rate,
+                    mrp: line.Mrp,
                     discountPercentage: 0m,
                     gstPercentage: line.GstPercent,
                     lineTotal: line.NetAmount));
@@ -514,6 +545,7 @@
         public Guid BatchId { get; set; }
         public string BatchNo { get; set; } = string.Empty;
         public int Quantity { get; set; }
+        public decimal Mrp { get; set; }
         public decimal Rate { get; set; }
         public decimal GstPercent { get; set; }
         public decimal DiscountAmount { get; set; }
