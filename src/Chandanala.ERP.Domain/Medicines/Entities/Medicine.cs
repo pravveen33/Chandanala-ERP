@@ -1,55 +1,35 @@
-using Chandanala.ERP.Domain.Common.Base;
-
+﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Medicines.Entities;
-
 public sealed class Medicine : AuditableEntity
 {
     private readonly List<MedicineBatch> _batches = new();
-
     private Medicine()
     {
     }
-
     public string MedicineCode { get; private set; } = string.Empty;
-
     public string Barcode { get; private set; } = string.Empty;
-
     public string BrandName { get; private set; } = string.Empty;
-
     public string GenericName { get; private set; } = string.Empty;
-
     public Guid ManufacturerId { get; private set; }
-
     public Guid CategoryId { get; private set; }
-
     public Guid DosageFormId { get; private set; }
-
     public Guid PackTypeId { get; private set; }
-
+    public Guid? PackSizeId { get; private set; }
     public Guid UnitOfMeasureId { get; private set; }
-
     public Guid StorageConditionId { get; private set; }
-
     public Guid MedicineScheduleId { get; private set; }
-
     public Guid? RackId { get; private set; }
-
     public Guid? ShelfId { get; private set; }
-
+    public string? HsnCode { get; private set; }
+    public decimal GstPercent { get; private set; }
+    public string? Remarks { get; private set; }
     public int MinimumStock { get; private set; }
-
     public int MaximumStock { get; private set; }
-
     public int ReorderLevel { get; private set; }
-
     public bool RequiresPrescription { get; private set; }
-
     public bool IsActive { get; private set; }
-
     public bool IsDiscontinued { get; private set; }
-
     public IReadOnlyCollection<MedicineBatch> Batches => _batches.AsReadOnly();
-
     public static Medicine Create(
         string medicineCode,
         string brandName,
@@ -57,13 +37,10 @@ public sealed class Medicine : AuditableEntity
     {
         if (string.IsNullOrWhiteSpace(medicineCode))
             throw new ArgumentException("Medicine code is required.");
-
         if (string.IsNullOrWhiteSpace(brandName))
             throw new ArgumentException("Brand name is required.");
-
         if (string.IsNullOrWhiteSpace(genericName))
             throw new ArgumentException("Generic name is required.");
-
         return new Medicine
         {
             MedicineCode = medicineCode.Trim(),
@@ -73,20 +50,56 @@ public sealed class Medicine : AuditableEntity
             IsDiscontinued = false
         };
     }
-
     public void Rename(string brandName)
     {
         if (string.IsNullOrWhiteSpace(brandName))
             throw new ArgumentException(nameof(brandName));
-
         BrandName = brandName.Trim();
     }
-
     public void ChangeBarcode(string barcode)
     {
         Barcode = barcode?.Trim() ?? string.Empty;
     }
-
+    public void UpdateClassification(
+        Guid manufacturerId,
+        Guid categoryId,
+        Guid dosageFormId,
+        Guid packTypeId,
+        Guid? packSizeId,
+        Guid unitOfMeasureId,
+        Guid storageConditionId,
+        Guid medicineScheduleId,
+        Guid? rackId = null,
+        Guid? shelfId = null)
+    {
+        ManufacturerId = manufacturerId;
+        CategoryId = categoryId;
+        DosageFormId = dosageFormId;
+        PackTypeId = packTypeId;
+        PackSizeId = packSizeId;
+        UnitOfMeasureId = unitOfMeasureId;
+        StorageConditionId = storageConditionId;
+        MedicineScheduleId = medicineScheduleId;
+        RackId = rackId;
+        ShelfId = shelfId;
+    }
+    public void UpdateDetails(
+        string genericName,
+        string? hsnCode,
+        decimal gstPercent,
+        string? remarks,
+        bool requiresPrescription)
+    {
+        if (string.IsNullOrWhiteSpace(genericName))
+            throw new ArgumentException("Generic name is required.");
+        if (gstPercent < 0 || gstPercent > 100)
+            throw new ArgumentOutOfRangeException(nameof(gstPercent), "GST % must be between 0 and 100.");
+        GenericName = genericName.Trim();
+        HsnCode = string.IsNullOrWhiteSpace(hsnCode) ? null : hsnCode.Trim();
+        GstPercent = gstPercent;
+        Remarks = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+        RequiresPrescription = requiresPrescription;
+    }
     public void SetStockPolicy(
         int minimum,
         int maximum,
@@ -94,32 +107,23 @@ public sealed class Medicine : AuditableEntity
     {
         if (minimum < 0)
             throw new ArgumentOutOfRangeException(nameof(minimum));
-
         if (maximum < minimum)
             throw new ArgumentException("Maximum stock cannot be less than minimum stock.");
-
         if (reorder > maximum)
             throw new ArgumentException("Reorder level cannot exceed maximum stock.");
-
         MinimumStock = minimum;
         MaximumStock = maximum;
         ReorderLevel = reorder;
     }
-
     public void AddBatch(MedicineBatch batch)
     {
         ArgumentNullException.ThrowIfNull(batch);
-
         if (IsDiscontinued)
             throw new InvalidOperationException("Cannot add batches to a discontinued medicine.");
-
         _batches.Add(batch);
     }
-
     public void Activate() => IsActive = true;
-
     public void Deactivate() => IsActive = false;
-
     public void Discontinue()
     {
         IsDiscontinued = true;

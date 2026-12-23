@@ -3,10 +3,14 @@
 
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
-@using Chandanala.ERP.Web.Models
-@using Chandanala.ERP.Web.Data
+@using Chandanala.ERP.Domain.Medicines.Entities
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Administration.Entities
 
-@inject AppDbContext Db
+@inject ICatalogDbContext CatalogDb
+@inject IOperationsDbContext OperationsDb
+@inject ICoreDbContext CoreDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <h3 class="mb-4">Stock &amp; Batch Ledger</h3>
@@ -37,7 +41,7 @@
                             <option value="0">-- Select Medicine --</option>
                             @foreach (var m in medicines)
                             {
-                                <option value="@m.Id">@m.BrandName (@m.Strength)</option>
+                                <option value="@m.Id">@m.BrandName (@m.GenericName)</option>
                             }
                         </select>
                     </div>
@@ -94,7 +98,7 @@
                         <option value="0">-- Select Batch --</option>
                         @foreach (var b in batches.OrderBy(x => x.ExpiryDate))
                         {
-                            <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNo (Avail: @b.QuantityAvailable, Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
+                            <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @b.QuantityAvailable, Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
                         }
                     </select>
                 </div>
@@ -103,10 +107,10 @@
                     <div class="col-md-6 mb-3">
                         <label class="form-label">Type</label>
                         <select class="form-select" @bind="adjustType">
-                            <option value="@StockTransactionTypes.Adjustment">Adjustment (count correction)</option>
-                            <option value="@StockTransactionTypes.Writeoff">Write-off (expired/damaged)</option>
-                            <option value="@StockTransactionTypes.ReturnIn">Return In (customer return)</option>
-                            <option value="@StockTransactionTypes.ReturnOut">Return Out (to supplier)</option>
+                            <option value="@StockTransactionType.AdjustmentIn">Adjustment (count correction)</option>
+                            <option value="@StockTransactionType.AdjustmentOut">Write-off (expired/damaged)</option>
+                            <option value="@StockTransactionType.ReturnIn">Return In (customer return)</option>
+                            <option value="@StockTransactionType.ReturnOut">Return Out (to supplier)</option>
                         </select>
                     </div>
                     <div class="col-md-6 mb-3">
@@ -166,20 +170,20 @@
                     <tbody>
                         @foreach (var b in FilteredBatches.OrderBy(x => x.ExpiryDate))
                         {
-                            <tr class="@(b.IsExpired ? "table-danger" : b.IsNearExpiry ? "table-warning" : "")">
+                            <tr class="@(IsExpired(b) ? "table-danger" : IsNearExpiry(b) ? "table-warning" : "")">
                                 <td>@MedicineName(b.MedicineId)</td>
-                                <td>@b.BatchNo</td>
+                                <td>@b.BatchNumber</td>
                                 <td>@b.ExpiryDate.ToString("dd-MMM-yyyy")</td>
                                 <td>@b.QuantityAvailable</td>
                                 <td>@b.QuantityReceived</td>
                                 <td>@b.PurchaseRate.ToString("N2")</td>
-                                <td>@b.MRP.ToString("N2")</td>
+                                <td>@b.Mrp.ToString("N2")</td>
                                 <td>
-                                    @if (b.IsExpired)
+                                    @if (IsExpired(b))
                                     {
                                         <span class="badge bg-danger">Expired</span>
                                     }
-                                    else if (b.IsNearExpiry)
+                                    else if (IsNearExpiry(b))
                                     {
                                         <span class="badge bg-warning text-dark">Near Expiry</span>
                                     }
@@ -205,12 +209,12 @@
     private List<Medicine> medicines = new();
     private List<Batch> batches = new();
 
-    private Batch newBatch = new() { ExpiryDate = DateTime.UtcNow.Date.AddYears(1) };
+    private BatchFormModel newBatch = NewBatchModel();
     
     private string receiveRemarks = string.Empty;
 
-    private int adjustBatchId = 0;
-    private string adjustType = StockTransactionTypes.Adjustment;
+    private Guid adjustBatchId = Guid.Empty;
+    private string adjustType = StockTransactionType.AdjustmentIn;
     private int adjustQuantity = 0;
     private string adjustRemarks = string.Empty;
 
@@ -231,13 +235,13 @@
         isLoading = true;
         try
         {
-            medicines = await Db.Medicines.AsNoTracking()
-                .Where(m => !m.IsDeleted && m.IsActive)
+            medicines = await CatalogDb.Medicines.AsNoTracking()
+                .Where(m => m.IsActive)
                 .OrderBy(m => m.BrandName)
                 .ToListAsync();
 
-            batches = await Db.Batches.AsNoTracking()
-                .Where(b => !b.IsDeleted)
+            batches = await OperationsDb.Batches.AsNoTracking()
+                .Where(b => b.IsActive)
                 .ToListAsync();
         }
         catch (Exception ex)
@@ -250,14 +254,14 @@
         }
     }
 
-    private string MedicineName(int medicineId) =>
+    private string MedicineName(Guid medicineId) =>
         medicines.FirstOrDefault(m => m.Id == medicineId)?.BrandName ?? $"(Medicine #{medicineId})";
 
     private IEnumerable<Batch> FilteredBatches =>
         batches.Where(b =>
             string.IsNullOrWhiteSpace(searchText) ||
             MedicineName(b.MedicineId).Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
-            b.BatchNo.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+            b.BatchNumber.Contains(searchText, StringComparison.OrdinalIgnoreCase));
 
     private void OnSearchChanged(ChangeEventArgs e) =>
         searchText = e.Value?.ToString() ?? string.Empty;
@@ -269,7 +273,7 @@
 
         try
         {
-            if (newBatch.MedicineId <= 0)
+            if (newBatch.MedicineId == Guid.Empty)
             {
                 message = "Please select a Medicine.";
                 return;
@@ -283,10 +287,9 @@
             // Duplicate batch check — same Medicine + BatchNo shouldn't be entered twice
             // as separate rows; if this batch already exists, direct the user to Adjust
             // instead, so QuantityAvailable stays a single accurate number per batch.
-            var duplicate = await Db.Batches.AsNoTracking()
-                .AnyAsync(b => !b.IsDeleted
-                    && b.MedicineId == newBatch.MedicineId
-                    && b.BatchNo.ToLower() == newBatch.BatchNo.ToLower());
+            var duplicate = await OperationsDb.Batches.AsNoTracking()
+                .AnyAsync(b => b.MedicineId == newBatch.MedicineId
+                    && b.BatchNumber.ToLower() == newBatch.BatchNo.ToLower());
 
             if (duplicate)
             {
@@ -294,44 +297,36 @@
                 return;
             }
 
-            // HTML date inputs produce Kind=Unspecified, which Npgsql rejects for
-            // timestamptz columns. Force UTC explicitly BEFORE the entity is ever
-            // added/tracked, since the very first SaveChangesAsync below is what
-            // inserts this row.
-            newBatch.ExpiryDate = DateTime.SpecifyKind(newBatch.ExpiryDate, DateTimeKind.Utc);
-            if (newBatch.ManufacturingDate.HasValue)
-            {
-                newBatch.ManufacturingDate = DateTime.SpecifyKind(newBatch.ManufacturingDate.Value, DateTimeKind.Utc);
-            }
-
-            newBatch.QuantityAvailable = newBatch.QuantityReceived;
-            newBatch.CreatedDate = DateTime.UtcNow;
-            Db.Batches.Add(newBatch);
-            await Db.SaveChangesAsync();
-
-            Db.StockTransactions.Add(new StockTransaction
-            {
-                MedicineId = newBatch.MedicineId,
-                BatchId = newBatch.Id,
-                TransactionType = StockTransactionTypes.OpeningStock,
-                Quantity = newBatch.QuantityReceived,
-                ReferenceType = "Manual",
-                Remarks = string.IsNullOrWhiteSpace(receiveRemarks) ? "Manual batch receipt" : receiveRemarks
-            });
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = "Stock",
-                EntityName = nameof(Batch),
-                EntityId = newBatch.Id,
-                Action = AuditActions.Create,
-                Details = $"Received {newBatch.QuantityReceived} units of {MedicineName(newBatch.MedicineId)} — Batch {newBatch.BatchNo}"
-            });
-
-            await Db.SaveChangesAsync();
-
+            var entity = Batch.Create(
+                medicineId: newBatch.MedicineId,
+                batchNumber: newBatch.BatchNo,
+                expiryDate: newBatch.ExpiryDate,
+                purchaseRate: newBatch.PurchaseRate,
+                mrp: newBatch.MRP,
+                sellingPrice: newBatch.MRP,
+                gstPercentage: 0m,
+                initialQuantity: newBatch.QuantityReceived,
+                manufactureDate: newBatch.ManufacturingDate);
+            OperationsDb.Batches.Add(entity);
+            await OperationsDb.SaveChangesAsync();
+            OperationsDb.StockTransactions.Add(StockTransaction.Record(
+                medicineId: entity.MedicineId,
+                batchId: entity.Id,
+                transactionType: StockTransactionType.PurchaseIn,
+                quantityChange: entity.QuantityReceived,
+                balanceAfter: entity.QuantityAvailable,
+                referenceType: "Manual",
+                remarks: string.IsNullOrWhiteSpace(receiveRemarks) ? "Manual batch receipt" : receiveRemarks));
+            await OperationsDb.SaveChangesAsync();
+            CoreDb.AuditLogs.Add(AuditLog.Create(
+                module: "Stock",
+                entityName: nameof(Batch),
+                entityId: entity.Id.ToString(),
+                action: AuditActions.Create,
+                details: $"Received {entity.QuantityReceived} units of {MedicineName(entity.MedicineId)} - Batch {entity.BatchNumber}"));
+            await CoreDb.SaveChangesAsync();
             message = "Batch Received Successfully.";
-            newBatch = new Batch { ExpiryDate = DateTime.Today.AddYears(1) };
+            newBatch = NewBatchModel();
             receiveRemarks = string.Empty;
             await LoadData();
         }
@@ -352,7 +347,7 @@
 
         try
         {
-            if (adjustBatchId <= 0)
+            if (adjustBatchId == Guid.Empty)
             {
                 message = "Please select a batch to adjust.";
                 return;
@@ -368,8 +363,8 @@
                 return;
             }
 
-            var batch = await Db.Batches.FindAsync(adjustBatchId);
-            if (batch is null || batch.IsDeleted)
+            var batch = await OperationsDb.Batches.FindAsync(adjustBatchId);
+            if (batch is null)
             {
                 message = "Selected batch was not found.";
                 return;
@@ -382,34 +377,25 @@
                 return;
             }
 
-            batch.QuantityAvailable = newAvailable;
-            batch.ModifiedDate = DateTime.UtcNow;
-
-            Db.StockTransactions.Add(new StockTransaction
-            {
-                MedicineId = batch.MedicineId,
-                BatchId = batch.Id,
-                TransactionType = adjustType,
-                Quantity = adjustQuantity,
-                ReferenceType = "Manual",
-                Remarks = adjustRemarks
-            });
-
-            await Db.SaveChangesAsync();
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = "Stock",
-                EntityName = nameof(Batch),
-                EntityId = batch.Id,
-                Action = AuditActions.Update,
-                Details = $"{adjustType} of {adjustQuantity} units on Batch {batch.BatchNo} — {adjustRemarks}"
-            });
-
-            await Db.SaveChangesAsync();
-
+            batch.AdjustStock(newAvailable);
+            OperationsDb.StockTransactions.Add(StockTransaction.Record(
+                medicineId: batch.MedicineId,
+                batchId: batch.Id,
+                transactionType: adjustType,
+                quantityChange: adjustQuantity,
+                balanceAfter: batch.QuantityAvailable,
+                referenceType: "Manual",
+                remarks: adjustRemarks));
+            await OperationsDb.SaveChangesAsync();
+            CoreDb.AuditLogs.Add(AuditLog.Create(
+                module: "Stock",
+                entityName: nameof(Batch),
+                entityId: batch.Id.ToString(),
+                action: AuditActions.Update,
+                details: $"{adjustType} of {adjustQuantity} units on Batch {batch.BatchNumber} - {adjustRemarks}"));
+            await CoreDb.SaveChangesAsync();
             message = "Adjustment Recorded Successfully.";
-            adjustBatchId = 0;
+            adjustBatchId = Guid.Empty;
             adjustQuantity = 0;
             adjustRemarks = string.Empty;
             await LoadData();
@@ -423,4 +409,22 @@
             isSavingAdjustment = false;
         }
     }
+    private static BatchFormModel NewBatchModel() => new()
+    {
+        ExpiryDate = DateOnly.FromDateTime(DateTime.Today.AddYears(1))
+    };
+    private sealed class BatchFormModel
+    {
+        public Guid MedicineId { get; set; }
+        public string BatchNo { get; set; } = string.Empty;
+        public DateOnly ExpiryDate { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddYears(1));
+        public DateOnly? ManufacturingDate { get; set; }
+        public int QuantityReceived { get; set; }
+        public decimal PurchaseRate { get; set; }
+        public decimal MRP { get; set; }
+    }
+    private static bool IsExpired(Batch batch) =>
+        batch.ExpiryDate < DateOnly.FromDateTime(DateTime.Today);
+    private static bool IsNearExpiry(Batch batch) =>
+        !IsExpired(batch) && batch.ExpiryDate <= DateOnly.FromDateTime(DateTime.Today.AddDays(90));
 }

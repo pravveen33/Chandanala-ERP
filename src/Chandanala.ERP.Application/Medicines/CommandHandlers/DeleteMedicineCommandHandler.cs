@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Chandanala.ERP.Application.Medicines.CommandHandlers;
@@ -22,7 +22,7 @@ public sealed class DeleteMedicineCommandHandler
         if (medicine is null)
             return false;
 
-        _catalog.Medicines.Remove(medicine);
+        medicine.Discontinue();
 
         await _catalog.SaveChangesAsync(cancellationToken);
 

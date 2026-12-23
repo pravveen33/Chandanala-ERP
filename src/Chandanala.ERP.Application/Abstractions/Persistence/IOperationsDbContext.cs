@@ -1,0 +1,11 @@
+﻿using Chandanala.ERP.Domain.Operations.Entities;
+using Microsoft.EntityFrameworkCore;
+namespace Chandanala.ERP.Application.Abstractions.Persistence;
+public interface IOperationsDbContext
+{
+    DbSet<Batch> Batches { get; }
+    DbSet<StockTransaction> StockTransactions { get; }
+    DbSet<Sale> Sales { get; }
+    DbSet<SaleItem> SaleItems { get; }
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}

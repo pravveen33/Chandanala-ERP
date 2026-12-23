@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Chandanala.ERP.Application.Tests/Chandanala.ERP.Application.Tests.csproj" />
+    <Project Path="tests/Chandanala.ERP.Conformance.Tests/Chandanala.ERP.Conformance.Tests.csproj" />
     <Project Path="tests/Chandanala.ERP.Domain.Tests/Chandanala.ERP.Domain.Tests.csproj" />
     <Project Path="tests/Chandanala.ERP.Infrastructure.Tests/Chandanala.ERP.Infrastructure.Tests.csproj" />
     <Project Path="tests/Chandanala.ERP.Web.Tests/Chandanala.ERP.Web.Tests.csproj" />

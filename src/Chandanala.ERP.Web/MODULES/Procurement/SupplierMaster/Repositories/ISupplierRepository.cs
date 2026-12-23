@@ -1,4 +1,4 @@
-using Chandanala.ERP.Web.Models;
+using Chandanala.ERP.Domain.Procurement.Entities;
 
 namespace Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 
@@ -6,7 +6,7 @@ public interface ISupplierRepository
 {
     Task<List<Supplier>> GetAllAsync();
 
-    Task<Supplier?> GetByIdAsync(int id);
+    Task<Supplier?> GetByIdAsync(Guid id);
 
     Task<Supplier?> GetByCodeAsync(string supplierCode);
 
@@ -14,7 +14,7 @@ public interface ISupplierRepository
 
     Task UpdateAsync(Supplier supplier);
 
-    Task DeleteAsync(int id);
+    Task DeleteAsync(Guid id);
 
     Task<bool> ExistsAsync(string supplierCode);
 }

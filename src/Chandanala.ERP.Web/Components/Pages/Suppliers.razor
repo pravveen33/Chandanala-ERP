@@ -1,7 +1,7 @@
-@page "/suppliers"
+﻿@page "/suppliers"
 @rendermode InteractiveServer
 
-@using Chandanala.ERP.Web.Models
+@using Chandanala.ERP.Domain.Procurement.Entities
 @using Chandanala.ERP.Web.Services
 
 @inject SupplierService SupplierService
@@ -42,7 +42,7 @@
         </div>
         <div class="card-body">
             <p class="text-muted small mb-3">
-                These edits touch a regulated field (GSTIN or Drug License Number) and are held here until approved — the distributor record is unchanged until then.
+                These edits touch a regulated field (GSTIN or Drug License Number) and are held here until approved Ã¢â‚¬â€ the distributor record is unchanged until then.
             </p>
             <div class="table-responsive">
                 <table class="table table-sm table-hover align-middle mb-0">
@@ -61,8 +61,8 @@
                             <tr>
                                 <td>@(request.Supplier?.SupplierName ?? $"Supplier #{request.SupplierId}")</td>
                                 <td><span class="badge text-bg-secondary">@request.ChangedRegulatedFields</span></td>
-                                <td>@request.RequestedAt.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
-                                <td>@(string.IsNullOrWhiteSpace(request.RequestReason) ? "—" : request.RequestReason)</td>
+                                <td>@request.RequestedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
+                                <td>@(string.IsNullOrWhiteSpace(request.RequestReason) ? "Ã¢â‚¬â€" : request.RequestReason)</td>
                                 <td class="text-end text-nowrap">
                                     <button class="btn btn-sm btn-outline-success me-1" disabled="@isReviewing" @onclick="() => ApproveRequestAsync(request.Id)">Approve</button>
                                     <button class="btn btn-sm btn-outline-danger" disabled="@isReviewing" @onclick="() => RejectRequestAsync(request.Id)">Reject</button>
@@ -124,7 +124,7 @@
 
                     <div class="col-md-3 mb-3">
                         <label class="form-label">GSTIN</label>
-                        <InputText class="form-control" @bind-Value="supplier.GSTIN" maxlength="15" />
+                        <InputText class="form-control" @bind-Value="supplier.Gstin" maxlength="15" />
                     </div>
 
                     <div class="col-md-3 mb-3">
@@ -244,7 +244,7 @@
                                 <td>@item.SupplierName</td>
                                 <td>@item.ContactPerson</td>
                                 <td>@item.MobileNumber</td>
-                                <td>@item.GSTIN</td>
+                                <td>@item.Gstin</td>
                                 <td>@item.CreditDays</td>
                                 <td>
                                     @if (item.IsActive)
@@ -293,7 +293,7 @@
 @code {
     private List<Supplier> suppliers = new();
     private List<SupplierChangeRequest> pendingRequests = new();
-    private Supplier supplier = new();
+    private SupplierFormModel supplier = new();
 
     private string searchText = string.Empty;
     private string message = string.Empty;
@@ -308,7 +308,7 @@
     private bool isReviewing;
     private bool showForm;
 
-    private int? editingId;
+    private Guid? editingId;
     private int currentPage = 1;
     private int pageSize = 10;
 
@@ -367,7 +367,7 @@
         Contains(s.SupplierName, searchText) ||
         Contains(s.ContactPerson, searchText) ||
         Contains(s.MobileNumber, searchText) ||
-        Contains(s.GSTIN, searchText) ||
+        Contains(s.Gstin, searchText) ||
         Contains(s.City, searchText) ||
         Contains(s.State, searchText));
 
@@ -397,7 +397,7 @@
     private static bool Contains(string? value, string search) =>
         value?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false;
 
-    private string SortMarker(string column) => sortColumn == column ? (sortAscending ? "▲" : "▼") : string.Empty;
+    private string SortMarker(string column) => sortColumn == column ? (sortAscending ? "Ã¢â€“Â²" : "Ã¢â€“Â¼") : string.Empty;
 
     private void OnSearchChanged(ChangeEventArgs e)
     {
@@ -441,7 +441,7 @@
 
     private void ShowAddForm()
     {
-        supplier = new Supplier();
+        supplier = new SupplierFormModel();
         editingId = null;
         validationMessage = string.Empty;
         showForm = true;
@@ -503,7 +503,7 @@
         }
     }
 
-    private async Task ApproveRequestAsync(int requestId)
+    private async Task ApproveRequestAsync(Guid requestId)
     {
         var confirmed = await JS.InvokeAsync<bool>("confirm", "Approve this change? It will be applied to the distributor immediately.");
         if (!confirmed)
@@ -538,7 +538,7 @@
         }
     }
 
-    private async Task RejectRequestAsync(int requestId)
+    private async Task RejectRequestAsync(Guid requestId)
     {
         var reason = await JS.InvokeAsync<string?>("prompt", "Reason for rejecting this change request:");
         if (string.IsNullOrWhiteSpace(reason))
@@ -617,7 +617,7 @@
 
     private void CancelEdit()
     {
-        supplier = new Supplier();
+        supplier = new SupplierFormModel();
         editingId = null;
         validationMessage = string.Empty;
         showForm = false;
@@ -631,29 +631,7 @@
         }
     }
 
-    private static Supplier CopySupplier(Supplier source) => new()
-    {
-        Id = source.Id,
-        SupplierCode = source.SupplierCode,
-        SupplierName = source.SupplierName,
-        GSTIN = source.GSTIN,
-        DrugLicenseNumber = source.DrugLicenseNumber,
-        ContactPerson = source.ContactPerson,
-        MobileNumber = source.MobileNumber,
-        Email = source.Email,
-        Address = source.Address,
-        City = source.City,
-        State = source.State,
-        Pincode = source.Pincode,
-        CreditDays = source.CreditDays,
-        CreditLimit = source.CreditLimit,
-        IsActive = source.IsActive,
-        IsDeleted = source.IsDeleted,
-        CreatedAt = source.CreatedAt,
-        UpdatedAt = source.UpdatedAt,
-        CurrentVersion = source.CurrentVersion,
-        RowVersion = source.RowVersion
-    };
+    private static SupplierFormModel CopySupplier(Supplier source) => SupplierFormModel.FromEntity(source);
 
     private void ShowSuccess(string text)
     {
@@ -679,3 +657,7 @@
         
     }
 }
+
+
+
+

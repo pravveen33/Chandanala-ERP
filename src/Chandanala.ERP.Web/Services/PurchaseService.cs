@@ -1,32 +1,39 @@
-using Chandanala.ERP.Web.Data;
-using Chandanala.ERP.Web.Models;
+﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Operations.Entities;
+using Chandanala.ERP.Domain.Procurement.Entities;
+using Chandanala.ERP.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-
 namespace Chandanala.ERP.Web.Services;
-
 public class PurchaseService
 {
-    private const string ModuleName = "Purchase";
-    private const string ReferenceType = "Purchase";
-
-    private readonly AppDbContext db;
+    private const string ModuleName = "Purchase GRN";
+    private readonly ProcurementDbContext procurementDb;
+    private readonly OperationsDbContext operationsDb;
+    private readonly ICatalogDbContext catalogDb;
+    private readonly ICoreDbContext coreDb;
     private readonly ILogger<PurchaseService> logger;
-
-    public PurchaseService(AppDbContext db, ILogger<PurchaseService> logger)
+    public PurchaseService(
+        ProcurementDbContext procurementDb,
+        OperationsDbContext operationsDb,
+        ICatalogDbContext catalogDb,
+        ICoreDbContext coreDb,
+        ILogger<PurchaseService> logger)
     {
-        this.db = db;
+        this.procurementDb = procurementDb;
+        this.operationsDb = operationsDb;
+        this.catalogDb = catalogDb;
+        this.coreDb = coreDb;
         this.logger = logger;
     }
-
-    public async Task<List<PurchaseListItem>> GetAllAsync()
+    public async Task<List<PurchaseListItem>> GetAllAsync(CancellationToken ct = default)
     {
         try
         {
             return await BuildListQuery()
                 .OrderByDescending(p => p.PurchaseDate)
-                .ThenByDescending(p => p.Id)
-                .Take(100)
-                .ToListAsync();
+                .ThenByDescending(p => p.PurchaseNumber)
+                .ToListAsync(ct);
         }
         catch (Exception ex)
         {
@@ -34,24 +41,22 @@ public class PurchaseService
             throw new PurchaseServiceException("Could not load purchases. Please refresh the page.", ex);
         }
     }
-
-    public async Task<PurchaseDetails?> GetByIdAsync(int id)
+    public async Task<PurchaseDetails?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         try
         {
-            var purchase = await db.Purchases.AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Id == id);
-
+            var purchase = await procurementDb.Purchases
+                .AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == id, ct);
             if (purchase is null)
             {
                 return null;
             }
-
-            var items = await db.PurchaseItems.AsNoTracking()
+            var items = await procurementDb.PurchaseItems
+                .AsNoTracking()
                 .Where(i => i.PurchaseId == id)
-                .OrderBy(i => i.Id)
-                .ToListAsync();
-
+                .OrderBy(i => i.BatchNumber)
+                .ToListAsync(ct);
             return new PurchaseDetails(purchase, items);
         }
         catch (Exception ex)
@@ -60,31 +65,24 @@ public class PurchaseService
             throw new PurchaseServiceException("Could not load this purchase. Please try again.", ex);
         }
     }
-
-    public async Task<List<PurchaseListItem>> SearchAsync(string? searchText)
+    public async Task<List<PurchaseListItem>> SearchAsync(string? searchText, CancellationToken ct = default)
     {
         try
         {
             var query = BuildListQuery();
-
             if (!string.IsNullOrWhiteSpace(searchText))
             {
                 var term = searchText.Trim().ToLower();
-                var hasDate = DateTime.TryParse(searchText.Trim(), out var parsedDate);
-                var date = parsedDate.Date;
-
                 query = query.Where(p =>
                     p.PurchaseNumber.ToLower().Contains(term) ||
                     p.InvoiceNumber.ToLower().Contains(term) ||
                     p.SupplierName.ToLower().Contains(term) ||
-                    (hasDate && (p.PurchaseDate.Date == date || p.InvoiceDate.Date == date)));
+                    p.Status.ToLower().Contains(term));
             }
-
             return await query
                 .OrderByDescending(p => p.PurchaseDate)
-                .ThenByDescending(p => p.Id)
-                .Take(100)
-                .ToListAsync();
+                .ThenByDescending(p => p.PurchaseNumber)
+                .ToListAsync(ct);
         }
         catch (Exception ex)
         {
@@ -92,135 +90,133 @@ public class PurchaseService
             throw new PurchaseServiceException("Could not search purchases. Please try again.", ex);
         }
     }
-
-    public async Task<Purchase> CreatePurchaseAsync(Purchase purchase, IReadOnlyCollection<PurchaseItem> items)
+    public async Task<Purchase> CreatePurchaseAsync(
+        Purchase purchase,
+        IReadOnlyCollection<PurchaseItem> items,
+        CancellationToken ct = default)
     {
-        NormalizePurchase(purchase);
-        NormalizeItems(items);
-        await ValidatePurchaseAsync(purchase, items, null);
-
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
+        await ValidatePurchaseAsync(purchase, items, excludePurchaseId: null, ct);
         try
         {
-            purchase.Id = 0;
-            purchase.PurchaseNumber = await GeneratePurchaseNumberAsync();
-            purchase.Status = PurchaseStatus.Completed;
-            RecalculateTotals(purchase, items);
-
-            db.Purchases.Add(purchase);
-            await db.SaveChangesAsync();
-
-            foreach (var item in items)
-            {
-                item.Id = 0;
-                item.PurchaseId = purchase.Id;
-                CalculateLine(item);
-                db.PurchaseItems.Add(item);
-            }
-
-            await db.SaveChangesAsync();
-
-            foreach (var item in items)
-            {
-                await ApplyReceiptAsync(purchase, item);
-            }
-
-            AddAudit(purchase, AuditActions.Create, $"Created GRN {purchase.PurchaseNumber}");
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
-
+            await CrossContextTransaction.ExecuteAsync(
+                procurementDb,
+                operationsDb,
+                async token =>
+                {
+                    procurementDb.Purchases.Add(purchase);
+                    await procurementDb.SaveChangesAsync(token);
+                    foreach (var item in items)
+                    {
+                        var domainItem = PurchaseItem.Create(
+                            purchaseId: purchase.Id,
+                            medicineId: item.MedicineId,
+                            batchNumber: item.BatchNumber,
+                            manufactureDate: item.ManufactureDate,
+                            expiryDate: item.ExpiryDate,
+                            purchaseRate: item.PurchaseRate,
+                            mrp: item.Mrp,
+                            sellingPrice: item.SellingPrice,
+                            gstPercentage: item.GstPercentage,
+                            quantity: item.Quantity,
+                            freeQuantity: item.FreeQuantity,
+                            discountPercentage: item.DiscountPercentage,
+                            lineTotal: item.LineTotal);
+                        procurementDb.PurchaseItems.Add(domainItem);
+                        await ApplyStockInAsync(purchase, domainItem, token);
+                    }
+                    await procurementDb.SaveChangesAsync(token);
+                    await operationsDb.SaveChangesAsync(token);
+                },
+                ct);
+            await AddAuditAsync(purchase, AuditActions.Create, $"Invoice {purchase.InvoiceNumber} ({items.Count} item(s))", ct);
             return purchase;
         }
         catch (Exception ex) when (ex is not PurchaseValidationException)
         {
-            await transaction.RollbackAsync();
-            logger.LogError(ex, "Failed to create purchase {PurchaseNumber}", purchase.PurchaseNumber);
-            throw new PurchaseServiceException("Could not save this purchase. Please check the details and try again.", ex);
+            logger.LogError(ex, "Failed to create purchase {InvoiceNumber}", purchase.InvoiceNumber);
+            throw new PurchaseServiceException("Could not save this purchase. No stock was updated.", ex);
         }
     }
-
-    public async Task<Purchase> UpdatePurchaseAsync(Purchase purchase, IReadOnlyCollection<PurchaseItem> items)
+    public async Task<Purchase> UpdatePurchaseAsync(
+        Purchase purchase,
+        IReadOnlyCollection<PurchaseItem> items,
+        CancellationToken ct = default)
     {
-        NormalizePurchase(purchase);
-        NormalizeItems(items);
-        await ValidatePurchaseAsync(purchase, items, purchase.Id);
-
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
+        await ValidatePurchaseAsync(purchase, items, excludePurchaseId: purchase.Id, ct);
         try
         {
-            var existing = await db.Purchases.FirstOrDefaultAsync(p => p.Id == purchase.Id);
-            if (existing is null || existing.Status == PurchaseStatus.Deleted)
-            {
-                throw new PurchaseValidationException("Purchase was not found or has already been deleted.");
-            }
-
-            if (existing.Status == PurchaseStatus.Cancelled)
-            {
-                throw new PurchaseValidationException("Cancelled purchases cannot be updated.");
-            }
-
-            var existingItems = await db.PurchaseItems
-                .Where(i => i.PurchaseId == existing.Id)
-                .ToListAsync();
-
-            await ReverseReceiptAsync(existing, existingItems, "Purchase update reversal");
-
-            db.PurchaseItems.RemoveRange(existingItems);
-
-            existing.SupplierId = purchase.SupplierId;
-            existing.InvoiceNumber = purchase.InvoiceNumber;
-            existing.InvoiceDate = purchase.InvoiceDate;
-            existing.PurchaseDate = purchase.PurchaseDate;
-            existing.OtherCharges = purchase.OtherCharges;
-            existing.RoundOff = purchase.RoundOff;
-            existing.Remarks = purchase.Remarks;
-            RecalculateTotals(existing, items);
-
-            foreach (var item in items)
-            {
-                item.Id = 0;
-                item.PurchaseId = existing.Id;
-                CalculateLine(item);
-                db.PurchaseItems.Add(item);
-            }
-
-            await db.SaveChangesAsync();
-
-            foreach (var item in items)
-            {
-                await ApplyReceiptAsync(existing, item);
-            }
-
-            AddAudit(existing, AuditActions.Update, $"Updated GRN {existing.PurchaseNumber}");
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
-
-            return existing;
+            await CrossContextTransaction.ExecuteAsync(
+                procurementDb,
+                operationsDb,
+                async token =>
+                {
+                    var existing = await procurementDb.Purchases
+                        .FirstOrDefaultAsync(p => p.Id == purchase.Id, token)
+                        ?? throw new PurchaseValidationException("Purchase was not found.");
+                    var existingItems = await procurementDb.PurchaseItems
+                        .Where(i => i.PurchaseId == purchase.Id)
+                        .ToListAsync(token);
+                    foreach (var oldItem in existingItems)
+                    {
+                        await ReverseStockAsync(existing, oldItem, "Reversed before purchase update", token);
+                    }
+                    procurementDb.PurchaseItems.RemoveRange(existingItems);
+                    foreach (var item in items)
+                    {
+                        var domainItem = PurchaseItem.Create(
+                            purchaseId: existing.Id,
+                            medicineId: item.MedicineId,
+                            batchNumber: item.BatchNumber,
+                            manufactureDate: item.ManufactureDate,
+                            expiryDate: item.ExpiryDate,
+                            purchaseRate: item.PurchaseRate,
+                            mrp: item.Mrp,
+                            sellingPrice: item.SellingPrice,
+                            gstPercentage: item.GstPercentage,
+                            quantity: item.Quantity,
+                            freeQuantity: item.FreeQuantity,
+                            discountPercentage: item.DiscountPercentage,
+                            lineTotal: item.LineTotal);
+                        procurementDb.PurchaseItems.Add(domainItem);
+                        await ApplyStockInAsync(existing, domainItem, token);
+                    }
+                    await procurementDb.SaveChangesAsync(token);
+                    await operationsDb.SaveChangesAsync(token);
+                },
+                ct);
+            await AddAuditAsync(purchase, AuditActions.Update, $"Updated invoice {purchase.InvoiceNumber} ({items.Count} item(s))", ct);
+            return purchase;
         }
         catch (Exception ex) when (ex is not PurchaseValidationException)
         {
-            await transaction.RollbackAsync();
             logger.LogError(ex, "Failed to update purchase {PurchaseId}", purchase.Id);
             throw new PurchaseServiceException("Could not update this purchase. Please try again.", ex);
         }
     }
-
-    public async Task CancelPurchaseAsync(int id, string? reason = null)
+    public Task CancelPurchaseAsync(Guid id, string? reason = null, CancellationToken ct = default)
+        => ChangePurchaseStatusAsync(id, PurchaseStatus.Cancelled, AuditActions.Cancel, reason ?? "Cancelled", ct);
+    public Task DeletePurchaseAsync(Guid id, CancellationToken ct = default)
+        => ChangePurchaseStatusAsync(id, PurchaseStatus.Deleted, AuditActions.Delete, "Deleted from Purchase GRN", ct);
+    public async Task<string> GeneratePurchaseNumberAsync(CancellationToken ct = default)
     {
-        await ChangePurchaseStatusAsync(id, PurchaseStatus.Cancelled, AuditActions.Cancel, "Purchase Cancel", reason);
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var prefix = $"PUR-{today:yyyyMMdd}-";
+        var count = await procurementDb.Purchases
+            .AsNoTracking()
+            .CountAsync(p => p.PurchaseNumber.StartsWith(prefix), ct);
+        string purchaseNumber;
+        do
+        {
+            count++;
+            purchaseNumber = $"{prefix}{count:D4}";
+        }
+        while (await procurementDb.Purchases.AsNoTracking().AnyAsync(p => p.PurchaseNumber == purchaseNumber, ct));
+        return purchaseNumber;
     }
-
-    public async Task DeletePurchaseAsync(int id)
-    {
-        await ChangePurchaseStatusAsync(id, PurchaseStatus.Deleted, AuditActions.Delete, "Purchase Delete", null);
-    }
-
     private IQueryable<PurchaseListItem> BuildListQuery()
     {
-        return from purchase in db.Purchases.AsNoTracking()
-               join supplier in db.Suppliers.AsNoTracking()
+        return from purchase in procurementDb.Purchases.AsNoTracking()
+               join supplier in procurementDb.Suppliers.AsNoTracking()
                    on purchase.SupplierId equals supplier.Id
                where purchase.Status != PurchaseStatus.Deleted
                select new PurchaseListItem
@@ -232,401 +228,186 @@ public class PurchaseService
                    InvoiceDate = purchase.InvoiceDate,
                    PurchaseDate = purchase.PurchaseDate,
                    GrandTotal = purchase.GrandTotal,
-                   Status = purchase.Status
+                   Status = purchase.Status,
+                   PurchaseDateText = purchase.PurchaseDate.ToString("dd-MMM-yyyy"),
+                   InvoiceDateText = purchase.InvoiceDate.ToString("dd-MMM-yyyy")
                };
     }
-
     private async Task ChangePurchaseStatusAsync(
-        int id,
-        string status,
+        Guid id,
+        string targetStatus,
         string auditAction,
-        string auditModuleAction,
-        string? reason)
+        string reason,
+        CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync();
-
+        Purchase? purchase = null;
         try
         {
-            var purchase = await db.Purchases.FirstOrDefaultAsync(p => p.Id == id);
-            if (purchase is null || purchase.Status == PurchaseStatus.Deleted)
+            await CrossContextTransaction.ExecuteAsync(
+                procurementDb,
+                operationsDb,
+                async token =>
+                {
+                    purchase = await procurementDb.Purchases
+                        .FirstOrDefaultAsync(p => p.Id == id, token)
+                        ?? throw new PurchaseValidationException("Purchase was not found.");
+                    if (purchase.Status != PurchaseStatus.Completed)
+                    {
+                        throw new PurchaseValidationException($"Purchase is already {purchase.Status}.");
+                    }
+                    var items = await procurementDb.PurchaseItems
+                        .Where(i => i.PurchaseId == id)
+                        .ToListAsync(token);
+                    foreach (var item in items)
+                    {
+                        await ReverseStockAsync(purchase, item, reason, token);
+                    }
+                    purchase.SetStatus(targetStatus);
+                    await procurementDb.SaveChangesAsync(token);
+                    await operationsDb.SaveChangesAsync(token);
+                },
+                ct);
+            if (purchase is not null)
             {
-                throw new PurchaseValidationException("Purchase was not found or has already been deleted.");
+                await AddAuditAsync(purchase, auditAction, $"{targetStatus}: {reason}", ct);
             }
-
-            if (purchase.Status == PurchaseStatus.Cancelled)
-            {
-                throw new PurchaseValidationException("Purchase is already cancelled.");
-            }
-
-            var items = await db.PurchaseItems
-                .Where(i => i.PurchaseId == id)
-                .ToListAsync();
-
-            await ReverseReceiptAsync(purchase, items, auditModuleAction);
-
-            purchase.Status = status;
-            purchase.Remarks = AppendRemark(purchase.Remarks, reason);
-
-            AddAudit(purchase, auditAction, $"{auditModuleAction}: {purchase.PurchaseNumber}");
-            await db.SaveChangesAsync();
-            await transaction.CommitAsync();
         }
         catch (Exception ex) when (ex is not PurchaseValidationException)
         {
-            await transaction.RollbackAsync();
-            logger.LogError(ex, "Failed to change purchase {PurchaseId} status to {Status}", id, status);
-            throw new PurchaseServiceException("Could not update this purchase. Please try again.", ex);
+            logger.LogError(ex, "Failed to change purchase {PurchaseId} status to {Status}", id, targetStatus);
+            throw new PurchaseServiceException($"Could not mark purchase as {targetStatus}. Please try again.", ex);
         }
     }
-
-    private async Task ApplyReceiptAsync(Purchase purchase, PurchaseItem item)
+    private async Task ApplyStockInAsync(Purchase purchase, PurchaseItem item, CancellationToken ct)
     {
-        var receivedQuantity = item.Quantity + item.FreeQuantity;
-
-        var batch = await db.Batches.FirstOrDefaultAsync(b =>
-            !b.IsDeleted &&
-            b.MedicineId == item.MedicineId &&
-            b.BatchNo.ToLower() == item.BatchNumber.ToLower());
-
+        var receivedQty = item.Quantity + item.FreeQuantity;
+        var batch = await operationsDb.Batches.FirstOrDefaultAsync(b =>
+            b.MedicineId == item.MedicineId && b.BatchNumber == item.BatchNumber, ct);
         if (batch is null)
         {
-            batch = new Batch
-            {
-                MedicineId = item.MedicineId,
-                BatchNo = item.BatchNumber,
-                ExpiryDate = ToUtcDate(item.ExpiryDate),
-                ManufacturingDate = item.ManufactureDate.HasValue ? ToUtcDate(item.ManufactureDate.Value) : null,
-                PurchaseItemId = item.Id,
-                PurchaseRate = item.PurchaseRate,
-                MRP = item.MRP,
-                QuantityReceived = receivedQuantity,
-                QuantityAvailable = receivedQuantity,
-                IsActive = true,
-                CreatedDate = DateTime.UtcNow
-            };
-
-            db.Batches.Add(batch);
-            await db.SaveChangesAsync();
+            batch = Batch.Create(
+                medicineId: item.MedicineId,
+                batchNumber: item.BatchNumber,
+                expiryDate: item.ExpiryDate,
+                purchaseRate: item.PurchaseRate,
+                mrp: item.Mrp,
+                sellingPrice: item.SellingPrice,
+                gstPercentage: item.GstPercentage,
+                initialQuantity: receivedQty,
+                manufactureDate: item.ManufactureDate,
+                purchaseId: purchase.Id);
+            operationsDb.Batches.Add(batch);
+            await operationsDb.SaveChangesAsync(ct);
         }
         else
         {
-            if (batch.ExpiryDate.Date != item.ExpiryDate.Date)
+            batch.ReceiveStock(receivedQty);
+            batch.UpdatePrices(item.PurchaseRate, item.Mrp, item.SellingPrice, item.GstPercentage);
+        }
+        operationsDb.StockTransactions.Add(StockTransaction.Record(
+            medicineId: item.MedicineId,
+            batchId: batch.Id,
+            transactionType: StockTransactionType.PurchaseIn,
+            quantityChange: receivedQty,
+            balanceAfter: batch.QuantityAvailable,
+            referenceType: nameof(Purchase),
+            referenceId: purchase.Id,
+            referenceNumber: purchase.PurchaseNumber,
+            remarks: $"GRN invoice {purchase.InvoiceNumber}"));
+    }
+    private async Task ReverseStockAsync(Purchase purchase, PurchaseItem item, string remarks, CancellationToken ct)
+    {
+        var qty = item.Quantity + item.FreeQuantity;
+        var batch = await operationsDb.Batches.FirstOrDefaultAsync(b =>
+            b.MedicineId == item.MedicineId && b.BatchNumber == item.BatchNumber, ct);
+        if (batch is null)
+        {
+            return;
+        }
+        batch.ReverseReceipt(qty);
+        operationsDb.StockTransactions.Add(StockTransaction.Record(
+            medicineId: item.MedicineId,
+            batchId: batch.Id,
+            transactionType: StockTransactionType.ReturnOut,
+            quantityChange: -qty,
+            balanceAfter: batch.QuantityAvailable,
+            referenceType: nameof(Purchase),
+            referenceId: purchase.Id,
+            referenceNumber: purchase.PurchaseNumber,
+            remarks: remarks));
+    }
+    private async Task ValidatePurchaseAsync(
+        Purchase purchase,
+        IReadOnlyCollection<PurchaseItem> items,
+        Guid? excludePurchaseId,
+        CancellationToken ct)
+    {
+        if (items.Count == 0)
+        {
+            throw new PurchaseValidationException("At least one purchase line item is required.");
+        }
+        var supplierExists = await procurementDb.Suppliers
+            .AsNoTracking()
+            .AnyAsync(s => s.Id == purchase.SupplierId && !s.IsDeleted && s.IsActive, ct);
+        if (!supplierExists)
+        {
+            throw new PurchaseValidationException("Selected supplier was not found or is inactive.");
+        }
+        var duplicateInvoice = await procurementDb.Purchases
+            .AsNoTracking()
+            .AnyAsync(p =>
+                p.SupplierId == purchase.SupplierId &&
+                p.InvoiceNumber == purchase.InvoiceNumber &&
+                p.Status != PurchaseStatus.Deleted &&
+                (!excludePurchaseId.HasValue || p.Id != excludePurchaseId.Value), ct);
+        if (duplicateInvoice)
+        {
+            throw new PurchaseValidationException("A purchase with this Invoice Number already exists for the selected supplier.");
+        }
+        foreach (var item in items)
+        {
+            var medicineExists = await catalogDb.Medicines
+                .AsNoTracking()
+                .AnyAsync(m => m.Id == item.MedicineId && m.IsActive, ct);
+            if (!medicineExists)
             {
-                throw new PurchaseValidationException($"Batch {item.BatchNumber} already exists with a different expiry date.");
+                throw new PurchaseValidationException($"Medicine {item.MedicineId} was not found or is inactive.");
             }
-
-            batch.QuantityReceived += receivedQuantity;
-            batch.QuantityAvailable += receivedQuantity;
-            batch.PurchaseRate = item.PurchaseRate;
-            batch.MRP = item.MRP;
-            batch.PurchaseItemId = item.Id;
-            batch.ModifiedDate = DateTime.UtcNow;
-        }
-
-        db.StockTransactions.Add(new StockTransaction
-        {
-            MedicineId = item.MedicineId,
-            BatchId = batch.Id,
-            TransactionType = StockTransactionTypes.Purchase,
-            Quantity = receivedQuantity,
-            ReferenceType = ReferenceType,
-            ReferenceNumber = purchase.PurchaseNumber,
-            ReferenceId = item.Id,
-            TransactionDate = ToUtcDate(purchase.PurchaseDate),
-            Remarks = $"GRN {purchase.PurchaseNumber}"
-        });
-    }
-
-    private async Task ReverseReceiptAsync(Purchase purchase, IReadOnlyCollection<PurchaseItem> items, string reason)
-    {
-        foreach (var item in items)
-        {
-            var receivedQuantity = item.Quantity + item.FreeQuantity;
-            var batch = await db.Batches.FirstOrDefaultAsync(b =>
-                !b.IsDeleted &&
-                b.MedicineId == item.MedicineId &&
-                b.BatchNo.ToLower() == item.BatchNumber.ToLower());
-
-            if (batch is null)
-            {
-                throw new PurchaseValidationException($"Batch {item.BatchNumber} could not be found for reversal.");
-            }
-
-            if (batch.QuantityAvailable < receivedQuantity)
-            {
-                throw new PurchaseValidationException($"Cannot reverse batch {item.BatchNumber} because some stock has already been sold or adjusted.");
-            }
-
-            batch.QuantityAvailable -= receivedQuantity;
-            batch.QuantityReceived -= receivedQuantity;
-            batch.ModifiedDate = DateTime.UtcNow;
-
-            db.StockTransactions.Add(new StockTransaction
-            {
-                MedicineId = item.MedicineId,
-                BatchId = batch.Id,
-                TransactionType = StockTransactionTypes.Adjustment,
-                Quantity = -receivedQuantity,
-                ReferenceType = ReferenceType,
-                ReferenceNumber = purchase.PurchaseNumber,
-                ReferenceId = item.Id,
-                TransactionDate = DateTime.UtcNow,
-                Remarks = reason
-            });
         }
     }
-
-    private async Task ValidatePurchaseAsync(Purchase purchase, IReadOnlyCollection<PurchaseItem> items, int? existingId)
+    private async Task AddAuditAsync(Purchase purchase, string action, string details, CancellationToken ct)
     {
-        if (purchase.SupplierId <= 0)
-        {
-            throw new PurchaseValidationException("Supplier is required.");
-        }
-
-        if (!await db.Suppliers.AsNoTracking().AnyAsync(s => s.Id == purchase.SupplierId && !s.IsDeleted && s.IsActive))
-        {
-            throw new PurchaseValidationException("Selected supplier is not active.");
-        }
-
-        if (string.IsNullOrWhiteSpace(purchase.InvoiceNumber))
-        {
-            throw new PurchaseValidationException("Invoice Number is required.");
-        }
-
-        if (purchase.InvoiceDate == default)
-        {
-            throw new PurchaseValidationException("Invoice Date is required.");
-        }
-
-        if (await db.Purchases.AsNoTracking().AnyAsync(p =>
-            p.SupplierId == purchase.SupplierId &&
-            p.InvoiceNumber.ToLower() == purchase.InvoiceNumber.ToLower() &&
-            p.Status != PurchaseStatus.Deleted &&
-            (!existingId.HasValue || p.Id != existingId.Value)))
-        {
-            throw new PurchaseValidationException("This supplier already has a purchase with the same Invoice Number.");
-        }
-
-        if (!string.IsNullOrWhiteSpace(purchase.PurchaseNumber) &&
-            await db.Purchases.AsNoTracking().AnyAsync(p =>
-                p.PurchaseNumber.ToLower() == purchase.PurchaseNumber.ToLower() &&
-                (!existingId.HasValue || p.Id != existingId.Value)))
-        {
-            throw new PurchaseValidationException("Duplicate Purchase Number is not allowed.");
-        }
-
-        if (!items.Any())
-        {
-            throw new PurchaseValidationException("Add at least one purchase item.");
-        }
-
-        foreach (var item in items)
-        {
-            await ValidateItemAsync(item);
-        }
-    }
-
-    private async Task ValidateItemAsync(PurchaseItem item)
-    {
-        if (item.MedicineId <= 0)
-        {
-            throw new PurchaseValidationException("Medicine is required for every item.");
-        }
-
-        if (!await db.Medicines.AsNoTracking().AnyAsync(m => m.Id == item.MedicineId && !m.IsDeleted && m.IsActive))
-        {
-            throw new PurchaseValidationException("One or more selected medicines are inactive.");
-        }
-
-        if (string.IsNullOrWhiteSpace(item.BatchNumber))
-        {
-            throw new PurchaseValidationException("Batch Number is required for every item.");
-        }
-
-        if (item.ExpiryDate == default)
-        {
-            throw new PurchaseValidationException("Expiry Date is required for every item.");
-        }
-
-        if (item.ExpiryDate.Date <= DateTime.Today)
-        {
-            throw new PurchaseValidationException($"Batch {item.BatchNumber} is expired or expires today.");
-        }
-
-        if (item.Quantity <= 0)
-        {
-            throw new PurchaseValidationException("Quantity must be greater than zero.");
-        }
-
-        if (item.FreeQuantity < 0)
-        {
-            throw new PurchaseValidationException("Free Quantity cannot be negative.");
-        }
-
-        if (item.PurchaseRate <= 0)
-        {
-            throw new PurchaseValidationException("Purchase Rate must be greater than zero.");
-        }
-
-        if (item.MRP < item.PurchaseRate)
-        {
-            throw new PurchaseValidationException("MRP cannot be less than Purchase Rate.");
-        }
-
-        if (item.SellingPrice > item.MRP)
-        {
-            throw new PurchaseValidationException("Selling Price cannot exceed MRP.");
-        }
-
-        if (item.GSTPercentage < 0 || item.GSTPercentage > 100)
-        {
-            throw new PurchaseValidationException("GST must be between 0 and 100.");
-        }
-
-        if (item.DiscountPercentage < 0 || item.DiscountPercentage > 100)
-        {
-            throw new PurchaseValidationException("Discount must be between 0 and 100.");
-        }
-    }
-
-    private async Task<string> GeneratePurchaseNumberAsync()
-    {
-        var today = DateTime.UtcNow.Date;
-        var prefix = $"GRN-{today:yyyyMMdd}-";
-        var count = await db.Purchases.AsNoTracking()
-            .CountAsync(p => p.PurchaseNumber.StartsWith(prefix));
-
-        var next = count + 1;
-        string purchaseNumber;
-
-        do
-        {
-            purchaseNumber = $"{prefix}{next:0000}";
-            next++;
-        }
-        while (await db.Purchases.AsNoTracking().AnyAsync(p => p.PurchaseNumber == purchaseNumber));
-
-        return purchaseNumber;
-    }
-
-    private static void RecalculateTotals(Purchase purchase, IReadOnlyCollection<PurchaseItem> items)
-    {
-        foreach (var item in items)
-        {
-            CalculateLine(item);
-        }
-
-        purchase.Subtotal = items.Sum(i => i.Quantity * i.PurchaseRate);
-        purchase.DiscountAmount = items.Sum(i => (i.Quantity * i.PurchaseRate) * (i.DiscountPercentage / 100m));
-        purchase.GSTAmount = items.Sum(i =>
-        {
-            var taxable = (i.Quantity * i.PurchaseRate) * (1 - i.DiscountPercentage / 100m);
-            return taxable * (i.GSTPercentage / 100m);
-        });
-        purchase.GrandTotal = purchase.Subtotal - purchase.DiscountAmount + purchase.GSTAmount + purchase.OtherCharges + purchase.RoundOff;
-    }
-
-    private static void CalculateLine(PurchaseItem item)
-    {
-        var gross = item.Quantity * item.PurchaseRate;
-        var discount = gross * (item.DiscountPercentage / 100m);
-        var taxable = gross - discount;
-        var gst = taxable * (item.GSTPercentage / 100m);
-        item.LineTotal = taxable + gst;
-    }
-
-    private static void NormalizePurchase(Purchase purchase)
-    {
-        purchase.PurchaseNumber = NormalizeOptional(purchase.PurchaseNumber) ?? string.Empty;
-        purchase.InvoiceNumber = NormalizeRequired(purchase.InvoiceNumber).ToUpperInvariant();
-        purchase.Remarks = NormalizeOptional(purchase.Remarks) ?? string.Empty;
-        purchase.InvoiceDate = ToUtcDate(purchase.InvoiceDate);
-        purchase.PurchaseDate = ToUtcDate(purchase.PurchaseDate == default ? DateTime.Today : purchase.PurchaseDate);
-    }
-
-    private static void NormalizeItems(IEnumerable<PurchaseItem> items)
-    {
-        foreach (var item in items)
-        {
-            item.BatchNumber = NormalizeRequired(item.BatchNumber).ToUpperInvariant();
-            item.ExpiryDate = ToUtcDate(item.ExpiryDate);
-            item.ManufactureDate = item.ManufactureDate.HasValue ? ToUtcDate(item.ManufactureDate.Value) : null;
-        }
-    }
-
-    private static string NormalizeRequired(string? value) => value?.Trim() ?? string.Empty;
-
-    private static string? NormalizeOptional(string? value)
-    {
-        var trimmed = value?.Trim();
-        return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
-    }
-
-    private static DateTime ToUtcDate(DateTime value)
-    {
-        return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
-    }
-
-    private static string AppendRemark(string existingRemarks, string? note)
-    {
-        if (string.IsNullOrWhiteSpace(note))
-        {
-            return existingRemarks;
-        }
-
-        return string.IsNullOrWhiteSpace(existingRemarks)
-            ? note.Trim()
-            : $"{existingRemarks.Trim()} | {note.Trim()}";
-    }
-
-    private void AddAudit(Purchase purchase, string action, string details)
-    {
-        db.AuditLogs.Add(new AuditLog
-        {
-            Module = ModuleName,
-            EntityName = nameof(Purchase),
-            EntityId = purchase.Id,
-            Action = action,
-            Details = details
-        });
+        coreDb.AuditLogs.Add(AuditLog.Create(
+            module: ModuleName,
+            entityName: nameof(Purchase),
+            entityId: purchase.Id.ToString(),
+            action: action,
+            details: $"{purchase.PurchaseNumber} - {details}"));
+        await coreDb.SaveChangesAsync(ct);
     }
 }
-
 public class PurchaseListItem
 {
-    public int Id { get; set; }
-
+    public Guid Id { get; set; }
     public string PurchaseNumber { get; set; } = string.Empty;
-
     public string SupplierName { get; set; } = string.Empty;
-
     public string InvoiceNumber { get; set; } = string.Empty;
-
-    public DateTime InvoiceDate { get; set; }
-
-    public DateTime PurchaseDate { get; set; }
-
+    public DateOnly InvoiceDate { get; set; }
+    public DateOnly PurchaseDate { get; set; }
     public decimal GrandTotal { get; set; }
-
     public string Status { get; set; } = string.Empty;
-
     public string PurchaseDateText { get; set; } = string.Empty;
-
     public string InvoiceDateText { get; set; } = string.Empty;
 }
-
 public record PurchaseDetails(Purchase Purchase, List<PurchaseItem> Items);
-
 public class PurchaseValidationException : Exception
 {
-    public PurchaseValidationException(string message) : base(message)
-    {
-    }
+    public PurchaseValidationException(string message) : base(message) { }
 }
-
 public class PurchaseServiceException : Exception
 {
-    public PurchaseServiceException(string message, Exception innerException) : base(message, innerException)
-    {
-    }
+    public PurchaseServiceException(string message, Exception innerException) : base(message, innerException) { }
 }
+
+
+

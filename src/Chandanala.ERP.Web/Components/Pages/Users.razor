@@ -1,54 +1,47 @@
-@page "/users"
+﻿@page "/users"
 @rendermode InteractiveServer
-
-@using Microsoft.EntityFrameworkCore
-@using Chandanala.ERP.Web.Models
-@using Chandanala.ERP.Web.Data
-@using Chandanala.ERP.Web.Services
-
-@inject AppDbContext Db
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Identity
+@using Chandanala.ERP.Application.Administration.UserManagement
+@inject GetUsersAndRoleMatrixHandler GetUsersAndRoleMatrixHandler
+@inject SaveUserHandler SaveUserHandler
+@inject AssignUserRolesHandler AssignUserRolesHandler
+@inject SetUserActiveStateHandler SetUserActiveStateHandler
 @inject Microsoft.JSInterop.IJSRuntime JS
-
+@inject ILogger<Users> Logger
 <h3 class="mb-4">User Management</h3>
-
 @if (!string.IsNullOrWhiteSpace(message))
 {
-    <div class="alert @(message.Contains("Successfully") ? "alert-success" : "alert-danger") alert-dismissible fade show">
+    <div class="alert @(isError ? "alert-danger" : "alert-success") alert-dismissible fade show">
         @message
         <button type="button" class="btn-close" @onclick="() => message = string.Empty"></button>
     </div>
 }
-
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-primary text-white">
         <strong>@(editingId is null ? "Add" : "Update") User</strong>
     </div>
-
     <div class="card-body">
-        <EditForm Model="@form" OnValidSubmit="SaveUser">
-
+        <EditForm Model="@form" OnValidSubmit="SaveUser" FormName="UserForm">
             <DataAnnotationsValidator />
             <ValidationSummary />
-
             <div class="row">
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Username *</label>
-                    <input class="form-control" @bind="form.Username" disabled="@(editingId is not null)" />
+                    <InputText class="form-control" @bind-Value="form.Username" disabled="@(editingId is not null)" />
+                    <ValidationMessage For="@(() => form.Username)" />
                 </div>
-
                 <div class="col-md-4 mb-3">
                     <label class="form-label">@(editingId is null ? "Password *" : "New Password (leave blank to keep current)")</label>
-                    <input type="password" class="form-control" @bind="form.Password" />
+                    <InputText type="password" class="form-control" @bind-Value="form.Password" />
                 </div>
-
                 <div class="col-md-4 mb-3 d-flex align-items-end">
-                    <div class="form-check">
+                    <div class="form-check mb-2">
                         <input class="form-check-input" type="checkbox" id="isActive" @bind="form.IsActive" />
                         <label class="form-check-label" for="isActive">Active</label>
                     </div>
                 </div>
-
                 <div class="col-12 mb-3">
                     <label class="form-label d-block">Roles</label>
                     @if (!allRoles.Any())
@@ -60,37 +53,41 @@
                         @foreach (var role in allRoles)
                         {
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" id="@("role_" + role.Id)"
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="@("role_" + role.Id)"
                                        checked="@selectedRoleIds.Contains(role.Id)"
                                        @onchange="e => ToggleRole(role.Id, e.Value is bool b && b)" />
-                                <label class="form-check-label" for="@("role_" + role.Id)">@role.Name</label>
+                                <label class="form-check-label" for="@("role_" + role.Id)">
+                                    @role.Name @if (!role.IsActive) { <span class="text-muted small">(Inactive)</span> }
+                                </label>
                             </div>
                         }
                     }
                 </div>
-
             </div>
-
             <button type="submit" class="btn btn-primary" disabled="@isSaving">
                 @(isSaving ? "Saving..." : (editingId is null ? "Save User" : "Update User"))
             </button>
-
             @if (editingId is not null)
             {
                 <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">
                     Cancel
                 </button>
             }
-
         </EditForm>
     </div>
 </div>
-
 <div class="card shadow-sm">
-    <div class="card-header">
-        <strong>User List (@users.Count total)</strong>
+    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <strong>Users (@FilteredUsers.Count() total)</strong>
+        <div style="min-width: 240px;">
+            <input class="form-control"
+                   placeholder="Search username..."
+                   @bind="searchText"
+                   @bind:event="oninput" />
+        </div>
     </div>
-
     <div class="card-body">
         @if (isLoading)
         {
@@ -98,7 +95,7 @@
                 <div class="spinner-border text-primary"></div>
             </div>
         }
-        else if (!users.Any())
+        else if (!FilteredUsers.Any())
         {
             <p class="text-muted mb-0">No users found.</p>
         }
@@ -109,19 +106,37 @@
                     <thead>
                         <tr>
                             <th>Username</th>
-                            <th>Roles</th>
+                            <th>Assigned Roles</th>
                             <th>Status</th>
                             <th></th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var u in users)
+                        @foreach (var user in FilteredUsers)
                         {
                             <tr>
-                                <td>@u.Username</td>
-                                <td>@(userRoleNames.TryGetValue(u.Id, out var names) ? string.Join(", ", names) : "")</td>
+                                <td>@user.Username</td>
                                 <td>
-                                    @if (u.IsActive)
+                                    @{
+                                        var roleNames = user.AssignedRoleIds
+                                            .Select(id => roleNameById.TryGetValue(id, out var name) ? name : null)
+                                            .Where(n => !string.IsNullOrWhiteSpace(n))
+                                            .ToList();
+                                    }
+                                    @if (roleNames.Any())
+                                    {
+                                        @foreach (var name in roleNames)
+                                        {
+                                            <span class="badge bg-info text-dark me-1">@name</span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">None</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (user.IsActive)
                                     {
                                         <span class="badge bg-success">Active</span>
                                     }
@@ -131,11 +146,12 @@
                                     }
                                 </td>
                                 <td class="text-nowrap">
-                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditUser(u)">
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditUser(user)">
                                         Edit
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeactivateUser(u)" disabled="@(!u.IsActive)">
-                                        Deactivate
+                                    <button class="btn btn-sm @(user.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                            @onclick="() => ToggleUserActive(user)">
+                                        @(user.IsActive ? "Deactivate" : "Activate")
                                     </button>
                                 </td>
                             </tr>
@@ -146,228 +162,162 @@
         }
     </div>
 </div>
-
 @code {
-    private class UserForm
+    private sealed class UserFormModel
     {
+        [Required(ErrorMessage = "Username is required.")]
         public string Username { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
         public bool IsActive { get; set; } = true;
     }
-
-    private List<User> users = new();
-    private List<Role> allRoles = new();
-    private Dictionary<long, List<string>> userRoleNames = new();
-    private HashSet<long> selectedRoleIds = new();
-
-    private UserForm form = new();
-    private long? editingId = null;
-
+    private static readonly PasswordHasher<string> PasswordHasher = new();
+    private IReadOnlyList<UserDto> users = Array.Empty<UserDto>();
+    private IReadOnlyList<RoleDto> allRoles = Array.Empty<RoleDto>();
+    private Dictionary<Guid, string> roleNameById = new();
+    private UserFormModel form = new();
+    private HashSet<Guid> selectedRoleIds = new();
+    private Guid? editingId = null;
+    private string searchText = string.Empty;
     private string message = string.Empty;
+    private bool isError = false;
     private bool isSaving = false;
     private bool isLoading = true;
-
     protected override async Task OnInitializedAsync()
     {
-        await LoadUsers();
+        await LoadDataAsync();
     }
-
-    private async Task LoadUsers()
+    private async Task LoadDataAsync()
     {
         isLoading = true;
         try
         {
-            users = await Db.Users.AsNoTracking().OrderBy(u => u.Username).ToListAsync();
-            allRoles = await Db.Roles.AsNoTracking().Where(r => r.IsActive).OrderBy(r => r.Name).ToListAsync();
-
-            var roleAssignments = await Db.UserRoles.AsNoTracking().Where(ur => ur.IsActive).ToListAsync();
-            var roleNamesById = allRoles.ToDictionary(r => r.Id, r => r.Name);
-
-            userRoleNames = roleAssignments
-                .GroupBy(ur => ur.UserId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Select(ur => roleNamesById.TryGetValue(ur.RoleId, out var n) ? n : "?").ToList());
+            var matrix = await GetUsersAndRoleMatrixHandler.HandleAsync();
+            users = matrix.Users;
+            allRoles = matrix.Roles;
+            roleNameById = allRoles.ToDictionary(r => r.Id, r => r.Name);
         }
         catch (Exception ex)
         {
-            message = $"Failed to load users: {ex.Message}";
+            Logger.LogError(ex, "Failed to load users and roles.");
+            ShowMessage("Could not load users. Please refresh the page.", error: true);
         }
         finally
         {
             isLoading = false;
         }
     }
-
-    private void ToggleRole(long roleId, bool isChecked)
+    private IEnumerable<UserDto> FilteredUsers =>
+        users.Where(u =>
+            string.IsNullOrWhiteSpace(searchText) ||
+            u.Username.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+    private void ToggleRole(Guid roleId, bool isChecked)
     {
         if (isChecked)
-        {
             selectedRoleIds.Add(roleId);
-        }
         else
-        {
             selectedRoleIds.Remove(roleId);
-        }
     }
-
     private async Task SaveUser()
     {
         isSaving = true;
         message = string.Empty;
-
+        isError = false;
         try
         {
-            var username = form.Username.Trim();
-
-            if (string.IsNullOrWhiteSpace(username))
-            {
-                message = "Username is required.";
-                return;
-            }
-
-            if (editingId is null && string.IsNullOrWhiteSpace(form.Password))
-            {
-                message = "Password is required for a new user.";
-                return;
-            }
-
-            var duplicateUsername = await Db.Users.AsNoTracking()
-                .AnyAsync(u => u.Id != (editingId ?? 0) && u.Username.ToLower() == username.ToLower());
-
-            if (duplicateUsername)
-            {
-                message = "A user with this Username already exists.";
-                return;
-            }
-
             bool isNew = editingId is null;
-            User entity;
-
-            if (isNew)
+            var username = form.Username.Trim();
+            if (isNew && string.IsNullOrWhiteSpace(form.Password))
             {
-                entity = new User
-                {
-                    Username = username,
-                    PasswordHash = PasswordHasher.HashPassword(form.Password),
-                    IsActive = form.IsActive
-                };
-                Db.Users.Add(entity);
-                await Db.SaveChangesAsync();
+                ShowMessage("Password is required for a new user.", error: true);
+                return;
             }
-            else
+            string? passwordHash = null;
+            if (!string.IsNullOrWhiteSpace(form.Password))
             {
-                entity = await Db.Users.FirstAsync(u => u.Id == editingId!.Value);
-                entity.IsActive = form.IsActive;
-                if (!string.IsNullOrWhiteSpace(form.Password))
-                {
-                    entity.PasswordHash = PasswordHasher.HashPassword(form.Password);
-                }
-                await Db.SaveChangesAsync();
+                passwordHash = PasswordHasher.HashPassword(username, form.Password);
             }
-
-            await SyncRolesAsync(entity.Id);
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = "User Management",
-                EntityName = nameof(User),
-                EntityId = (int)entity.Id,
-                Action = isNew ? AuditActions.Create : AuditActions.Update,
-                Details = entity.Username
-            });
-            await Db.SaveChangesAsync();
-
-            message = isNew ? "User Saved Successfully." : "User Updated Successfully.";
-            await LoadUsers();
+            var saveCommand = new SaveUserCommand(
+                Id: editingId,
+                Username: username,
+                PasswordHash: passwordHash,
+                IsActive: form.IsActive,
+                PerformedBy: "System");
+            var userId = await SaveUserHandler.HandleAsync(saveCommand);
+            var rolesCommand = new AssignUserRolesCommand(
+                UserId: userId,
+                RoleIds: selectedRoleIds.ToList(),
+                PerformedBy: "System");
+            await AssignUserRolesHandler.HandleAsync(rolesCommand);
+            ShowMessage(isNew ? "User Saved Successfully." : "User Updated Successfully.", error: false);
+            await LoadDataAsync();
             ClearForm();
         }
         catch (Exception ex)
         {
-            message = $"Error saving user: {ex.Message}";
+            Logger.LogError(ex, "Failed to save user (Id={UserId}, Username={Username})", editingId, form.Username);
+            ShowMessage($"Error saving user: {ex.Message}", error: true);
         }
         finally
         {
             isSaving = false;
         }
     }
-
-    private async Task SyncRolesAsync(long userId)
+    private void EditUser(UserDto user)
     {
-        var existing = await Db.UserRoles.Where(ur => ur.UserId == userId).ToListAsync();
-
-        foreach (var ur in existing)
+        editingId = user.Id;
+        form = new UserFormModel
         {
-            ur.IsActive = selectedRoleIds.Contains(ur.RoleId);
-        }
-
-        var alreadyLinkedRoleIds = existing.Select(ur => ur.RoleId).ToHashSet();
-        foreach (var roleId in selectedRoleIds.Except(alreadyLinkedRoleIds))
-        {
-            Db.UserRoles.Add(new UserRole { UserId = userId, RoleId = roleId, IsActive = true });
-        }
-
-        await Db.SaveChangesAsync();
-    }
-
-    private async Task EditUser(User selected)
-    {
-        form = new UserForm
-        {
-            Username = selected.Username,
+            Username = user.Username,
             Password = string.Empty,
-            IsActive = selected.IsActive
+            IsActive = user.IsActive
         };
-
-        editingId = selected.Id;
-        selectedRoleIds = (await Db.UserRoles.AsNoTracking()
-            .Where(ur => ur.UserId == selected.Id && ur.IsActive)
-            .Select(ur => ur.RoleId)
-            .ToListAsync()).ToHashSet();
-
+        selectedRoleIds = user.AssignedRoleIds.ToHashSet();
         message = string.Empty;
+        isError = false;
     }
-
-    private async Task DeactivateUser(User selected)
+    private async Task ToggleUserActive(UserDto user)
     {
+        var actionLabel = user.IsActive ? "deactivate" : "activate";
         var confirmed = await JS.InvokeAsync<bool>(
             "confirm",
-            $"Deactivate user \"{selected.Username}\"? They will no longer be able to log in.");
-
+            $"Are you sure you want to {actionLabel} user \"{user.Username}\"?");
         if (!confirmed) return;
-
         try
         {
-            var entity = await Db.Users.FindAsync(selected.Id);
-            if (entity is not null)
+            var command = new SetUserActiveStateCommand(
+                UserId: user.Id,
+                IsActive: !user.IsActive,
+                PerformedBy: "System");
+            var updated = await SetUserActiveStateHandler.HandleAsync(command);
+            if (updated)
             {
-                entity.IsActive = false;
-                await Db.SaveChangesAsync();
-
-                Db.AuditLogs.Add(new AuditLog
+                ShowMessage($"User {(user.IsActive ? "Deactivated" : "Activated")} Successfully.", error: false);
+                await LoadDataAsync();
+                if (editingId == user.Id)
                 {
-                    Module = "User Management",
-                    EntityName = nameof(User),
-                    EntityId = (int)entity.Id,
-                    Action = AuditActions.Update,
-                    Details = $"Deactivated {entity.Username}"
-                });
-                await Db.SaveChangesAsync();
-
-                message = "User Deactivated Successfully.";
-                await LoadUsers();
+                    form.IsActive = !user.IsActive;
+                }
+            }
+            else
+            {
+                ShowMessage("User not found.", error: true);
             }
         }
         catch (Exception ex)
         {
-            message = $"Error deactivating user: {ex.Message}";
+            Logger.LogError(ex, "Failed to toggle active state for user (Id={UserId})", user.Id);
+            ShowMessage($"Error updating user status: {ex.Message}", error: true);
         }
     }
-
     private void ClearForm()
     {
-        form = new UserForm();
+        form = new UserFormModel();
+        selectedRoleIds.Clear();
         editingId = null;
-        selectedRoleIds = new();
+    }
+    private void ShowMessage(string text, bool error)
+    {
+        message = text;
+        isError = error;
     }
 }

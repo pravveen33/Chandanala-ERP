@@ -1,0 +1,22 @@
+﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Operations.Entities;
+using Microsoft.EntityFrameworkCore;
+namespace Chandanala.ERP.Infrastructure.Persistence;
+public sealed class OperationsDbContext : DbContext, IOperationsDbContext
+{
+    public OperationsDbContext(DbContextOptions<OperationsDbContext> options)
+        : base(options)
+    {
+    }
+    public DbSet<Batch> Batches => Set<Batch>();
+    public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
+    public DbSet<Sale> Sales => Set<Sale>();
+    public DbSet<SaleItem> SaleItems => Set<SaleItem>();
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(OperationsDbContext).Assembly,
+            type => type.Namespace?.Contains(".Configurations.Operations") == true);
+    }
+}

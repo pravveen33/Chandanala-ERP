@@ -1,0 +1,23 @@
+﻿using Chandanala.ERP.Domain.Operations.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Operations;
+public sealed class BatchConfiguration : IEntityTypeConfiguration<Batch>
+{
+    public void Configure(EntityTypeBuilder<Batch> builder)
+    {
+        builder.ToTable("batches", "operations");
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.BatchNumber).HasMaxLength(60).IsRequired();
+        builder.Property(x => x.PurchaseRate).HasPrecision(18, 2);
+        builder.Property(x => x.Mrp).HasPrecision(18, 2);
+        builder.Property(x => x.SellingPrice).HasPrecision(18, 2);
+        builder.Property(x => x.GstPercentage).HasPrecision(5, 2);
+        builder.Property(x => x.RowVersion)
+            .HasColumnName("xmin")
+            .HasColumnType("xid")
+            .ValueGeneratedOnAddOrUpdate()
+            .IsConcurrencyToken();
+        builder.HasIndex(x => new { x.MedicineId, x.BatchNumber }).IsUnique();
+    }
+}

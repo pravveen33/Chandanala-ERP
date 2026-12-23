@@ -1,11 +1,13 @@
-﻿using Chandanala.ERP.Domain.Customers.Entities;
+﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Customers.Entities;
 using Chandanala.ERP.Domain.MedicineKnowledge.Entities;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations;
+using Chandanala.ERP.Infrastructure.Persistence.Configurations.Administration;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations.Customers;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
-
-public sealed class CoreDbContext : DbContext
+public sealed class CoreDbContext : DbContext, ICoreDbContext
 {
     public CoreDbContext(DbContextOptions<CoreDbContext> options)
         : base(options)
@@ -13,10 +15,18 @@ public sealed class CoreDbContext : DbContext
     }
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<MedicineKnowledge> MedicineKnowledge => Set<MedicineKnowledge>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfiguration(new CustomerConfiguration());
         modelBuilder.ApplyConfiguration(new MedicineKnowledgeConfiguration());
+        modelBuilder.ApplyConfiguration(new UserConfiguration());
+        modelBuilder.ApplyConfiguration(new RoleConfiguration());
+        modelBuilder.ApplyConfiguration(new UserRoleConfiguration());
+        modelBuilder.ApplyConfiguration(new AuditLogConfiguration());
     }
 }

@@ -1,14 +1,14 @@
-using Chandanala.ERP.Web.Data;
-using Chandanala.ERP.Web.Models;
+using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Procurement.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 
 public class SupplierRepository : ISupplierRepository
 {
-    private readonly AppDbContext _db;
+    private readonly IProcurementDbContext _db;
 
-    public SupplierRepository(AppDbContext db)
+    public SupplierRepository(IProcurementDbContext db)
     {
         _db = db;
     }
@@ -21,7 +21,7 @@ public class SupplierRepository : ISupplierRepository
             .ToListAsync();
     }
 
-    public async Task<Supplier?> GetByIdAsync(int id)
+    public async Task<Supplier?> GetByIdAsync(Guid id)
     {
         return await _db.Suppliers
             .FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted);
@@ -55,15 +55,14 @@ public class SupplierRepository : ISupplierRepository
         await _db.SaveChangesAsync();
     }
 
-    public async Task DeleteAsync(int id)
+    public async Task DeleteAsync(Guid id)
     {
         var supplier = await GetByIdAsync(id);
 
         if (supplier is null)
             return;
 
-        supplier.IsDeleted = true;
-        supplier.IsActive = false;
+        supplier.SoftDelete();
 
         await _db.SaveChangesAsync();
     }

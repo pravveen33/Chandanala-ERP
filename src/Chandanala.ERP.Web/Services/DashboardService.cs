@@ -1,4 +1,4 @@
-using Chandanala.ERP.Web.Data;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Web.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -6,44 +6,55 @@ namespace Chandanala.ERP.Web.Services;
 
 public sealed class DashboardService
 {
-    private readonly AppDbContext _db;
+    private readonly ICatalogDbContext _catalogDb;
+    private readonly IProcurementDbContext _procurementDb;
+    private readonly IOperationsDbContext _operationsDb;
+    private readonly ICoreDbContext _coreDb;
 
-    public DashboardService(AppDbContext db)
+    public DashboardService(
+        ICatalogDbContext catalogDb,
+        IProcurementDbContext procurementDb,
+        IOperationsDbContext operationsDb,
+        ICoreDbContext coreDb)
     {
-        _db = db;
+        _catalogDb = catalogDb;
+        _procurementDb = procurementDb;
+        _operationsDb = operationsDb;
+        _coreDb = coreDb;
     }
 
     public async Task<DashboardSummary> GetDashboardAsync()
     {
-        var today = DateTime.Today;
-        var monthStart = new DateTime(today.Year, today.Month, 1);
+        var todayDate = DateTime.Today;
+        var today = DateOnly.FromDateTime(todayDate);
+        var monthStart = new DateOnly(today.Year, today.Month, 1);
 
         return new DashboardSummary
         {
             // Sales
-            TodaySales = await _db.Sales
-                .Where(s => s.SaleDate.Date == today)
-                .SumAsync(s => (decimal?)s.NetAmount) ?? 0m,
+            TodaySales = await _operationsDb.Sales
+                .Where(s => s.SaleDate == today)
+                .SumAsync(s => (decimal?)s.GrandTotal) ?? 0m,
 
-            MonthlySales = await _db.Sales
+            MonthlySales = await _operationsDb.Sales
                 .Where(s => s.SaleDate >= monthStart)
-                .SumAsync(s => (decimal?)s.NetAmount) ?? 0m,
+                .SumAsync(s => (decimal?)s.GrandTotal) ?? 0m,
 
-            TotalBills = await _db.Sales.CountAsync(),
+            TotalBills = await _operationsDb.Sales.CountAsync(),
 
-            AverageBillValue = await _db.Sales.AnyAsync()
-                ? await _db.Sales.AverageAsync(s => s.NetAmount)
+            AverageBillValue = await _operationsDb.Sales.AnyAsync()
+                ? await _operationsDb.Sales.AverageAsync(s => s.GrandTotal)
                 : 0m,
 
             // Inventory
-            TotalMedicines = await _db.Medicines.CountAsync(),
+            TotalMedicines = await _catalogDb.Medicines.CountAsync(),
 
-            SupplierCount = await _db.Suppliers.CountAsync(),
+            SupplierCount = await _procurementDb.Suppliers.CountAsync(),
 
-            ExpiredBatchCount = await _db.Batches
+            ExpiredBatchCount = await _operationsDb.Batches
                 .CountAsync(b => b.ExpiryDate < today),
 
-            ExpiringSoonCount = await _db.Batches
+            ExpiringSoonCount = await _operationsDb.Batches
                 .CountAsync(b =>
                     b.ExpiryDate >= today &&
                     b.ExpiryDate <= today.AddDays(30)),
@@ -60,8 +71,8 @@ public sealed class DashboardService
             // Placeholder until customer module is implemented
             CustomerCount = 0,
 
-            AuditEventsToday = await _db.AuditLogs
-                .CountAsync(a => a.PerformedOn.Date == today),
+            AuditEventsToday = await _coreDb.AuditLogs
+                .CountAsync(a => a.PerformedOn.Date == todayDate),
 
             LastUpdated = DateTime.Now
         };

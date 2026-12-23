@@ -1,5 +1,8 @@
+﻿using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
+using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
+using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
 using Chandanala.ERP.Application.Medicines.CommandHandlers;
 using Chandanala.ERP.Application.Medicines.QueryHandlers;
 using FluentValidation;
@@ -18,6 +21,15 @@ public static class DependencyInjection
         services.AddScoped<CreateMedicineCommandHandler>();
         services.AddScoped<UpdateMedicineCommandHandler>();
         services.AddScoped<DeleteMedicineCommandHandler>();
+        services.AddScoped<GetManufacturersQueryHandler>();
+        services.AddScoped<GetManufacturerByIdQueryHandler>();
+        services.AddScoped<CreateManufacturerCommandHandler>();
+        services.AddScoped<UpdateManufacturerCommandHandler>();
+        services.AddScoped<DeactivateManufacturerCommandHandler>();
+        services.AddScoped<GetUsersAndRoleMatrixHandler>();
+        services.AddScoped<SaveUserHandler>();
+        services.AddScoped<AssignUserRolesHandler>();
+        services.AddScoped<SetUserActiveStateHandler>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
