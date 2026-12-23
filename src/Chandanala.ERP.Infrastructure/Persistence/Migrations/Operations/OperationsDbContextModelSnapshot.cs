@@ -75,6 +75,9 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                     b.Property<int>("QuantityAvailable")
                         .HasColumnType("integer");
 
+                    b.Property<int>("QuantityReceived")
+                        .HasColumnType("integer");
+
                     b.Property<uint>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
