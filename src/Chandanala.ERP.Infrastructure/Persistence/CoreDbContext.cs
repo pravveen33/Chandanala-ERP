@@ -7,6 +7,7 @@ using Chandanala.ERP.Infrastructure.Persistence.Configurations.Administration;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations.Customers;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
+
 public sealed class CoreDbContext : DbContext, ICoreDbContext
 {
     public CoreDbContext(DbContextOptions<CoreDbContext> options)

@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Operations.Entities;
+
 public static class SaleStatus
 {
     public const string Completed = "Completed";

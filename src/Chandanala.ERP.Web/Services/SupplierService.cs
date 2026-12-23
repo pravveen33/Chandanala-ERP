@@ -4,6 +4,7 @@ using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Procurement.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Web.Services;
+
 public class SupplierService
 {
     private const string ModuleName = "Supplier Master";

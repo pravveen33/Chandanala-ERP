@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Procurement;
+
 public sealed class SupplierHistoryConfiguration : IEntityTypeConfiguration<SupplierHistory>
 {
     public void Configure(EntityTypeBuilder<SupplierHistory> builder)

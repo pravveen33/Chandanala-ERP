@@ -2,6 +2,7 @@
 using Chandanala.ERP.Application.Medicines.Commands;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.CommandHandlers;
+
 public sealed class UpdateMedicineCommandHandler
 {
     private readonly ICatalogDbContext _catalog;

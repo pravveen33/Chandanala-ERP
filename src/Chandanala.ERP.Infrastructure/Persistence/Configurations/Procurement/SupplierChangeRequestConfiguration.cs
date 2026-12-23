@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations.Procurement;
+
 public sealed class SupplierChangeRequestConfiguration : IEntityTypeConfiguration<SupplierChangeRequest>
 {
     public void Configure(EntityTypeBuilder<SupplierChangeRequest> builder)

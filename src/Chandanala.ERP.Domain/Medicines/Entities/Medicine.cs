@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Medicines.Entities;
+
 public sealed class Medicine : AuditableEntity
 {
     private readonly List<MedicineBatch> _batches = new();

@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Domain.Administration.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Abstractions.Persistence;
+
 public interface ICoreDbContext
 {
     DbSet<User> Users { get; }

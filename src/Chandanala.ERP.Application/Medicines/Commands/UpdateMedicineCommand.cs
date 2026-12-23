@@ -1,4 +1,5 @@
 ﻿namespace Chandanala.ERP.Application.Medicines.Commands;
+
 public sealed record UpdateMedicineCommand(
     Guid Id,
     string BrandName,
