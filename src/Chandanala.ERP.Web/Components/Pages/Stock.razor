@@ -1,4 +1,4 @@
-﻿@page "/stock"
+@page "/stock"
 @rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
@@ -98,7 +98,7 @@
                         <option value="0">-- Select Batch --</option>
                         @foreach (var b in batches.OrderBy(x => x.ExpiryDate))
                         {
-                            <option value="@b.Id">@MedicineName(b.MedicineId) â€” @b.BatchNumber (Avail: @b.QuantityAvailable, Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
+                            <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @b.QuantityAvailable, Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
                         }
                     </select>
                 </div>
@@ -122,7 +122,7 @@
 
                 <div class="mb-3">
                     <label class="form-label">Reason / Remarks *</label>
-                    <input class="form-control" @bind="adjustRemarks" placeholder="Required â€” explains why this movement happened" />
+                    <input class="form-control" @bind="adjustRemarks" placeholder="Required — explains why this movement happened" />
                 </div>
 
                 <button class="btn btn-secondary" disabled="@isSavingAdjustment" @onclick="RecordAdjustment">
@@ -136,7 +136,7 @@
 
 <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <strong>Batch List â€” FEFO order (@FilteredBatches.Count() total)</strong>
+        <strong>Batch List — FEFO order (@FilteredBatches.Count() total)</strong>
         <div style="min-width: 260px;">
             <input class="form-control" placeholder="Search medicine or batch no..."
                    value="@searchText" @oninput="OnSearchChanged" />
@@ -284,7 +284,7 @@
                 return;
             }
 
-            // Duplicate batch check â€” same Medicine + BatchNo shouldn't be entered twice
+            // Duplicate batch check — same Medicine + BatchNo shouldn't be entered twice
             // as separate rows; if this batch already exists, direct the user to Adjust
             // instead, so QuantityAvailable stays a single accurate number per batch.
             var duplicate = await OperationsDb.Batches.AsNoTracking()
@@ -359,7 +359,7 @@
             }
             if (string.IsNullOrWhiteSpace(adjustRemarks))
             {
-                message = "A reason is required for every stock adjustment â€” this becomes part of the permanent ledger.";
+                message = "A reason is required for every stock adjustment — this becomes part of the permanent ledger.";
                 return;
             }
 
