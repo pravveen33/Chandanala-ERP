@@ -1,11 +1,15 @@
-@page "/sales"
+﻿@page "/sales"
 @rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
-@using Chandanala.ERP.Web.Models
-@using Chandanala.ERP.Web.Data
+@using Chandanala.ERP.Domain.Medicines.Entities
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Administration.Entities
 
-@inject AppDbContext Db
+@inject ICatalogDbContext CatalogDb
+@inject IOperationsDbContext OperationsDb
+@inject ICoreDbContext CoreDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <h3 class="mb-4">Sales / Billing</h3>
@@ -31,20 +35,20 @@
                         <option value="0">-- Select Medicine --</option>
                         @foreach (var m in medicines)
                         {
-                            <option value="@m.Id">@m.BrandName (@m.Strength)</option>
+                            <option value="@m.Id">@m.BrandName (@m.GenericName)</option>
                         }
                     </select>
                 </div>
 
-                @if (selectedMedicineId > 0)
+                @if (selectedMedicineId != Guid.Empty)
                 {
                     <div class="mb-3">
-                        <label class="form-label">Batch (earliest expiry selected by default — FEFO)</label>
+                        <label class="form-label">Batch (earliest expiry selected by default â€” FEFO)</label>
                         <select class="form-select" @bind="selectedBatchId">
                             <option value="0">-- Select Batch --</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNo — Avail: @b.QuantityAvailable — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber â€” Avail: @b.QuantityAvailable â€” Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -61,14 +65,14 @@
                         <div class="col-6 mb-3">
                             <label class="form-label">Rate (pre-tax) *</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineRate" />
-                            <div class="form-text">Defaulted from Medicine.SellingPrice — assumed pre-tax. Adjust if that assumption is wrong for this item.</div>
+                            <div class="form-text">Defaulted from Medicine.SellingPrice â€” assumed pre-tax. Adjust if that assumption is wrong for this item.</div>
                         </div>
                         <div class="col-6 mb-3">
                             <label class="form-label">GST %</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineGstPercent" />
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">Discount (₹)</label>
+                            <label class="form-label">Discount (â‚¹)</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineDiscount" />
                         </div>
                     </div>
@@ -111,7 +115,7 @@
                                         <td>@line.GstPercent.ToString("N1")</td>
                                         <td>@line.NetAmount.ToString("N2")</td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">✕</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">âœ•</button>
                                         </td>
                                     </tr>
                                 }
@@ -122,9 +126,9 @@
                     <div class="row justify-content-end">
                         <div class="col-md-5">
                             <table class="table table-sm mb-0">
-                                <tr><td>Subtotal (taxable value)</td><td class="text-end">₹@cartSubTotal.ToString("N2")</td></tr>
-                                <tr><td>GST</td><td class="text-end">₹@cartTax.ToString("N2")</td></tr>
-                                <tr class="fw-bold"><td>Total</td><td class="text-end">₹@cartNet.ToString("N2")</td></tr>
+                                <tr><td>Subtotal (taxable value)</td><td class="text-end">â‚¹@cartSubTotal.ToString("N2")</td></tr>
+                                <tr><td>GST</td><td class="text-end">â‚¹@cartTax.ToString("N2")</td></tr>
+                                <tr class="fw-bold"><td>Total</td><td class="text-end">â‚¹@cartNet.ToString("N2")</td></tr>
                             </table>
                         </div>
                     </div>
@@ -156,7 +160,7 @@
                     </div>
 
                     <button class="btn btn-success w-100 mt-2" disabled="@isCheckingOut" @onclick="CompleteSale">
-                        @(isCheckingOut ? "Processing..." : $"Complete Sale — ₹{cartNet:N2}")
+                        @(isCheckingOut ? "Processing..." : $"Complete Sale â€” â‚¹{cartNet:N2}")
                     </button>
                 }
 
@@ -191,7 +195,7 @@
                                 <td>@s.InvoiceNumber</td>
                                 <td>@s.SaleDate=DateTime.UtcNow.ToString("dd-MMM-yyyy HH:mm")</td>
                                 <td>@s.CustomerName</td>
-                                <td>₹@s.NetAmount.ToString("N2")</td>
+                                <td>â‚¹@s.GrandTotal.ToString("N2")</td>
                                 <td>
                                     @if (s.Status == SaleStatus.Cancelled)
                                     {
@@ -222,8 +226,8 @@
     private List<Batch> availableBatches = new();
     private List<Sale> recentSales = new();
 
-    private int selectedMedicineId = 0;
-    private int selectedBatchId = 0;
+    private Guid selectedMedicineId = Guid.Empty;
+    private Guid selectedBatchId = Guid.Empty;
     private int lineQuantity = 1;
     private decimal lineRate = 0;
     private decimal lineGstPercent = 0;
@@ -246,8 +250,8 @@
 
     protected override async Task OnInitializedAsync()
     {
-        medicines = await Db.Medicines.AsNoTracking()
-            .Where(m => !m.IsDeleted && m.IsActive)
+        medicines = await CatalogDb.Medicines.AsNoTracking()
+            .Where(m => m.IsActive)
             .OrderBy(m => m.BrandName)
             .ToListAsync();
 
@@ -257,7 +261,7 @@
     private async Task LoadRecentSales()
     {
         isLoadingSales = true;
-        recentSales = await Db.Sales.AsNoTracking()
+        recentSales = await OperationsDb.Sales.AsNoTracking()
             .OrderByDescending(s => s.SaleDate)
             .Take(25)
             .ToListAsync();
@@ -266,35 +270,35 @@
 
     private async Task OnMedicineChanged(ChangeEventArgs e)
     {
-        selectedMedicineId = int.Parse(e.Value?.ToString() ?? "0");
-        selectedBatchId = 0;
+        selectedMedicineId = Guid.TryParse(e.Value?.ToString(), out var parsedMedId) ? parsedMedId : Guid.Empty;
+        selectedBatchId = Guid.Empty;
         availableBatches = new();
 
-        if (selectedMedicineId <= 0) return;
+        if (selectedMedicineId == Guid.Empty) return;
 
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
-        lineRate = medicine.SellingPrice;
+        lineRate = 0m;
         lineGstPercent = medicine.GstPercent;
         lineDiscount = 0;
         lineQuantity = 1;
 
-        availableBatches = await Db.Batches.AsNoTracking()
-            .Where(b => !b.IsDeleted
+        availableBatches = await OperationsDb.Batches.AsNoTracking()
+            .Where(b => b.IsActive
                 && b.MedicineId == selectedMedicineId
                 && b.QuantityAvailable > 0
-                && b.ExpiryDate >= DateTime.UtcNow.Date)
+                && b.ExpiryDate >= DateOnly.FromDateTime(DateTime.UtcNow))
             .OrderBy(b => b.ExpiryDate) // FEFO
             .ToListAsync();
 
-        // Default to the earliest-expiry batch, matching FEFO — user can override.
-        selectedBatchId = availableBatches.FirstOrDefault()?.Id ?? 0;
+        // Default to the earliest-expiry batch, matching FEFO â€” user can override.
+        selectedBatchId = availableBatches.FirstOrDefault()?.Id ?? Guid.Empty;
     }
 
     private void AddToCart()
     {
         message = string.Empty;
 
-        if (selectedBatchId <= 0)
+        if (selectedBatchId == Guid.Empty)
         {
             message = "Please select a batch.";
             return;
@@ -330,7 +334,7 @@
             MedicineId = selectedMedicineId,
             MedicineName = medicine.BrandName,
             BatchId = selectedBatchId,
-            BatchNo = batch.BatchNo,
+            BatchNo = batch.BatchNumber,
             Quantity = lineQuantity,
             Rate = lineRate,
             GstPercent = lineGstPercent,
@@ -340,8 +344,8 @@
             NetAmount = amount + gstAmount
         });
 
-        selectedMedicineId = 0;
-        selectedBatchId = 0;
+        selectedMedicineId = Guid.Empty;
+        selectedBatchId = Guid.Empty;
         availableBatches = new();
     }
 
@@ -369,78 +373,65 @@
             // stock could have moved between adding to cart and clicking checkout.
             foreach (var line in cart)
             {
-                var freshBatch = await Db.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == line.BatchId);
+                var freshBatch = await OperationsDb.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == line.BatchId);
                 if (freshBatch is null || freshBatch.QuantityAvailable < line.Quantity)
                 {
-                    message = $"Stock changed since this item was added — {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
+                    message = $"Stock changed since this item was added â€” {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
                 }
             }
 
-            var sale = new Sale
-            {
-                InvoiceNumber = await GenerateInvoiceNumber(),
-                SaleDate = DateTime.UtcNow,
-                CustomerName = customerName,
-                CustomerMobile = string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
-                SubTotal = cartSubTotal,
-                DiscountAmount = cart.Sum(l => l.DiscountAmount),
-                TaxAmount = cartTax,
-                NetAmount = cartNet,
-                PaymentMode = paymentMode,
-                PrescriptionReference = string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference,
-                Status = SaleStatus.Completed
-            };
-            Db.Sales.Add(sale);
-            await Db.SaveChangesAsync();
-
+            var sale = Sale.Create(
+                invoiceNumber: await GenerateInvoiceNumber(),
+                saleDate: DateOnly.FromDateTime(DateTime.UtcNow),
+                subtotal: cartSubTotal,
+                discountAmount: cart.Sum(l => l.DiscountAmount),
+                gstAmount: cartTax,
+                roundOff: 0m,
+                grandTotal: cartNet,
+                paymentMode: paymentMode,
+                customerName: customerName,
+                customerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
+                remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference);
+            OperationsDb.Sales.Add(sale);
+            await OperationsDb.SaveChangesAsync();
             foreach (var line in cart)
             {
-                Db.SaleItems.Add(new SaleItem
-                {
-                    SaleId = sale.Id,
-                    MedicineId = line.MedicineId,
-                    BatchId = line.BatchId,
-                    Quantity = line.Quantity,
-                    Rate = line.Rate,
-                    GstPercent = line.GstPercent,
-                    DiscountAmount = line.DiscountAmount,
-                    Amount = line.Amount,
-                    GstAmount = line.GstAmount,
-                    NetAmount = line.NetAmount
-                });
-
-                var batch = await Db.Batches.FindAsync(line.BatchId);
+                OperationsDb.SaleItems.Add(SaleItem.Create(
+                    saleId: sale.Id,
+                    medicineId: line.MedicineId,
+                    batchId: line.BatchId,
+                    batchNumber: line.BatchNo,
+                    quantity: line.Quantity,
+                    unitPrice: line.Rate,
+                    mrp: line.Rate,
+                    discountPercentage: 0m,
+                    gstPercentage: line.GstPercent,
+                    lineTotal: line.NetAmount));
+                var batch = await OperationsDb.Batches.FindAsync(line.BatchId);
                 if (batch is not null)
                 {
-                    batch.QuantityAvailable -= line.Quantity;
-                    batch.ModifiedDate = DateTime.UtcNow;
+                    batch.DeductStock(line.Quantity);
                 }
-
-                Db.StockTransactions.Add(new StockTransaction
-                {
-                    MedicineId = line.MedicineId,
-                    BatchId = line.BatchId,
-                    TransactionType = StockTransactionTypes.Sale,
-                    Quantity = -line.Quantity, // negative — stock going out
-                    ReferenceType = "Sale",
-                    ReferenceId = sale.Id,
-                    Remarks = $"Invoice {sale.InvoiceNumber}"
-                });
+                OperationsDb.StockTransactions.Add(StockTransaction.Record(
+                    medicineId: line.MedicineId,
+                    batchId: line.BatchId,
+                    transactionType: StockTransactionType.SaleOut,
+                    quantityChange: -line.Quantity,
+                    balanceAfter: batch?.QuantityAvailable ?? 0,
+                    referenceType: nameof(Sale),
+                    referenceId: sale.Id,
+                    referenceNumber: sale.InvoiceNumber,
+                    remarks: $"Invoice {sale.InvoiceNumber}"));
             }
-
-            await Db.SaveChangesAsync();
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = "Sales",
-                EntityName = nameof(Sale),
-                EntityId = sale.Id,
-                Action = AuditActions.Create,
-                Details = $"Invoice {sale.InvoiceNumber} — {customerName} — ₹{cartNet:N2}"
-            });
-            await Db.SaveChangesAsync();
-
+            await OperationsDb.SaveChangesAsync();
+            CoreDb.AuditLogs.Add(AuditLog.Create(
+                module: "Sales",
+                entityName: nameof(Sale),
+                entityId: sale.Id.ToString(),
+                action: AuditActions.Create,
+                details: $"Invoice {sale.InvoiceNumber} - {customerName} - {cartNet:N2}"));
+            await CoreDb.SaveChangesAsync();
             message = $"Sale Completed Successfully. Invoice {sale.InvoiceNumber}.";
 
             cart.Clear();
@@ -470,50 +461,37 @@
 
         try
         {
-            var entity = await Db.Sales.FindAsync(sale.Id);
+            var entity = await OperationsDb.Sales.FindAsync(sale.Id);
             if (entity is null || entity.Status == SaleStatus.Cancelled) return;
-
-            var items = await Db.SaleItems.Where(si => si.SaleId == sale.Id).ToListAsync();
-
+            var items = await OperationsDb.SaleItems.Where(si => si.SaleId == sale.Id).ToListAsync();
             foreach (var item in items)
             {
-                var batch = await Db.Batches.FindAsync(item.BatchId);
+                var batch = await OperationsDb.Batches.FindAsync(item.BatchId);
                 if (batch is not null)
                 {
-                    batch.QuantityAvailable += item.Quantity;
-                    batch.ModifiedDate = DateTime.UtcNow;
+                    batch.AdjustStock(batch.QuantityAvailable + item.Quantity);
                 }
-
-                Db.StockTransactions.Add(new StockTransaction
-                {
-                    MedicineId = item.MedicineId,
-                    BatchId = item.BatchId,
-                    TransactionType = StockTransactionTypes.SaleCancellation,
-                    Quantity = item.Quantity, // positive — stock coming back
-                    ReferenceType = "Sale",
-                    ReferenceId = sale.Id,
-                    Remarks = $"Cancellation of Invoice {entity.InvoiceNumber}"
-                });
+                OperationsDb.StockTransactions.Add(StockTransaction.Record(
+                    medicineId: item.MedicineId,
+                    batchId: item.BatchId,
+                    transactionType: StockTransactionType.ReturnIn,
+                    quantityChange: item.Quantity,
+                    balanceAfter: batch?.QuantityAvailable ?? 0,
+                    referenceType: nameof(Sale),
+                    referenceId: entity.Id,
+                    referenceNumber: entity.InvoiceNumber,
+                    remarks: $"Cancellation of Invoice {entity.InvoiceNumber}"));
             }
-
-            entity.Status = SaleStatus.Cancelled;
-            entity.CancelledDate = DateTime.UtcNow;
-            entity.CancellationReason = "Cancelled from Sales screen";
-            entity.ModifiedDate = DateTime.UtcNow;
-
-            await Db.SaveChangesAsync();
-
-            Db.AuditLogs.Add(new AuditLog
-            {
-                Module = "Sales",
-                EntityName = nameof(Sale),
-                EntityId = entity.Id,
-                Action = AuditActions.Update,
-                Details = $"Invoice {entity.InvoiceNumber} cancelled — stock restored"
-            });
-            await Db.SaveChangesAsync();
-
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully — stock restored.";
+            entity.SetStatus(SaleStatus.Cancelled);
+            await OperationsDb.SaveChangesAsync();
+            CoreDb.AuditLogs.Add(AuditLog.Create(
+                module: "Sales",
+                entityName: nameof(Sale),
+                entityId: entity.Id.ToString(),
+                action: AuditActions.Update,
+                details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
+            await CoreDb.SaveChangesAsync();
+            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
             await LoadRecentSales();
         }
         catch (Exception ex)
@@ -525,15 +503,15 @@
     private async Task<string> GenerateInvoiceNumber()
     {
         var today = DateTime.UtcNow.ToString("yyyyMMdd");
-        var countToday = await Db.Sales.CountAsync(s => s.InvoiceNumber.StartsWith($"INV-{today}"));
+        var countToday = await OperationsDb.Sales.CountAsync(s => s.InvoiceNumber.StartsWith($"INV-{today}"));
         return $"INV-{today}-{(countToday + 1):D4}";
     }
 
     private class CartLine
     {
-        public int MedicineId { get; set; }
+        public Guid MedicineId { get; set; }
         public string MedicineName { get; set; } = string.Empty;
-        public int BatchId { get; set; }
+        public Guid BatchId { get; set; }
         public string BatchNo { get; set; } = string.Empty;
         public int Quantity { get; set; }
         public decimal Rate { get; set; }
@@ -544,3 +522,5 @@
         public decimal NetAmount { get; set; }
     }
 }
+
+
