@@ -1,0 +1,308 @@
+@page "/sales-summary"
+@rendermode InteractiveServer
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Domain.Operations.Services
+
+@inject IOperationsDbContext OperationsDb
+@inject Microsoft.JSInterop.IJSRuntime JS
+
+<PageTitle>GST &amp; Sales Summary</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h3 class="mb-0">GST &amp; Sales Summary</h3>
+    <div class="d-flex align-items-end flex-wrap gap-2">
+        <div>
+            <label class="form-label small mb-1">From</label>
+            <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+        </div>
+        <div>
+            <label class="form-label small mb-1">To</label>
+            <input type="date" class="form-control form-control-sm" @bind="toDate" />
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSummaryAsync">Apply</button>
+        <button type="button" class="btn btn-sm btn-primary" @onclick="PrintSummary">Print Summary</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Invoices</div>
+                <div class="fs-4 fw-bold">@invoiceCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Taxable Value</div>
+                <div class="fs-4 fw-bold">₹@totalTaxable.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Total Discount</div>
+                <div class="fs-4 fw-bold">₹@totalDiscount.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Total GST</div>
+                <div class="fs-4 fw-bold">₹@totalGst.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg">
+        <div class="card border-primary shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Net Sales</div>
+                <div class="fs-4 fw-bold text-primary">₹@totalNetSales.ToString("N2")</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>
+}
+else
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-header"><strong>GST Rate Slab Breakdown</strong></div>
+        <div class="card-body p-0">
+            @if (!gstSlabs.Any())
+            {
+                <p class="text-muted p-3 mb-0">No non-cancelled line items in this date range.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>GST Rate</th>
+                                <th class="text-end">Line Count</th>
+                                <th class="text-end">Taxable Value</th>
+                                <th class="text-end">GST Amount</th>
+                                <th class="text-end">Gross Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var slab in gstSlabs)
+                            {
+                                <tr>
+                                    <td>@slab.GstPercent.ToString("0.##")%</td>
+                                    <td class="text-end">@slab.LineCount</td>
+                                    <td class="text-end">₹@slab.TaxableAmount.ToString("N2")</td>
+                                    <td class="text-end">₹@slab.GstAmount.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">₹@slab.GrossTotal.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><strong>Daily Sales Totals</strong></div>
+        <div class="card-body p-0">
+            @if (!dailyTotals.Any())
+            {
+                <p class="text-muted p-3 mb-0">No non-cancelled invoices in this date range.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th class="text-end">Invoices</th>
+                                <th class="text-end">Taxable Value</th>
+                                <th class="text-end">Discount</th>
+                                <th class="text-end">GST</th>
+                                <th class="text-end">Net Sales</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var day in dailyTotals)
+                            {
+                                <tr>
+                                    <td>@day.Date.ToString("dd-MMM-yyyy")</td>
+                                    <td class="text-end">@day.InvoiceCount</td>
+                                    <td class="text-end">₹@day.TaxableValue.ToString("N2")</td>
+                                    <td class="text-end">₹@day.Discount.ToString("N2")</td>
+                                    <td class="text-end">₹@day.Gst.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">₹@day.NetSales.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private DateOnly fromDate;
+    private DateOnly toDate;
+
+    private int invoiceCount;
+    private decimal totalTaxable;
+    private decimal totalDiscount;
+    private decimal totalGst;
+    private decimal totalNetSales;
+
+    private List<GstSlabRow> gstSlabs = new();
+    private List<DailyTotalRow> dailyTotals = new();
+
+    private string errorMessage = string.Empty;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        fromDate = new DateOnly(today.Year, today.Month, 1);
+        toDate = today;
+
+        await LoadSummaryAsync();
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            if (fromDate > toDate)
+            {
+                errorMessage = "From date cannot be later than To date.";
+                return;
+            }
+
+            var sales = await OperationsDb.Sales.AsNoTracking()
+                .Where(s => s.SaleDate >= fromDate
+                    && s.SaleDate <= toDate
+                    && s.Status != SaleStatus.Cancelled)
+                .Select(s => new
+                {
+                    s.Id,
+                    s.SaleDate,
+                    s.Subtotal,
+                    s.DiscountAmount,
+                    s.GstAmount,
+                    s.GrandTotal
+                })
+                .ToListAsync();
+
+            invoiceCount = sales.Count;
+            totalTaxable = sales.Sum(s => s.Subtotal);
+            totalDiscount = sales.Sum(s => s.DiscountAmount);
+            totalGst = sales.Sum(s => s.GstAmount);
+            totalNetSales = sales.Sum(s => s.GrandTotal);
+
+            dailyTotals = sales
+                .GroupBy(s => s.SaleDate)
+                .OrderByDescending(g => g.Key)
+                .Select(g => new DailyTotalRow
+                {
+                    Date = g.Key,
+                    InvoiceCount = g.Count(),
+                    TaxableValue = g.Sum(x => x.Subtotal),
+                    Discount = g.Sum(x => x.DiscountAmount),
+                    Gst = g.Sum(x => x.GstAmount),
+                    NetSales = g.Sum(x => x.GrandTotal)
+                })
+                .ToList();
+
+            var saleIds = sales.Select(s => s.Id).ToList();
+            if (saleIds.Count == 0)
+            {
+                gstSlabs = new();
+                return;
+            }
+
+            var saleItems = await OperationsDb.SaleItems.AsNoTracking()
+                .Where(i => saleIds.Contains(i.SaleId))
+                .Select(i => new { i.GstPercentage, i.LineTotal })
+                .ToListAsync();
+
+            gstSlabs = saleItems
+                .GroupBy(i => i.GstPercentage)
+                .OrderBy(g => g.Key)
+                .Select(g =>
+                {
+                    decimal taxable = 0m;
+                    decimal gst = 0m;
+                    decimal gross = 0m;
+                    foreach (var item in g)
+                    {
+                        var breakdown = RetailPricingCalculator.ExtractInclusiveGst(item.LineTotal, g.Key);
+                        taxable += breakdown.TaxableAmount;
+                        gst += breakdown.GstAmount;
+                        gross += breakdown.TotalAmount;
+                    }
+
+                    return new GstSlabRow
+                    {
+                        GstPercent = g.Key,
+                        LineCount = g.Count(),
+                        TaxableAmount = taxable,
+                        GstAmount = gst,
+                        GrossTotal = gross
+                    };
+                })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to load sales summary: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task PrintSummary()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+    private sealed class GstSlabRow
+    {
+        public decimal GstPercent { get; set; }
+        public int LineCount { get; set; }
+        public decimal TaxableAmount { get; set; }
+        public decimal GstAmount { get; set; }
+        public decimal GrossTotal { get; set; }
+    }
+
+    private sealed class DailyTotalRow
+    {
+        public DateOnly Date { get; set; }
+        public int InvoiceCount { get; set; }
+        public decimal TaxableValue { get; set; }
+        public decimal Discount { get; set; }
+        public decimal Gst { get; set; }
+        public decimal NetSales { get; set; }
+    }
+}
