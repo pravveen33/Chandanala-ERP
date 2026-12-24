@@ -48,6 +48,7 @@ builder.Services.AddScoped<IFinanceDbContext>(
     sp => sp.GetRequiredService<FinanceDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
+builder.Services.AddSingleton(TimeProvider.System);
 // ======================================================
 // Core ERP Services
 // ======================================================

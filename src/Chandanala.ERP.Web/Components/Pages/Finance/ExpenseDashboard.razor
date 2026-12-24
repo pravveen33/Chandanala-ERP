@@ -1,0 +1,377 @@
+@page "/accounting/expenses"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+
+@inject IFinanceDbContext FinanceDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Expense Dashboard — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Store Expense Dashboard</h3>
+        <div class="text-muted small">
+            Approved &amp; posted spend KPIs · Draft &amp; pending items tracked separately
+        </div>
+    </div>
+    <a href="/accounting/expenses/new" class="btn text-white" style="background-color: #1E7E5C;">
+        + New Expense
+    </a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (isLoading)
+{
+    <div class="text-muted py-4">Loading store expenses...</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-5 g-3 mb-4">
+        @foreach (var card in kpiCards)
+        {
+            <div class="col">
+                <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid @card.AccentColor !important;">
+                    <div class="card-body py-3">
+                        <div class="text-muted small">@card.Label</div>
+                        <div class="fs-5 fw-bold mt-1" style="color: @card.AccentColor;">@FormatInr(card.Amount)</div>
+                        @if (!string.IsNullOrWhiteSpace(card.Subtext))
+                        {
+                            <div class="text-muted" style="font-size: 0.75rem;">@card.Subtext</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (recentExpenses.Count == 0)
+    {
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No store expenses recorded yet</h5>
+                <p class="text-muted mb-3">Record your first shop expense as a draft or submit it for approval.</p>
+                <a href="/accounting/expenses/new" class="btn text-white" style="background-color: #1E7E5C;">
+                    + New Expense
+                </a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-12 col-lg-7">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold" style="color: #0B4F6C;">Category Breakdown</span>
+                        <span class="text-muted small">Actual (Approved/Posted) vs Unapproved</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Account</th>
+                                        <th class="text-end">Approved / Posted</th>
+                                        <th class="text-end">Draft / Pending</th>
+                                        <th style="width: 24%;">Share</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in categoryBreakdown)
+                                    {
+                                        var sharePct = maxCategoryActual > 0m
+                                            ? Math.Min(100m, Math.Round((row.ActualAmount / maxCategoryActual) * 100m, 0))
+                                            : 0m;
+                                        <tr>
+                                            <td>
+                                                <span class="fw-semibold">@row.AccountCode</span>
+                                                <span class="text-muted small ms-1">@row.AccountName</span>
+                                            </td>
+                                            <td class="text-end fw-semibold">@FormatInr(row.ActualAmount)</td>
+                                            <td class="text-end text-muted">@FormatInr(row.UnapprovedAmount)</td>
+                                            <td>
+                                                <div class="progress" style="height: 8px;">
+                                                    <div class="progress-bar" role="progressbar"
+                                                         style="width: @sharePct%; background-color: #0B4F6C;"
+                                                         aria-valuenow="@sharePct" aria-valuemin="0" aria-valuemax="100"></div>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold" style="color: #0B4F6C;">Payment Mode Summary</span>
+                        <span class="text-muted small">Approved/Posted vs Unapproved</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Mode</th>
+                                        <th class="text-end">Approved / Posted</th>
+                                        <th class="text-end">Draft / Pending</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var mode in paymentModeSummary)
+                                    {
+                                        <tr>
+                                            <td>@FormatPaymentMode(mode.Mode)</td>
+                                            <td class="text-end fw-semibold">@FormatInr(mode.ActualAmount)</td>
+                                            <td class="text-end text-muted">@FormatInr(mode.UnapprovedAmount)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <span class="fw-semibold" style="color: #0B4F6C;">Recent Expenses (Last 10)</span>
+                <span class="text-muted small">@recentExpenses.Count shown</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Expense No.</th>
+                                <th>Category</th>
+                                <th>Paid To</th>
+                                <th>Payment Mode</th>
+                                <th class="text-end">Total ₹</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in recentExpenses)
+                            {
+                                <tr>
+                                    <td>@item.ExpenseDate.ToString("dd MMM yyyy")</td>
+                                    <td class="fw-semibold">@item.ExpenseNumber</td>
+                                    <td>@item.CategoryName</td>
+                                    <td>@item.PaidTo</td>
+                                    <td>@FormatPaymentMode(item.PaymentMode)</td>
+                                    <td class="text-end fw-semibold">@FormatInr(item.TotalAmount)</td>
+                                    <td>
+                                        <span class="badge @GetStatusBadgeClass(item.Status)">@item.Status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    private List<KpiCardItem> kpiCards = [];
+    private List<CategoryBreakdownRow> categoryBreakdown = [];
+    private List<PaymentModeSummaryRow> paymentModeSummary = [];
+    private List<RecentExpenseRow> recentExpenses = [];
+    private decimal maxCategoryActual;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+            var yesterday = today.AddDays(-1);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var prevMonthDate = today.AddMonths(-1);
+            var prevMonthStart = new DateOnly(prevMonthDate.Year, prevMonthDate.Month, 1);
+            var prevMonthEnd = monthStart.AddDays(-1);
+
+            var fyStartYear = today.Month >= 4 ? today.Year : today.Year - 1;
+            var fyStart = new DateOnly(fyStartYear, 4, 1);
+            var fyEnd = fyStart.AddYears(1).AddDays(-1);
+
+            var accounts = await FinanceDb.ChartOfAccounts
+                .AsNoTracking()
+                .ToDictionaryAsync(a => a.Id, a => new { a.Code, a.Name });
+
+            var entries = await FinanceDb.ExpenseEntries
+                .AsNoTracking()
+                .OrderByDescending(e => e.ExpenseDate)
+                .ThenByDescending(e => e.ExpenseNumber)
+                .ToListAsync();
+
+            var activeSchedules = await FinanceDb.RecurringExpenseSchedules
+                .AsNoTracking()
+                .Where(s => s.IsActive)
+                .ToListAsync();
+
+            var actualEntries = entries
+                .Where(e => e.Status is ExpenseStatus.Approved or ExpenseStatus.Posted)
+                .ToList();
+
+            var todayTotal = actualEntries.Where(e => e.ExpenseDate == today).Sum(e => e.TotalAmount);
+            var yesterdayTotal = actualEntries.Where(e => e.ExpenseDate == yesterday).Sum(e => e.TotalAmount);
+            var currentMonthTotal = actualEntries.Where(e => e.ExpenseDate >= monthStart && e.ExpenseDate <= today).Sum(e => e.TotalAmount);
+            var prevMonthTotal = actualEntries.Where(e => e.ExpenseDate >= prevMonthStart && e.ExpenseDate <= prevMonthEnd).Sum(e => e.TotalAmount);
+            var fyTotal = actualEntries.Where(e => e.ExpenseDate >= fyStart && e.ExpenseDate <= fyEnd).Sum(e => e.TotalAmount);
+
+            var cashTotal = actualEntries.Where(e => e.PaymentMode == ExpensePaymentMode.Cash).Sum(e => e.TotalAmount);
+            var bankTotal = actualEntries.Where(e => IsBankMode(e.PaymentMode)).Sum(e => e.TotalAmount);
+            var upiTotal = actualEntries.Where(e => e.PaymentMode == ExpensePaymentMode.Upi).Sum(e => e.TotalAmount);
+            var outstandingTotal = actualEntries
+                .Where(e => e.PaymentMode is ExpensePaymentMode.Unpaid or ExpensePaymentMode.Partial)
+                .Sum(e => Math.Max(0m, e.TotalAmount - e.AmountPaid));
+
+            var recurringMonthlyTotal = activeSchedules.Sum(s => s.Frequency switch
+            {
+                RecurrenceFrequency.Quarterly => Math.Round(s.ExpectedAmount / 3m, 2, MidpointRounding.AwayFromZero),
+                RecurrenceFrequency.Yearly => Math.Round(s.ExpectedAmount / 12m, 2, MidpointRounding.AwayFromZero),
+                _ => s.ExpectedAmount
+            });
+
+            kpiCards =
+            [
+                new("Today", todayTotal, today.ToString("dd MMM"), "#0B4F6C"),
+                new("Yesterday", yesterdayTotal, yesterday.ToString("dd MMM"), "#0B4F6C"),
+                new("Current Month", currentMonthTotal, today.ToString("MMM yyyy"), "#0B4F6C"),
+                new("Previous Month", prevMonthTotal, prevMonthDate.ToString("MMM yyyy"), "#0B4F6C"),
+                new("Financial Year", fyTotal, $"{fyStart:dd MMM yy} – {fyEnd:dd MMM yy}", "#0B4F6C"),
+                new("Cash Expenses", cashTotal, "Approved/Posted", "#1E7E5C"),
+                new("Bank Expenses", bankTotal, "NEFT/RTGS/Card/Cheque", "#1E7E5C"),
+                new("UPI Expenses", upiTotal, "Approved/Posted", "#1E7E5C"),
+                new("Outstanding", outstandingTotal, "Unpaid / Partial", "#B45309"),
+                new("Recurring Monthly", recurringMonthlyTotal, $"{activeSchedules.Count} active schedule(s)", "#0B4F6C")
+            ];
+
+            categoryBreakdown = entries
+                .Where(e => e.Status is not (ExpenseStatus.Rejected or ExpenseStatus.Reversed))
+                .GroupBy(e => e.ExpenseAccountId)
+                .Select(g =>
+                {
+                    var acct = accounts.TryGetValue(g.Key, out var info)
+                        ? info
+                        : new { Code = "----", Name = "Unknown Account" };
+
+                    var actual = g.Where(x => x.Status is ExpenseStatus.Approved or ExpenseStatus.Posted).Sum(x => x.TotalAmount);
+                    var unapproved = g.Where(x => x.Status is ExpenseStatus.Draft or ExpenseStatus.PendingApproval).Sum(x => x.TotalAmount);
+                    return new CategoryBreakdownRow(acct.Code, acct.Name, actual, unapproved);
+                })
+                .OrderByDescending(x => x.ActualAmount)
+                .ThenByDescending(x => x.UnapprovedAmount)
+                .ToList();
+
+            maxCategoryActual = categoryBreakdown.Count > 0
+                ? categoryBreakdown.Max(x => x.ActualAmount)
+                : 0m;
+
+            paymentModeSummary = entries
+                .Where(e => e.Status is not (ExpenseStatus.Rejected or ExpenseStatus.Reversed))
+                .GroupBy(e => e.PaymentMode)
+                .Select(g => new PaymentModeSummaryRow(
+                    g.Key,
+                    g.Where(x => x.Status is ExpenseStatus.Approved or ExpenseStatus.Posted).Sum(x => x.TotalAmount),
+                    g.Where(x => x.Status is ExpenseStatus.Draft or ExpenseStatus.PendingApproval).Sum(x => x.TotalAmount)))
+                .OrderByDescending(x => x.ActualAmount)
+                .ThenByDescending(x => x.UnapprovedAmount)
+                .ToList();
+
+            recentExpenses = entries
+                .Take(10)
+                .Select(e =>
+                {
+                    var category = accounts.TryGetValue(e.ExpenseAccountId, out var info)
+                        ? $"{info.Code} — {info.Name}"
+                        : "Unknown";
+                    return new RecentExpenseRow(
+                        e.ExpenseDate,
+                        e.ExpenseNumber,
+                        category,
+                        e.PaidTo,
+                        e.PaymentMode,
+                        e.TotalAmount,
+                        e.Status);
+                })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to load expense dashboard: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static bool IsBankMode(ExpensePaymentMode mode) =>
+        mode is ExpensePaymentMode.BankTransfer
+            or ExpensePaymentMode.Neft
+            or ExpensePaymentMode.Rtgs
+            or ExpensePaymentMode.Imps
+            or ExpensePaymentMode.DebitCard
+            or ExpensePaymentMode.CreditCard
+            or ExpensePaymentMode.Cheque;
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private static string FormatPaymentMode(ExpensePaymentMode mode) => mode switch
+    {
+        ExpensePaymentMode.BankTransfer => "Bank Transfer",
+        ExpensePaymentMode.DebitCard => "Debit Card",
+        ExpensePaymentMode.CreditCard => "Credit Card",
+        ExpensePaymentMode.Upi => "UPI",
+        ExpensePaymentMode.Neft => "NEFT",
+        ExpensePaymentMode.Rtgs => "RTGS",
+        ExpensePaymentMode.Imps => "IMPS",
+        _ => mode.ToString()
+    };
+
+    private static string GetStatusBadgeClass(ExpenseStatus status) => status switch
+    {
+        ExpenseStatus.Draft => "bg-secondary",
+        ExpenseStatus.PendingApproval => "bg-warning text-dark",
+        ExpenseStatus.Approved => "bg-info text-dark",
+        ExpenseStatus.Posted => "bg-success",
+        ExpenseStatus.Rejected => "bg-danger",
+        ExpenseStatus.Reversed => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    private sealed record KpiCardItem(string Label, decimal Amount, string? Subtext, string AccentColor);
+    private sealed record CategoryBreakdownRow(string AccountCode, string AccountName, decimal ActualAmount, decimal UnapprovedAmount);
+    private sealed record PaymentModeSummaryRow(ExpensePaymentMode Mode, decimal ActualAmount, decimal UnapprovedAmount);
+    private sealed record RecentExpenseRow(
+        DateOnly ExpenseDate,
+        string ExpenseNumber,
+        string CategoryName,
+        string PaidTo,
+        ExpensePaymentMode PaymentMode,
+        decimal TotalAmount,
+        ExpenseStatus Status);
+}
