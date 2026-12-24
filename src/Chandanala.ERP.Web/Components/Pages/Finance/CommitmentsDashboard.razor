@@ -1,0 +1,480 @@
+@page "/accounting/commitments"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+
+@inject IFinanceDbContext FinanceDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Commitments Dashboard — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Financial Commitments Dashboard</h3>
+        <div class="text-muted small">
+            Business &amp; Personal commitments tracked separately so personal obligations never distort store expenses
+        </div>
+    </div>
+    <a href="/accounting/commitments/register" class="btn text-white" style="background-color: #1E7E5C;">
+        View Register
+    </a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (isLoading)
+{
+    <div class="text-muted py-4">Loading financial commitments...</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Active Commitments</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@activeCommitmentsCount</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Business: @activeBusinessCount · Personal: @activePersonalCount</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Due This Month</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@FormatInr(dueThisMonthAmount)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@currentMonthLabel</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B91C1C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Overdue Amount</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B91C1C;">@FormatInr(overdueAmount)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@overdueCount instalment(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #1E7E5C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Paid This Month</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #1E7E5C;">@FormatInr(paidThisMonthAmount)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@currentMonthLabel</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B45309 !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Upcoming (Next 30 Days)</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B45309;">@FormatInr(upcoming30DaysAmount)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@upcoming30DaysCount instalment(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Pending Liability</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@FormatInr(totalPendingLiability)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Bus: @FormatInr(businessPendingLiability)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (!hasCommitments)
+    {
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No financial commitments recorded yet</h5>
+                <p class="text-muted mb-3">
+                    Once Chits, Sangam / Corporation dues, utility bills, or professional retainers are added,
+                    their schedules and pending liabilities will appear here.
+                </p>
+                <a href="/accounting/commitments/register" class="btn text-white" style="background-color: #1E7E5C;">
+                    Open Commitments Register
+                </a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-semibold" style="color: #0B4F6C;">Type Summary Breakdown</span>
+                <span class="text-muted small">Business vs Personal kept strictly separate</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Commitment Type</th>
+                                <th class="text-center">Business Count</th>
+                                <th class="text-end">Business Paid ₹</th>
+                                <th class="text-end">Business Pending ₹</th>
+                                <th class="text-center">Personal Count</th>
+                                <th class="text-end">Personal Paid ₹</th>
+                                <th class="text-end">Personal Pending ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in typeSummaryRows)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@row.Label</td>
+                                    <td class="text-center">@row.BusinessCount</td>
+                                    <td class="text-end text-success">@FormatInr(row.BusinessPaid)</td>
+                                    <td class="text-end fw-semibold" style="color: #0B4F6C;">@FormatInr(row.BusinessPending)</td>
+                                    <td class="text-center">@row.PersonalCount</td>
+                                    <td class="text-end text-success">@FormatInr(row.PersonalPaid)</td>
+                                    <td class="text-end fw-semibold text-secondary">@FormatInr(row.PersonalPending)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td>Total</td>
+                                <td class="text-center">@typeSummaryRows.Sum(r => r.BusinessCount)</td>
+                                <td class="text-end text-success">@FormatInr(typeSummaryRows.Sum(r => r.BusinessPaid))</td>
+                                <td class="text-end" style="color: #0B4F6C;">@FormatInr(typeSummaryRows.Sum(r => r.BusinessPending))</td>
+                                <td class="text-center">@typeSummaryRows.Sum(r => r.PersonalCount)</td>
+                                <td class="text-end text-success">@FormatInr(typeSummaryRows.Sum(r => r.PersonalPaid))</td>
+                                <td class="text-end text-secondary">@FormatInr(typeSummaryRows.Sum(r => r.PersonalPending))</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-semibold" style="color: #0B4F6C;">Upcoming &amp; Overdue Instalments (Next 10)</span>
+                <a href="/accounting/commitments/register" class="btn btn-sm btn-outline-primary">
+                    Open Full Register
+                </a>
+            </div>
+            <div class="card-body p-0">
+                @if (upcomingInstalments.Count == 0)
+                {
+                    <div class="p-4 text-center text-muted">
+                        No upcoming or overdue instalments pending.
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Period</th>
+                                    <th>Name</th>
+                                    <th>Type</th>
+                                    <th>Scope</th>
+                                    <th>Due Date</th>
+                                    <th class="text-end">Due ₹</th>
+                                    <th class="text-end">Paid ₹</th>
+                                    <th class="text-end">Pending ₹</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in upcomingInstalments)
+                                {
+                                    <tr>
+                                        <td>@item.PeriodLabel</td>
+                                        <td class="fw-semibold">@item.CommitmentName</td>
+                                        <td>@FormatCommitmentType(item.CommitmentType)</td>
+                                        <td>
+                                            <span class="badge @(item.OwnershipScope == OwnershipScope.Business ? "bg-primary" : "bg-secondary")">
+                                                @item.OwnershipScope
+                                            </span>
+                                        </td>
+                                        <td>@item.DueDate.ToString("dd MMM yyyy")</td>
+                                        <td class="text-end">@FormatInr(item.AmountDue)</td>
+                                        <td class="text-end text-success">@FormatInr(item.PaidAmount)</td>
+                                        <td class="text-end fw-semibold">@FormatInr(item.PendingAmount)</td>
+                                        <td>
+                                            <span class="badge @GetInstalmentBadgeClass(item.EffectiveStatus)">
+                                                @FormatInstalmentStatus(item.EffectiveStatus)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private static readonly IReadOnlyList<(string Key, string Label)> TypeBreakdownGroups =
+    [
+        ("Chit", "Chits"),
+        ("SangamCorporation", "Sangam / Corporation"),
+        ("Electricity", "Electricity Bill"),
+        ("Internet", "Internet Bill"),
+        ("Phone", "Phone Bill"),
+        ("Mobile", "Mobile Bill"),
+        ("PharmacistFee", "Pharmacist Fee"),
+        ("Stationery", "Stationery"),
+        ("CaFee", "CA Fee"),
+        ("VehicleMaintenance", "Vehicle Maintenance"),
+        ("Petrol", "Petrol"),
+        ("LabourTax", "Labour Tax"),
+        ("TradeLicenseFee", "Trade License Fee"),
+        ("Other", "Other")
+    ];
+
+    private bool isLoading = true;
+    private string? errorMessage;
+    private bool hasCommitments;
+
+    private int activeCommitmentsCount;
+    private int activeBusinessCount;
+    private int activePersonalCount;
+    private decimal dueThisMonthAmount;
+    private string currentMonthLabel = string.Empty;
+    private decimal overdueAmount;
+    private int overdueCount;
+    private decimal paidThisMonthAmount;
+    private decimal upcoming30DaysAmount;
+    private int upcoming30DaysCount;
+    private decimal totalPendingLiability;
+    private decimal businessPendingLiability;
+
+    private List<TypeSummaryRow> typeSummaryRows = [];
+    private List<UpcomingInstalmentRow> upcomingInstalments = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+            var next30Days = today.AddDays(30);
+            currentMonthLabel = today.ToString("MMM yyyy");
+
+            var commitments = await FinanceDb.FinancialCommitments
+                .AsNoTracking()
+                .ToListAsync();
+
+            var instalments = await FinanceDb.CommitmentInstalments
+                .AsNoTracking()
+                .ToListAsync();
+
+            var payments = await FinanceDb.CommitmentPayments
+                .AsNoTracking()
+                .ToListAsync();
+
+            hasCommitments = commitments.Count > 0;
+            var commitmentMap = commitments.ToDictionary(c => c.Id);
+
+            var activeCommitments = commitments
+                .Where(c => c.Status == CommitmentStatus.Active)
+                .ToList();
+
+            activeCommitmentsCount = activeCommitments.Count;
+            activeBusinessCount = activeCommitments.Count(c => c.OwnershipScope == OwnershipScope.Business);
+            activePersonalCount = activeCommitments.Count(c => c.OwnershipScope == OwnershipScope.Personal);
+
+            var openInstalments = instalments
+                .Where(i => commitmentMap.TryGetValue(i.CommitmentId, out var c) && c.Status != CommitmentStatus.Cancelled)
+                .Select(i =>
+                {
+                    var c = commitmentMap[i.CommitmentId];
+                    var effectiveStatus = ComputeEffectiveStatus(i, today);
+                    return new
+                    {
+                        Instalment = i,
+                        Commitment = c,
+                        EffectiveStatus = effectiveStatus
+                    };
+                })
+                .ToList();
+
+            dueThisMonthAmount = openInstalments
+                .Where(x => x.Instalment.DueDate >= monthStart && x.Instalment.DueDate <= monthEnd && x.Instalment.PendingAmount > 0m)
+                .Sum(x => x.Instalment.PendingAmount);
+
+            var overdueItems = openInstalments
+                .Where(x => x.EffectiveStatus == InstalmentStatus.Overdue && x.Instalment.PendingAmount > 0m)
+                .ToList();
+
+            overdueCount = overdueItems.Count;
+            overdueAmount = overdueItems.Sum(x => x.Instalment.PendingAmount);
+
+            paidThisMonthAmount = payments
+                .Where(p => p.PaymentDate >= monthStart && p.PaymentDate <= monthEnd)
+                .Sum(p => p.Amount);
+
+            var upcomingItems = openInstalments
+                .Where(x => x.Instalment.DueDate >= today && x.Instalment.DueDate <= next30Days && x.Instalment.PendingAmount > 0m)
+                .ToList();
+
+            upcoming30DaysCount = upcomingItems.Count;
+            upcoming30DaysAmount = upcomingItems.Sum(x => x.Instalment.PendingAmount);
+
+            totalPendingLiability = openInstalments
+                .Where(x => x.Instalment.PendingAmount > 0m)
+                .Sum(x => x.Instalment.PendingAmount);
+
+            businessPendingLiability = openInstalments
+                .Where(x => x.Commitment.OwnershipScope == OwnershipScope.Business && x.Instalment.PendingAmount > 0m)
+                .Sum(x => x.Instalment.PendingAmount);
+
+            var instalmentsByCommitment = instalments
+                .GroupBy(i => i.CommitmentId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            typeSummaryRows = TypeBreakdownGroups.Select(group =>
+            {
+                var matching = commitments
+                    .Where(c => c.Status != CommitmentStatus.Cancelled && GetTypeGroupKey(c.CommitmentType) == group.Key)
+                    .ToList();
+
+                var business = matching.Where(c => c.OwnershipScope == OwnershipScope.Business).ToList();
+                var personal = matching.Where(c => c.OwnershipScope == OwnershipScope.Personal).ToList();
+
+                var busPaid = business.Sum(c => instalmentsByCommitment.TryGetValue(c.Id, out var list) ? list.Sum(i => i.PaidAmount) : 0m);
+                var busPending = business.Sum(c => instalmentsByCommitment.TryGetValue(c.Id, out var list) ? list.Sum(i => i.PendingAmount) : 0m);
+
+                var perPaid = personal.Sum(c => instalmentsByCommitment.TryGetValue(c.Id, out var list) ? list.Sum(i => i.PaidAmount) : 0m);
+                var perPending = personal.Sum(c => instalmentsByCommitment.TryGetValue(c.Id, out var list) ? list.Sum(i => i.PendingAmount) : 0m);
+
+                return new TypeSummaryRow(
+                    group.Label,
+                    business.Count,
+                    busPaid,
+                    busPending,
+                    personal.Count,
+                    perPaid,
+                    perPending);
+            }).ToList();
+
+            upcomingInstalments = openInstalments
+                .Where(x => x.Instalment.PendingAmount > 0m)
+                .OrderBy(x => x.EffectiveStatus == InstalmentStatus.Overdue ? 0 : 1)
+                .ThenBy(x => x.Instalment.DueDate)
+                .Take(10)
+                .Select(x => new UpcomingInstalmentRow(
+                    x.Instalment.PeriodLabel,
+                    x.Commitment.Name,
+                    x.Commitment.CommitmentType,
+                    x.Commitment.OwnershipScope,
+                    x.Instalment.DueDate,
+                    x.Instalment.AmountDue,
+                    x.Instalment.PaidAmount,
+                    x.Instalment.PendingAmount,
+                    x.EffectiveStatus))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to load financial commitments dashboard: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static InstalmentStatus ComputeEffectiveStatus(CommitmentInstalment instalment, DateOnly today)
+    {
+        if (instalment.PaidAmount >= instalment.AmountDue)
+        {
+            return InstalmentStatus.Paid;
+        }
+
+        if (instalment.PaidAmount > 0m)
+        {
+            return instalment.DueDate < today ? InstalmentStatus.Overdue : InstalmentStatus.PartPaid;
+        }
+
+        return instalment.DueDate < today ? InstalmentStatus.Overdue : InstalmentStatus.Pending;
+    }
+
+    private static string GetTypeGroupKey(CommitmentType type) => type switch
+    {
+        CommitmentType.Sagam or CommitmentType.Corporation => "SangamCorporation",
+        _ => type.ToString()
+    };
+
+    private static string FormatCommitmentType(CommitmentType type) => type switch
+    {
+        CommitmentType.Chit => "Chits",
+        CommitmentType.Sagam => "Sangam",
+        CommitmentType.Corporation => "Corporation",
+        CommitmentType.Electricity => "Electricity Bill",
+        CommitmentType.Internet => "Internet Bill",
+        CommitmentType.Phone => "Phone Bill",
+        CommitmentType.Mobile => "Mobile Bill",
+        CommitmentType.PharmacistFee => "Pharmacist Fee",
+        CommitmentType.Stationery => "Stationery",
+        CommitmentType.CaFee => "CA Fee",
+        CommitmentType.VehicleMaintenance => "Vehicle Maintenance",
+        CommitmentType.Petrol => "Petrol",
+        CommitmentType.LabourTax => "Labour Tax",
+        CommitmentType.TradeLicenseFee => "Trade License Fee",
+        _ => "Other"
+    };
+
+    private static string FormatInstalmentStatus(InstalmentStatus status) => status switch
+    {
+        InstalmentStatus.PartPaid => "Part Paid",
+        _ => status.ToString()
+    };
+
+    private static string GetInstalmentBadgeClass(InstalmentStatus status) => status switch
+    {
+        InstalmentStatus.Paid => "bg-success",
+        InstalmentStatus.PartPaid => "bg-warning text-dark",
+        InstalmentStatus.Overdue => "bg-danger",
+        InstalmentStatus.Pending => "bg-secondary",
+        _ => "bg-secondary"
+    };
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private sealed record TypeSummaryRow(
+        string Label,
+        int BusinessCount,
+        decimal BusinessPaid,
+        decimal BusinessPending,
+        int PersonalCount,
+        decimal PersonalPaid,
+        decimal PersonalPending);
+
+    private sealed record UpcomingInstalmentRow(
+        string PeriodLabel,
+        string CommitmentName,
+        CommitmentType CommitmentType,
+        OwnershipScope OwnershipScope,
+        DateOnly DueDate,
+        decimal AmountDue,
+        decimal PaidAmount,
+        decimal PendingAmount,
+        InstalmentStatus EffectiveStatus);
+}

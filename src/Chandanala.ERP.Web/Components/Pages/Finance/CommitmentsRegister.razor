@@ -1,0 +1,497 @@
+@page "/accounting/commitments/register"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+
+@inject IFinanceDbContext FinanceDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Commitments Register — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Financial Commitments Register</h3>
+        <div class="text-muted small">
+            Complete register with instalment schedules and payment evidence verification (No Evidence = No Completion)
+        </div>
+    </div>
+    <a href="/accounting/commitments" class="btn btn-outline-secondary">
+        Back to Dashboard
+    </a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+else if (isLoading)
+{
+    <div class="text-muted py-4">Loading commitments register...</div>
+}
+else
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Commitment Type</label>
+                    <select class="form-select form-select-sm" @bind="selectedTypeFilter">
+                        <option value="">All Types</option>
+                        @foreach (var type in OrderedCommitmentTypes)
+                        {
+                            <option value="@type">@FormatCommitmentType(type)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Scope</label>
+                    <select class="form-select form-select-sm" @bind="selectedScopeFilter">
+                        <option value="">All</option>
+                        <option value="@OwnershipScope.Business">Business</option>
+                        <option value="@OwnershipScope.Personal">Personal</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <select class="form-select form-select-sm" @bind="selectedStatusFilter">
+                        <option value="">All Statuses</option>
+                        @foreach (var status in Enum.GetValues<CommitmentStatus>())
+                        {
+                            <option value="@status">@status</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Search</label>
+                    <input type="text" class="form-control form-control-sm"
+                           @bind="searchText" @bind:event="oninput"
+                           placeholder="Name, commitment code, or reference no." />
+                </div>
+
+                <div class="col-12 col-md-1 d-grid">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearFilters">
+                        Reset
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Filtered Commitments</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@filteredRows.Count</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Value</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@FormatInr(filteredRows.Sum(r => r.Commitment.TotalValue))</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #1E7E5C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Paid</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #1E7E5C;">@FormatInr(filteredRows.Sum(r => r.TotalPaid))</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B45309 !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Pending</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B45309;">@FormatInr(filteredRows.Sum(r => r.TotalPending))</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (filteredRows.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No matching commitments found</h5>
+                <p class="text-muted mb-3">Adjust the type, scope, status, or search filter to view commitments.</p>
+                <button type="button" class="btn btn-outline-primary btn-sm" @onclick="ClearFilters">
+                    Clear All Filters
+                </button>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Code</th>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Scope</th>
+                                <th>Ref No.</th>
+                                <th class="text-end">Instalment ₹</th>
+                                <th>Next Due</th>
+                                <th class="text-end">Pending ₹</th>
+                                <th>Status</th>
+                                <th class="text-end">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in filteredRows)
+                            {
+                                var isExpanded = expandedCommitmentId == row.Commitment.Id;
+                                <tr>
+                                    <td class="fw-semibold">@row.Commitment.CommitmentCode</td>
+                                    <td>@row.Commitment.Name</td>
+                                    <td>@FormatCommitmentType(row.Commitment.CommitmentType)</td>
+                                    <td>
+                                        <span class="badge @(row.Commitment.OwnershipScope == OwnershipScope.Business ? "bg-primary" : "bg-secondary")">
+                                            @row.Commitment.OwnershipScope
+                                        </span>
+                                    </td>
+                                    <td>@(row.Commitment.ReferenceNumber ?? "-")</td>
+                                    <td class="text-end">@FormatInr(row.Commitment.InstalmentAmount)</td>
+                                    <td>@(row.NextDueDate?.ToString("dd MMM yyyy") ?? "-")</td>
+                                    <td class="text-end fw-semibold">@FormatInr(row.TotalPending)</td>
+                                    <td>
+                                        <span class="badge @GetCommitmentBadgeClass(row.Commitment.Status)">
+                                            @row.Commitment.Status
+                                        </span>
+                                    </td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                                @onclick="() => ToggleExpand(row.Commitment.Id)">
+                                            @(isExpanded ? "Hide" : "Schedule")
+                                        </button>
+                                    </td>
+                                </tr>
+
+                                @if (isExpanded)
+                                {
+                                    <tr class="table-light">
+                                        <td colspan="10" class="p-3">
+                                            <div class="mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                                <span class="fw-semibold" style="color: #0B4F6C;">
+                                                    Instalment Schedule &amp; Payment Evidence — @row.Commitment.CommitmentCode
+                                                </span>
+                                                <span class="text-muted small">
+                                                    @row.Instalments.Count instalment(s) · @row.UnconfirmedPaymentCount unconfirmed payment(s)
+                                                </span>
+                                            </div>
+
+                                            @if (row.Instalments.Count == 0)
+                                            {
+                                                <div class="text-muted small">No instalments scheduled for this commitment yet.</div>
+                                            }
+                                            else
+                                            {
+                                                <div class="table-responsive">
+                                                    <table class="table table-sm table-bordered bg-white align-middle mb-0">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Period</th>
+                                                                <th>Due Date</th>
+                                                                <th class="text-end">Due ₹</th>
+                                                                <th class="text-end">Paid ₹</th>
+                                                                <th class="text-end">Pending ₹</th>
+                                                                <th>Status</th>
+                                                                <th>Payment Evidence &amp; Confirmation</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var inst in row.Instalments)
+                                                            {
+                                                                var effectiveStatus = ComputeEffectiveStatus(inst.Instalment, todayDate);
+                                                                <tr>
+                                                                    <td>@inst.Instalment.PeriodLabel</td>
+                                                                    <td>@inst.Instalment.DueDate.ToString("dd MMM yyyy")</td>
+                                                                    <td class="text-end">@FormatInr(inst.Instalment.AmountDue)</td>
+                                                                    <td class="text-end text-success">@FormatInr(inst.Instalment.PaidAmount)</td>
+                                                                    <td class="text-end fw-semibold">@FormatInr(inst.Instalment.PendingAmount)</td>
+                                                                    <td>
+                                                                        <span class="badge @GetInstalmentBadgeClass(effectiveStatus)">
+                                                                            @FormatInstalmentStatus(effectiveStatus)
+                                                                        </span>
+                                                                    </td>
+                                                                    <td>
+                                                                        @if (inst.Payments.Count == 0)
+                                                                        {
+                                                                            <span class="text-muted small">No payments recorded</span>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            @foreach (var pay in inst.Payments)
+                                                                            {
+                                                                                var hasEvidence = !string.IsNullOrWhiteSpace(pay.ReceiptNumber)
+                                                                                    || !string.IsNullOrWhiteSpace(pay.TransactionRef)
+                                                                                    || !string.IsNullOrWhiteSpace(pay.AttachmentPath);
+                                                                                var isConfirmed = pay.ConfirmedAt.HasValue;
+
+                                                                                <div class="small border-bottom pb-1 mb-1">
+                                                                                    <span class="fw-semibold">@pay.PaymentDate.ToString("dd MMM yyyy")</span>
+                                                                                    · @FormatInr(pay.Amount) (@pay.PaymentMode)
+                                                                                    @if (!string.IsNullOrWhiteSpace(pay.ReceiptNumber))
+                                                                                    {
+                                                                                        <span class="ms-1 text-muted">Receipt: @pay.ReceiptNumber</span>
+                                                                                    }
+                                                                                    @if (!string.IsNullOrWhiteSpace(pay.TransactionRef))
+                                                                                    {
+                                                                                        <span class="ms-1 text-muted">Ref: @pay.TransactionRef</span>
+                                                                                    }
+
+                                                                                    @if (isConfirmed)
+                                                                                    {
+                                                                                        <span class="badge bg-success ms-1">
+                                                                                            Confirmed by @pay.ConfirmedBy (@pay.ConfirmedAt!.Value.ToString("dd MMM yyyy"))
+                                                                                        </span>
+                                                                                    }
+                                                                                    else if (!hasEvidence)
+                                                                                    {
+                                                                                        <span class="badge bg-danger ms-1">
+                                                                                            Unconfirmed — No Evidence (No Evidence = No Completion)
+                                                                                        </span>
+                                                                                    }
+                                                                                    else
+                                                                                    {
+                                                                                        <span class="badge bg-warning text-dark ms-1">
+                                                                                            Unconfirmed
+                                                                                        </span>
+                                                                                    }
+                                                                                </div>
+                                                                            }
+                                                                        }
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private static readonly IReadOnlyList<CommitmentType> OrderedCommitmentTypes =
+    [
+        CommitmentType.Chit,
+        CommitmentType.Sagam,
+        CommitmentType.Corporation,
+        CommitmentType.Electricity,
+        CommitmentType.Internet,
+        CommitmentType.Phone,
+        CommitmentType.Mobile,
+        CommitmentType.PharmacistFee,
+        CommitmentType.Stationery,
+        CommitmentType.CaFee,
+        CommitmentType.VehicleMaintenance,
+        CommitmentType.Petrol,
+        CommitmentType.LabourTax,
+        CommitmentType.TradeLicenseFee,
+        CommitmentType.Other
+    ];
+
+    private bool isLoading = true;
+    private string? errorMessage;
+    private DateOnly todayDate;
+
+    private string selectedTypeFilter = string.Empty;
+    private string selectedScopeFilter = string.Empty;
+    private string selectedStatusFilter = string.Empty;
+    private string searchText = string.Empty;
+    private Guid? expandedCommitmentId;
+
+    private List<CommitmentRegisterRow> allRows = [];
+
+    private List<CommitmentRegisterRow> filteredRows => allRows
+        .Where(r => string.IsNullOrEmpty(selectedTypeFilter)
+            || (Enum.TryParse<CommitmentType>(selectedTypeFilter, out var typeFilter) && r.Commitment.CommitmentType == typeFilter))
+        .Where(r => string.IsNullOrEmpty(selectedScopeFilter)
+            || (Enum.TryParse<OwnershipScope>(selectedScopeFilter, out var scopeFilter) && r.Commitment.OwnershipScope == scopeFilter))
+        .Where(r => string.IsNullOrEmpty(selectedStatusFilter)
+            || (Enum.TryParse<CommitmentStatus>(selectedStatusFilter, out var statusFilter) && r.Commitment.Status == statusFilter))
+        .Where(r => string.IsNullOrWhiteSpace(searchText)
+            || r.Commitment.Name.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || r.Commitment.CommitmentCode.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || (r.Commitment.ReferenceNumber?.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            todayDate = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+            var commitments = await FinanceDb.FinancialCommitments
+                .AsNoTracking()
+                .OrderBy(c => c.CommitmentCode)
+                .ToListAsync();
+
+            var instalments = await FinanceDb.CommitmentInstalments
+                .AsNoTracking()
+                .OrderBy(i => i.DueDate)
+                .ToListAsync();
+
+            var payments = await FinanceDb.CommitmentPayments
+                .AsNoTracking()
+                .OrderByDescending(p => p.PaymentDate)
+                .ToListAsync();
+
+            var paymentsByInstalment = payments
+                .GroupBy(p => p.InstalmentId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
+            var instalmentsByCommitment = instalments
+                .GroupBy(i => i.CommitmentId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(i => new InstalmentWithPayments(
+                        i,
+                        paymentsByInstalment.TryGetValue(i.Id, out var pList) ? pList : [])).ToList());
+
+            allRows = commitments.Select(c =>
+            {
+                var instList = instalmentsByCommitment.TryGetValue(c.Id, out var list) ? list : [];
+                var totalPaid = instList.Sum(x => x.Instalment.PaidAmount);
+                var totalPending = instList.Sum(x => x.Instalment.PendingAmount);
+                var nextDueDate = instList
+                    .Where(x => x.Instalment.PendingAmount > 0m)
+                    .OrderBy(x => x.Instalment.DueDate)
+                    .Select(x => (DateOnly?)x.Instalment.DueDate)
+                    .FirstOrDefault();
+                var unconfirmedCount = instList.Sum(x => x.Payments.Count(p => p.ConfirmedAt is null));
+
+                return new CommitmentRegisterRow(
+                    c,
+                    instList,
+                    totalPaid,
+                    totalPending,
+                    nextDueDate,
+                    unconfirmedCount);
+            }).ToList();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Failed to load commitments register: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ToggleExpand(Guid commitmentId)
+    {
+        expandedCommitmentId = expandedCommitmentId == commitmentId ? null : commitmentId;
+    }
+
+    private void ClearFilters()
+    {
+        selectedTypeFilter = string.Empty;
+        selectedScopeFilter = string.Empty;
+        selectedStatusFilter = string.Empty;
+        searchText = string.Empty;
+    }
+
+    private static InstalmentStatus ComputeEffectiveStatus(CommitmentInstalment instalment, DateOnly today)
+    {
+        if (instalment.PaidAmount >= instalment.AmountDue)
+        {
+            return InstalmentStatus.Paid;
+        }
+
+        if (instalment.PaidAmount > 0m)
+        {
+            return instalment.DueDate < today ? InstalmentStatus.Overdue : InstalmentStatus.PartPaid;
+        }
+
+        return instalment.DueDate < today ? InstalmentStatus.Overdue : InstalmentStatus.Pending;
+    }
+
+    private static string FormatCommitmentType(CommitmentType type) => type switch
+    {
+        CommitmentType.Chit => "Chits",
+        CommitmentType.Sagam => "Sangam",
+        CommitmentType.Corporation => "Corporation",
+        CommitmentType.Electricity => "Electricity Bill",
+        CommitmentType.Internet => "Internet Bill",
+        CommitmentType.Phone => "Phone Bill",
+        CommitmentType.Mobile => "Mobile Bill",
+        CommitmentType.PharmacistFee => "Pharmacist Fee",
+        CommitmentType.Stationery => "Stationery",
+        CommitmentType.CaFee => "CA Fee",
+        CommitmentType.VehicleMaintenance => "Vehicle Maintenance",
+        CommitmentType.Petrol => "Petrol",
+        CommitmentType.LabourTax => "Labour Tax",
+        CommitmentType.TradeLicenseFee => "Trade License Fee",
+        _ => "Other"
+    };
+
+    private static string FormatInstalmentStatus(InstalmentStatus status) => status switch
+    {
+        InstalmentStatus.PartPaid => "Part Paid",
+        _ => status.ToString()
+    };
+
+    private static string GetCommitmentBadgeClass(CommitmentStatus status) => status switch
+    {
+        CommitmentStatus.Active => "bg-primary",
+        CommitmentStatus.Matured => "bg-info text-dark",
+        CommitmentStatus.Settled => "bg-success",
+        CommitmentStatus.Closed => "bg-secondary",
+        CommitmentStatus.Cancelled => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string GetInstalmentBadgeClass(InstalmentStatus status) => status switch
+    {
+        InstalmentStatus.Paid => "bg-success",
+        InstalmentStatus.PartPaid => "bg-warning text-dark",
+        InstalmentStatus.Overdue => "bg-danger",
+        InstalmentStatus.Pending => "bg-secondary",
+        _ => "bg-secondary"
+    };
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private sealed record InstalmentWithPayments(
+        CommitmentInstalment Instalment,
+        List<CommitmentPayment> Payments);
+
+    private sealed record CommitmentRegisterRow(
+        FinancialCommitment Commitment,
+        List<InstalmentWithPayments> Instalments,
+        decimal TotalPaid,
+        decimal TotalPending,
+        DateOnly? NextDueDate,
+        int UnconfirmedPaymentCount);
+}
