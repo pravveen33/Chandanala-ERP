@@ -1,0 +1,514 @@
+@page "/accounting/expenses/new"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+
+@inject IFinanceDbContext FinanceDb
+@inject TimeProvider TimeProvider
+@inject NavigationManager Navigation
+
+<PageTitle>New Store Expense — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">New Store Expense</h3>
+        <div class="text-muted small">Save as Draft or Submit for Approval (No Approval = No Execution)</div>
+    </div>
+    <a href="/accounting/expenses" class="btn btn-outline-secondary">Back to Dashboard</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(loadError))
+{
+    <div class="alert alert-danger">@loadError</div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            @if (validationErrors.Count > 0)
+            {
+                <div class="alert alert-danger">
+                    <div class="fw-semibold mb-1">Please fix the following before saving:</div>
+                    <ul class="mb-0 ps-3">
+                        @foreach (var err in validationErrors)
+                        {
+                            <li>@err</li>
+                        }
+                    </ul>
+                </div>
+            }
+
+            <div class="row g-3">
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">Expense Date *</label>
+                    <input type="date" class="form-control" @bind="model.ExpenseDate" />
+                </div>
+
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-semibold">Expense Category (60xx–66xx) *</label>
+                    <select class="form-select" @bind="model.ExpenseAccountId">
+                        <option value="">-- Select Expense Account --</option>
+                        @foreach (var acct in expenseAccounts)
+                        {
+                            <option value="@acct.Id">@acct.Code — @acct.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Subcategory</label>
+                    <input type="text" class="form-control" @bind="model.Subcategory" placeholder="Optional sub-head" />
+                </div>
+
+                <div class="col-12 col-md-6">
+                    <label class="form-label fw-semibold">Description *</label>
+                    <input type="text" class="form-control" @bind="model.Description" placeholder="e.g., Monthly shop electricity bill" />
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">Paid To *</label>
+                    <input type="text" class="form-control" @bind="model.PaidTo" placeholder="Vendor / Payee name" />
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">Bill / Invoice No.</label>
+                    <input type="text" class="form-control" @bind="model.BillNumber" placeholder="Optional bill ref" />
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Payment Mode *</label>
+                    <select class="form-select" @bind="model.PaymentMode">
+                        @foreach (var mode in Enum.GetValues<ExpensePaymentMode>())
+                        {
+                            <option value="@mode">@FormatPaymentMode(mode)</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-semibold">Payment / Credit Account</label>
+                    <select class="form-select" @bind="model.PaymentAccountId">
+                        <option value="">-- Optional (Cash / Bank / Card / Payable) --</option>
+                        @foreach (var acct in paymentAccounts)
+                        {
+                            <option value="@acct.Id">@acct.Code — @acct.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">Amount Paid (₹)</label>
+                    <input type="number" step="0.01" min="0" class="form-control" @bind="model.AmountPaid" />
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <h6 class="fw-semibold mb-3" style="color: #0B4F6C;">GST &amp; Amount Breakdown</h6>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">GST Treatment</label>
+                    <select class="form-select" value="@model.GstTreatment" @onchange="OnGstTreatmentChanged">
+                        @foreach (var treatment in Enum.GetValues<GstTreatment>())
+                        {
+                            <option value="@treatment">@treatment</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-12 col-md-3">
+                    <label class="form-label fw-semibold">Supplier GSTIN</label>
+                    <input type="text" class="form-control" @bind="model.SupplierGstin"
+                           disabled="@IsNoGstOrExempt" placeholder="15-char GSTIN" />
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label fw-semibold">GST Rate %</label>
+                    <input type="number" step="0.01" min="0" max="100" class="form-control"
+                           value="@model.GstRatePercent" @onchange="OnGstRateChanged"
+                           disabled="@IsNoGstOrExempt" />
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label class="form-label fw-semibold">Taxable Amount (₹) *</label>
+                    <input type="number" step="0.01" min="0" class="form-control"
+                           value="@model.TaxableAmount" @onchange="OnTaxableAmountChanged" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label fw-semibold">CGST (₹)</label>
+                    <input type="number" step="0.01" min="0" class="form-control"
+                           value="@model.CgstAmount" @onchange="OnCgstChanged"
+                           disabled="@IsNoGstOrExempt" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label fw-semibold">SGST (₹)</label>
+                    <input type="number" step="0.01" min="0" class="form-control"
+                           value="@model.SgstAmount" @onchange="OnSgstChanged"
+                           disabled="@IsNoGstOrExempt" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label fw-semibold">IGST (₹)</label>
+                    <input type="number" step="0.01" min="0" class="form-control"
+                           value="@model.IgstAmount" @onchange="OnIgstChanged"
+                           disabled="@IsNoGstOrExempt" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label fw-semibold">Total Amount (₹)</label>
+                    <div class="form-control fw-bold bg-light" style="color: #0B4F6C;">
+                        @FormatInr(model.TotalAmount)
+                    </div>
+                </div>
+            </div>
+
+            <hr class="my-4" />
+
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold">Entered By *</label>
+                    <input type="text" class="form-control" @bind="model.EnteredBy" placeholder="Staff / Pharmacist name" />
+                </div>
+
+                <div class="col-12 col-md-8">
+                    <label class="form-label fw-semibold">Remarks</label>
+                    <input type="text" class="form-control" @bind="model.Remarks" placeholder="Optional notes" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end flex-wrap gap-2 mt-4">
+                <a href="/accounting/expenses" class="btn btn-outline-secondary">Cancel</a>
+                <button type="button" class="btn btn-outline-primary"
+                        disabled="@isSaving"
+                        @onclick="() => SaveAsync(submitForApproval: false)">
+                    Save as Draft
+                </button>
+                <button type="button" class="btn text-white" style="background-color: #1E7E5C;"
+                        disabled="@isSaving"
+                        @onclick="() => SaveAsync(submitForApproval: true)">
+                    Save &amp; Submit for Approval
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private List<ChartOfAccount> expenseAccounts = [];
+    private List<ChartOfAccount> paymentAccounts = [];
+    private List<string> validationErrors = [];
+    private string? loadError;
+    private bool isSaving;
+
+    private ExpenseFormModel model = new();
+
+    private bool IsNoGstOrExempt =>
+        model.GstTreatment is GstTreatment.NoGst or GstTreatment.Exempt;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            model.ExpenseDate = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+
+            var activeAccounts = await FinanceDb.ChartOfAccounts
+                .AsNoTracking()
+                .Where(a => a.IsActive)
+                .OrderBy(a => a.Code)
+                .ToListAsync();
+
+            expenseAccounts = activeAccounts
+                .Where(a => a.AccountType == AccountType.Expense && a.Code.StartsWith("6", StringComparison.Ordinal))
+                .ToList();
+
+            paymentAccounts = activeAccounts
+                .Where(a => a.Code == "1010"
+                    || a.Code.StartsWith("102", StringComparison.Ordinal)
+                    || a.Code == "2120"
+                    || a.Code == "2100"
+                    || a.Code == "2110")
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            loadError = $"Failed to load accounts: {ex.Message}";
+        }
+    }
+
+    private void OnGstTreatmentChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<GstTreatment>(e.Value?.ToString(), out var treatment))
+        {
+            model.GstTreatment = treatment;
+            if (IsNoGstOrExempt)
+            {
+                model.GstRatePercent = 0m;
+                model.CgstAmount = 0m;
+                model.SgstAmount = 0m;
+                model.IgstAmount = 0m;
+                model.SupplierGstin = null;
+            }
+            RecalculateTotal();
+        }
+    }
+
+    private void OnGstRateChanged(ChangeEventArgs e)
+    {
+        if (TryParseDecimal(e.Value, out var rate))
+        {
+            model.GstRatePercent = rate;
+            AutoSplitGstIfApplicable();
+            RecalculateTotal();
+        }
+    }
+
+    private void OnTaxableAmountChanged(ChangeEventArgs e)
+    {
+        if (TryParseDecimal(e.Value, out var taxable))
+        {
+            model.TaxableAmount = taxable;
+            AutoSplitGstIfApplicable();
+            RecalculateTotal();
+        }
+    }
+
+    private void OnCgstChanged(ChangeEventArgs e)
+    {
+        if (TryParseDecimal(e.Value, out var cgst))
+        {
+            model.CgstAmount = cgst;
+            RecalculateTotal();
+        }
+    }
+
+    private void OnSgstChanged(ChangeEventArgs e)
+    {
+        if (TryParseDecimal(e.Value, out var sgst))
+        {
+            model.SgstAmount = sgst;
+            RecalculateTotal();
+        }
+    }
+
+    private void OnIgstChanged(ChangeEventArgs e)
+    {
+        if (TryParseDecimal(e.Value, out var igst))
+        {
+            model.IgstAmount = igst;
+            RecalculateTotal();
+        }
+    }
+
+    private void AutoSplitGstIfApplicable()
+    {
+        if (IsNoGstOrExempt)
+        {
+            model.CgstAmount = 0m;
+            model.SgstAmount = 0m;
+            model.IgstAmount = 0m;
+            return;
+        }
+
+        if (model.TaxableAmount > 0m && model.GstRatePercent > 0m && model.IgstAmount == 0m)
+        {
+            var totalGst = Math.Round(model.TaxableAmount * model.GstRatePercent / 100m, 2, MidpointRounding.AwayFromZero);
+            var half = Math.Round(totalGst / 2m, 2, MidpointRounding.AwayFromZero);
+            model.CgstAmount = half;
+            model.SgstAmount = totalGst - half;
+        }
+    }
+
+    private void RecalculateTotal()
+    {
+        model.TotalAmount = model.TaxableAmount + model.CgstAmount + model.SgstAmount + model.IgstAmount;
+    }
+
+    private async Task SaveAsync(bool submitForApproval)
+    {
+        validationErrors.Clear();
+        RecalculateTotal();
+
+        if (!Guid.TryParse(model.ExpenseAccountId, out var expenseAccountId))
+        {
+            validationErrors.Add("Please select an expense category account.");
+        }
+
+        if (string.IsNullOrWhiteSpace(model.Description))
+        {
+            validationErrors.Add("Description is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(model.PaidTo))
+        {
+            validationErrors.Add("Paid To is required.");
+        }
+
+        if (string.IsNullOrWhiteSpace(model.EnteredBy))
+        {
+            validationErrors.Add("Entered By is required.");
+        }
+
+        if (model.TaxableAmount < 0m || model.CgstAmount < 0m || model.SgstAmount < 0m || model.IgstAmount < 0m || model.AmountPaid < 0m)
+        {
+            validationErrors.Add("Amounts cannot be negative.");
+        }
+
+        if (model.TotalAmount <= 0m)
+        {
+            validationErrors.Add("Total Amount must be greater than zero.");
+        }
+
+        if (model.AmountPaid > model.TotalAmount)
+        {
+            validationErrors.Add("Amount Paid cannot exceed Total Amount.");
+        }
+
+        if (IsNoGstOrExempt && (model.CgstAmount > 0m || model.SgstAmount > 0m || model.IgstAmount > 0m))
+        {
+            validationErrors.Add("CGST, SGST, and IGST must be zero for NoGst or Exempt treatment.");
+        }
+
+        var expectedTotal = model.TaxableAmount + model.CgstAmount + model.SgstAmount + model.IgstAmount;
+        if (model.TotalAmount != expectedTotal)
+        {
+            validationErrors.Add("Total Amount must equal Taxable + CGST + SGST + IGST.");
+        }
+
+        if (validationErrors.Count > 0)
+        {
+            return;
+        }
+
+        Guid? paymentAccountId = Guid.TryParse(model.PaymentAccountId, out var parsedPaymentAccountId)
+            ? parsedPaymentAccountId
+            : null;
+
+        isSaving = true;
+        try
+        {
+            var expenseNumber = await GenerateNextExpenseNumberAsync(model.ExpenseDate);
+
+            var entry = ExpenseEntry.Create(
+                expenseNumber: expenseNumber,
+                expenseDate: model.ExpenseDate,
+                expenseAccountId: expenseAccountId,
+                description: model.Description.Trim(),
+                paidTo: model.PaidTo.Trim(),
+                paymentMode: model.PaymentMode,
+                amountPaid: model.AmountPaid,
+                gstTreatment: model.GstTreatment,
+                gstRatePercent: model.GstRatePercent,
+                taxableAmount: model.TaxableAmount,
+                cgstAmount: model.CgstAmount,
+                sgstAmount: model.SgstAmount,
+                igstAmount: model.IgstAmount,
+                totalAmount: model.TotalAmount,
+                enteredBy: model.EnteredBy.Trim(),
+                paymentAccountId: paymentAccountId,
+                subcategory: model.Subcategory,
+                billNumber: model.BillNumber,
+                supplierGstin: model.SupplierGstin,
+                remarks: model.Remarks);
+
+            if (submitForApproval)
+            {
+                entry.SubmitForApproval();
+            }
+
+            FinanceDb.ExpenseEntries.Add(entry);
+            await FinanceDb.SaveChangesAsync();
+
+            Navigation.NavigateTo("/accounting/expenses");
+        }
+        catch (Exception ex)
+        {
+            validationErrors.Add($"Could not save expense: {ex.Message}");
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task<string> GenerateNextExpenseNumberAsync(DateOnly expenseDate)
+    {
+        var fyStartYear = expenseDate.Month >= 4 ? expenseDate.Year : expenseDate.Year - 1;
+        var fyCode = $"{fyStartYear % 100:D2}{(fyStartYear + 1) % 100:D2}";
+        var prefix = $"EXP-{fyCode}-";
+
+        var existingNumbers = await FinanceDb.ExpenseEntries
+            .AsNoTracking()
+            .Where(e => e.ExpenseNumber.StartsWith(prefix))
+            .Select(e => e.ExpenseNumber)
+            .ToListAsync();
+
+        var maxSeq = 0;
+        foreach (var number in existingNumbers)
+        {
+            if (number.Length > prefix.Length && int.TryParse(number[prefix.Length..], out var seq) && seq > maxSeq)
+            {
+                maxSeq = seq;
+            }
+        }
+
+        return $"{prefix}{(maxSeq + 1):D4}";
+    }
+
+    private static bool TryParseDecimal(object? raw, out decimal value)
+    {
+        if (raw is null || string.IsNullOrWhiteSpace(raw.ToString()))
+        {
+            value = 0m;
+            return true;
+        }
+
+        return decimal.TryParse(raw.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out value);
+    }
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private static string FormatPaymentMode(ExpensePaymentMode mode) => mode switch
+    {
+        ExpensePaymentMode.BankTransfer => "Bank Transfer",
+        ExpensePaymentMode.DebitCard => "Debit Card",
+        ExpensePaymentMode.CreditCard => "Credit Card",
+        ExpensePaymentMode.Upi => "UPI",
+        ExpensePaymentMode.Neft => "NEFT",
+        ExpensePaymentMode.Rtgs => "RTGS",
+        ExpensePaymentMode.Imps => "IMPS",
+        _ => mode.ToString()
+    };
+
+    private sealed class ExpenseFormModel
+    {
+        public DateOnly ExpenseDate { get; set; }
+        public string? ExpenseAccountId { get; set; }
+        public string? Subcategory { get; set; }
+        public string Description { get; set; } = string.Empty;
+        public string PaidTo { get; set; } = string.Empty;
+        public string? BillNumber { get; set; }
+        public ExpensePaymentMode PaymentMode { get; set; } = ExpensePaymentMode.Cash;
+        public string? PaymentAccountId { get; set; }
+        public GstTreatment GstTreatment { get; set; } = GstTreatment.NoGst;
+        public string? SupplierGstin { get; set; }
+        public decimal GstRatePercent { get; set; }
+        public decimal TaxableAmount { get; set; }
+        public decimal CgstAmount { get; set; }
+        public decimal SgstAmount { get; set; }
+        public decimal IgstAmount { get; set; }
+        public decimal TotalAmount { get; set; }
+        public decimal AmountPaid { get; set; }
+        public string EnteredBy { get; set; } = string.Empty;
+        public string? Remarks { get; set; }
+    }
+}
