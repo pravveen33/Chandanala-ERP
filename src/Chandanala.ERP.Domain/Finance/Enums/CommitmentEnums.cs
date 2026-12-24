@@ -6,9 +6,17 @@ public enum CommitmentType
     Sagam = 2,
     Corporation = 3,
     Electricity = 4,
-    Water = 5,
-    PropertyTax = 6,
-    Other = 7
+    Other = 7,
+    Internet = 8,
+    Phone = 9,
+    Mobile = 10,
+    PharmacistFee = 11,
+    Stationery = 12,
+    CaFee = 13,
+    VehicleMaintenance = 14,
+    Petrol = 15,
+    LabourTax = 16,
+    TradeLicenseFee = 17
 }
 
 public enum OwnershipScope
