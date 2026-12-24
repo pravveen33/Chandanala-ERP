@@ -27,6 +27,12 @@ public sealed class FinanceDbContext : DbContext, IFinanceDbContext
 
     public DbSet<ExpenseBudget> ExpenseBudgets => Set<ExpenseBudget>();
 
+    public DbSet<FinancialCommitment> FinancialCommitments => Set<FinancialCommitment>();
+
+    public DbSet<CommitmentInstalment> CommitmentInstalments => Set<CommitmentInstalment>();
+
+    public DbSet<CommitmentPayment> CommitmentPayments => Set<CommitmentPayment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

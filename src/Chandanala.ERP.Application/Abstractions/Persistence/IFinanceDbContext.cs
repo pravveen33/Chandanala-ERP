@@ -21,5 +21,11 @@ public interface IFinanceDbContext
 
     DbSet<ExpenseBudget> ExpenseBudgets { get; }
 
+    DbSet<FinancialCommitment> FinancialCommitments { get; }
+
+    DbSet<CommitmentInstalment> CommitmentInstalments { get; }
+
+    DbSet<CommitmentPayment> CommitmentPayments { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
