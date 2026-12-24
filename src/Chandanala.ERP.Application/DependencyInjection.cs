@@ -1,5 +1,6 @@
 ﻿using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.Common.Behaviors;
+using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
 using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
 using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<SaveUserHandler>();
         services.AddScoped<AssignUserRolesHandler>();
         services.AddScoped<SetUserActiveStateHandler>();
+        services.AddScoped<IExpensePostingService, ExpensePostingService>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
