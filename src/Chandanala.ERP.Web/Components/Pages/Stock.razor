@@ -253,9 +253,23 @@
     private StockFilter activeFilter = StockFilter.All;
     private string message = string.Empty;
 
+    [SupplyParameterFromQuery(Name = "filter")]
+    public string? FilterParam { get; set; }
+
     private bool isLoading = true;
     private bool isSavingBatch = false;
     private bool isSavingAdjustment = false;
+
+    protected override void OnParametersSet()
+    {
+        activeFilter = FilterParam?.Trim().ToLowerInvariant() switch
+        {
+            "low-stock" => StockFilter.LowStock,
+            "near-expiry" => StockFilter.NearExpiry,
+            "expired" => StockFilter.Expired,
+            _ => StockFilter.All
+        };
+    }
 
     protected override async Task OnInitializedAsync()
     {
