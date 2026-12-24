@@ -144,6 +144,28 @@
         </div>
     </div>
     <div class="card-body">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button"
+                    class="btn btn-sm rounded-pill @(activeFilter == StockFilter.All ? "btn-primary" : "btn-outline-secondary")"
+                    @onclick="() => activeFilter = StockFilter.All">
+                All (@SearchFilteredBatches.Count())
+            </button>
+            <button type="button"
+                    class="btn btn-sm rounded-pill @(activeFilter == StockFilter.LowStock ? "btn-info text-dark" : "btn-outline-info")"
+                    @onclick="() => activeFilter = StockFilter.LowStock">
+                Low Stock (@SearchFilteredBatches.Count(IsLowStock))
+            </button>
+            <button type="button"
+                    class="btn btn-sm rounded-pill @(activeFilter == StockFilter.NearExpiry ? "btn-warning text-dark" : "btn-outline-warning")"
+                    @onclick="() => activeFilter = StockFilter.NearExpiry">
+                Near Expiry (@SearchFilteredBatches.Count(IsNearExpiry))
+            </button>
+            <button type="button"
+                    class="btn btn-sm rounded-pill @(activeFilter == StockFilter.Expired ? "btn-danger" : "btn-outline-danger")"
+                    @onclick="() => activeFilter = StockFilter.Expired">
+                Expired (@SearchFilteredBatches.Count(IsExpired))
+            </button>
+        </div>
         @if (isLoading)
         {
             <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>
@@ -171,7 +193,7 @@
                     <tbody>
                         @foreach (var b in FilteredBatches.OrderBy(x => x.ExpiryDate))
                         {
-                            <tr class="@(IsExpired(b) ? "table-danger" : IsNearExpiry(b) ? "table-warning" : "")">
+                            <tr class="@(IsExpired(b) ? "table-danger" : (IsNearExpiry(b) || IsLowStock(b)) ? "table-warning" : "")">
                                 <td>@MedicineName(b.MedicineId)</td>
                                 <td>@b.BatchNumber</td>
                                 <td>@b.ExpiryDate.ToString("dd-MMM-yyyy")</td>
@@ -184,17 +206,24 @@
                                     {
                                         <span class="badge bg-danger">Expired</span>
                                     }
-                                    else if (IsNearExpiry(b))
-                                    {
-                                        <span class="badge bg-warning text-dark">Near Expiry</span>
-                                    }
-                                    else if (b.QuantityAvailable <= 0)
-                                    {
-                                        <span class="badge bg-secondary">Out of Stock</span>
-                                    }
                                     else
                                     {
-                                        <span class="badge bg-success">OK</span>
+                                        @if (IsNearExpiry(b))
+                                        {
+                                            <span class="badge bg-warning text-dark me-1">Near Expiry</span>
+                                        }
+                                        @if (b.QuantityAvailable <= 0)
+                                        {
+                                            <span class="badge bg-secondary">Out of Stock</span>
+                                        }
+                                        else if (IsLowStock(b))
+                                        {
+                                            <span class="badge bg-info text-dark">Low Stock</span>
+                                        }
+                                        else if (!IsNearExpiry(b))
+                                        {
+                                            <span class="badge bg-success">OK</span>
+                                        }
                                     }
                                 </td>
                             </tr>
@@ -221,6 +250,7 @@
     private string adjustRemarks = string.Empty;
 
     private string searchText = string.Empty;
+    private StockFilter activeFilter = StockFilter.All;
     private string message = string.Empty;
 
     private bool isLoading = true;
@@ -270,11 +300,19 @@
         return packSizeId.HasValue && packSizeQuantities.TryGetValue(packSizeId.Value, out var qty) ? qty : 1;
     }
 
-    private IEnumerable<Batch> FilteredBatches =>
+    private IEnumerable<Batch> SearchFilteredBatches =>
         batches.Where(b =>
             string.IsNullOrWhiteSpace(searchText) ||
             MedicineName(b.MedicineId).Contains(searchText, StringComparison.OrdinalIgnoreCase) ||
             b.BatchNumber.Contains(searchText, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<Batch> FilteredBatches => activeFilter switch
+    {
+        StockFilter.LowStock => SearchFilteredBatches.Where(IsLowStock),
+        StockFilter.NearExpiry => SearchFilteredBatches.Where(IsNearExpiry),
+        StockFilter.Expired => SearchFilteredBatches.Where(IsExpired),
+        _ => SearchFilteredBatches
+    };
 
     private void OnSearchChanged(ChangeEventArgs e) =>
         searchText = e.Value?.ToString() ?? string.Empty;
@@ -436,6 +474,23 @@
         public decimal PurchaseRate { get; set; }
         public decimal MRP { get; set; }
     }
+    private bool IsLowStock(Batch batch)
+    {
+        var medicine = medicines.FirstOrDefault(m => m.Id == batch.MedicineId);
+        if (medicine is null) return false;
+
+        var threshold = medicine.ReorderLevel > 0 ? medicine.ReorderLevel : medicine.MinimumStock;
+        return threshold > 0 && batch.QuantityAvailable > 0 && batch.QuantityAvailable <= threshold;
+    }
+
+    private enum StockFilter
+    {
+        All,
+        LowStock,
+        NearExpiry,
+        Expired
+    }
+
     private static bool IsExpired(Batch batch) =>
         batch.ExpiryDate < DateOnly.FromDateTime(DateTime.Today);
     private static bool IsNearExpiry(Batch batch) =>
