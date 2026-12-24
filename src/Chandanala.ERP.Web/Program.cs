@@ -1,5 +1,7 @@
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.DocIntel;
+using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Seed;
 using Chandanala.ERP.Domain.MedicineKnowledge.Interfaces;
@@ -33,6 +35,9 @@ builder.Services.AddDbContext<OperationsDbContext>(options =>
 builder.Services.AddDbContext<FinanceDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<DocIntelDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<ProcurementDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -46,6 +51,8 @@ builder.Services.AddScoped<IOperationsDbContext>(
     sp => sp.GetRequiredService<OperationsDbContext>());
 builder.Services.AddScoped<IFinanceDbContext>(
     sp => sp.GetRequiredService<FinanceDbContext>());
+builder.Services.AddScoped<IDocIntelDbContext>(
+    sp => sp.GetRequiredService<DocIntelDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddSingleton(TimeProvider.System);
