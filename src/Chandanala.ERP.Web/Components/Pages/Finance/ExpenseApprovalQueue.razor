@@ -1,0 +1,639 @@
+@page "/accounting/expenses/approvals"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Services
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+
+@inject IFinanceDbContext FinanceDb
+@inject IExpensePostingService ExpensePostingService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Expense Approval Queue — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Expense Approval Queue</h3>
+        <div class="text-muted small">
+            Two-step governance: Approve first, then Post to Ledger (No Approval = No Execution)
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/accounting/expenses" class="btn btn-outline-secondary">Dashboard</a>
+        <a href="/accounting/expenses/new" class="btn text-white" style="background-color: #1E7E5C;">
+            + New Expense
+        </a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(successBanner))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successBanner = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">Loading expense approval queue...</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B45309 !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Pending Approval</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B45309;">@FormatInr(pendingTotal)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@pendingCount item(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Approved (Ready to Post)</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@FormatInr(approvedTotal)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@approvedCount item(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #1E7E5C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Posted</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #1E7E5C;">@FormatInr(postedTotal)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@postedCount item(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B91C1C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Rejected</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B91C1C;">@FormatInr(rejectedTotal)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@rejectedCount item(s)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Reviewer Name *</label>
+                    <input type="text" class="form-control form-control-sm"
+                           @bind="reviewerName"
+                           placeholder="Required before clicking Approve" />
+                </div>
+
+                <div class="col-12 col-md-8">
+                    <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                        @foreach (var tab in FilterTabs)
+                        {
+                            var isActive = activeTab == tab.Key;
+                            <button type="button"
+                                    class="btn btn-sm @(isActive ? "text-white" : "btn-outline-secondary")"
+                                    style="@(isActive ? "background-color: #0B4F6C; border-color: #0B4F6C;" : string.Empty)"
+                                    @onclick="() => SelectTab(tab.Key)">
+                                @tab.Label (@GetTabCount(tab.Key))
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (filteredItems.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No expenses in @GetTabLabel(activeTab)</h5>
+                <p class="text-muted mb-0">Switch tabs or submit a new expense for approval.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-none d-md-block card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Expense No.</th>
+                                <th>Date</th>
+                                <th>Expense Account</th>
+                                <th>Paid To</th>
+                                <th>GST Treatment</th>
+                                <th class="text-end">Taxable ₹</th>
+                                <th class="text-end">GST ₹</th>
+                                <th class="text-end">Total ₹</th>
+                                <th>Entered By</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in filteredItems)
+                            {
+                                var gstTotal = row.Entry.CgstAmount + row.Entry.SgstAmount + row.Entry.IgstAmount;
+                                <tr>
+                                    <td class="fw-semibold">@row.Entry.ExpenseNumber</td>
+                                    <td>@row.Entry.ExpenseDate.ToString("dd MMM yyyy")</td>
+                                    <td>@row.AccountDisplay</td>
+                                    <td>@row.Entry.PaidTo</td>
+                                    <td>@FormatGstTreatment(row.Entry.GstTreatment)</td>
+                                    <td class="text-end">@FormatInr(row.Entry.TaxableAmount)</td>
+                                    <td class="text-end">@FormatInr(gstTotal)</td>
+                                    <td class="text-end fw-semibold">@FormatInr(row.Entry.TotalAmount)</td>
+                                    <td>@row.Entry.EnteredBy</td>
+                                    <td>
+                                        <span class="badge @GetStatusBadgeClass(row.Entry.Status)">
+                                            @FormatStatus(row.Entry.Status)
+                                        </span>
+                                        @if (row.Entry.Status == ExpenseStatus.Posted && row.Entry.JournalEntryId.HasValue)
+                                        {
+                                            <div class="small text-muted mt-1">
+                                                @(row.VoucherNumber ?? row.Entry.JournalEntryId.Value.ToString())
+                                            </div>
+                                        }
+                                        else if (row.Entry.Status == ExpenseStatus.Rejected && !string.IsNullOrWhiteSpace(row.Entry.Remarks))
+                                        {
+                                            <div class="small text-danger mt-1">@row.Entry.Remarks</div>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (row.Entry.Status == ExpenseStatus.PendingApproval)
+                                        {
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm text-white"
+                                                        style="background-color: #1E7E5C;"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ApproveAsync(row.Entry.Id)">
+                                                    Approve
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ToggleRejectPrompt(row.Entry.Id)">
+                                                    Reject
+                                                </button>
+                                            </div>
+                                        }
+                                        else if (row.Entry.Status == ExpenseStatus.Approved && row.Entry.JournalEntryId is null)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm text-white"
+                                                    style="background-color: #0B4F6C;"
+                                                    disabled="@isBusy"
+                                                    @onclick="() => PostToLedgerAsync(row.Entry.Id)">
+                                                Post to Ledger
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">-</span>
+                                        }
+                                    </td>
+                                </tr>
+
+                                @if (rejectingExpenseId == row.Entry.Id && row.Entry.Status == ExpenseStatus.PendingApproval)
+                                {
+                                    <tr class="table-warning">
+                                        <td colspan="11" class="p-2">
+                                            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-end">
+                                                <label class="small fw-semibold mb-0">Rejection Remarks *:</label>
+                                                <input type="text"
+                                                       class="form-control form-control-sm"
+                                                       style="max-width: 340px;"
+                                                       @bind="rejectionRemarks"
+                                                       placeholder="Enter reason for rejection" />
+                                                <button type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ConfirmRejectAsync(row.Entry.Id)">
+                                                    Confirm Reject
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        disabled="@isBusy"
+                                                        @onclick="CancelRejectPrompt">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-md-none d-flex flex-column gap-3">
+            @foreach (var row in filteredItems)
+            {
+                var gstTotal = row.Entry.CgstAmount + row.Entry.SgstAmount + row.Entry.IgstAmount;
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold" style="color: #0B4F6C;">@row.Entry.ExpenseNumber</div>
+                                <div class="small text-muted">@row.Entry.ExpenseDate.ToString("dd MMM yyyy") · @row.Entry.PaidTo</div>
+                            </div>
+                            <span class="badge @GetStatusBadgeClass(row.Entry.Status)">
+                                @FormatStatus(row.Entry.Status)
+                            </span>
+                        </div>
+
+                        <div class="small mb-2">
+                            <div><span class="text-muted">Account:</span> @row.AccountDisplay</div>
+                            <div><span class="text-muted">GST:</span> @FormatGstTreatment(row.Entry.GstTreatment) (Taxable @FormatInr(row.Entry.TaxableAmount) + GST @FormatInr(gstTotal))</div>
+                            <div><span class="text-muted">Entered By:</span> @row.Entry.EnteredBy</div>
+                            <div class="fw-bold mt-1" style="color: #0B4F6C;">Total: @FormatInr(row.Entry.TotalAmount)</div>
+                        </div>
+
+                        @if (row.Entry.Status == ExpenseStatus.Posted && row.Entry.JournalEntryId.HasValue)
+                        {
+                            <div class="small text-success mb-2">
+                                Ledger: @(row.VoucherNumber ?? row.Entry.JournalEntryId.Value.ToString())
+                            </div>
+                        }
+                        else if (row.Entry.Status == ExpenseStatus.Rejected && !string.IsNullOrWhiteSpace(row.Entry.Remarks))
+                        {
+                            <div class="small text-danger mb-2">
+                                Rejection Reason: @row.Entry.Remarks
+                            </div>
+                        }
+
+                        @if (row.Entry.Status == ExpenseStatus.PendingApproval)
+                        {
+                            <div class="d-flex gap-2">
+                                <button type="button"
+                                        class="btn btn-sm text-white flex-fill"
+                                        style="background-color: #1E7E5C;"
+                                        disabled="@isBusy"
+                                        @onclick="() => ApproveAsync(row.Entry.Id)">
+                                    Approve
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger flex-fill"
+                                        disabled="@isBusy"
+                                        @onclick="() => ToggleRejectPrompt(row.Entry.Id)">
+                                    Reject
+                                </button>
+                            </div>
+
+                            @if (rejectingExpenseId == row.Entry.Id)
+                            {
+                                <div class="mt-2 p-2 bg-light rounded border">
+                                    <label class="form-label small fw-semibold mb-1">Rejection Remarks *</label>
+                                    <input type="text" class="form-control form-control-sm mb-2"
+                                           @bind="rejectionRemarks"
+                                           placeholder="Enter reason for rejection" />
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm btn-danger flex-fill"
+                                                disabled="@isBusy"
+                                                @onclick="() => ConfirmRejectAsync(row.Entry.Id)">
+                                            Confirm Reject
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill"
+                                                disabled="@isBusy"
+                                                @onclick="CancelRejectPrompt">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        }
+                        else if (row.Entry.Status == ExpenseStatus.Approved && row.Entry.JournalEntryId is null)
+                        {
+                            <button type="button"
+                                    class="btn btn-sm text-white w-100"
+                                    style="background-color: #0B4F6C;"
+                                    disabled="@isBusy"
+                                    @onclick="() => PostToLedgerAsync(row.Entry.Id)">
+                                Post to Ledger
+                            </button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private static readonly IReadOnlyList<(QueueTab Key, string Label)> FilterTabs =
+    [
+        (QueueTab.PendingApproval, "Pending Approval"),
+        (QueueTab.Approved, "Approved (Ready to Post)"),
+        (QueueTab.Posted, "Posted"),
+        (QueueTab.Rejected, "Rejected"),
+        (QueueTab.All, "All")
+    ];
+
+    private bool isLoading = true;
+    private bool isBusy;
+    private string reviewerName = string.Empty;
+    private QueueTab activeTab = QueueTab.PendingApproval;
+    private Guid? rejectingExpenseId;
+    private string rejectionRemarks = string.Empty;
+
+    private string? successBanner;
+    private string? errorBanner;
+
+    private int pendingCount;
+    private decimal pendingTotal;
+    private int approvedCount;
+    private decimal approvedTotal;
+    private int postedCount;
+    private decimal postedTotal;
+    private int rejectedCount;
+    private decimal rejectedTotal;
+
+    private List<ApprovalQueueItem> allItems = [];
+    private List<ApprovalQueueItem> filteredItems => activeTab switch
+    {
+        QueueTab.PendingApproval => allItems.Where(x => x.Entry.Status == ExpenseStatus.PendingApproval).ToList(),
+        QueueTab.Approved => allItems.Where(x => x.Entry.Status == ExpenseStatus.Approved).ToList(),
+        QueueTab.Posted => allItems.Where(x => x.Entry.Status == ExpenseStatus.Posted).ToList(),
+        QueueTab.Rejected => allItems.Where(x => x.Entry.Status == ExpenseStatus.Rejected).ToList(),
+        _ => allItems
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadQueueAsync();
+    }
+
+    private async Task LoadQueueAsync()
+    {
+        isLoading = allItems.Count == 0;
+        try
+        {
+            var accounts = await FinanceDb.ChartOfAccounts
+                .AsNoTracking()
+                .ToDictionaryAsync(a => a.Id, a => $"{a.Code} — {a.Name}");
+
+            var entries = await FinanceDb.ExpenseEntries
+                .AsNoTracking()
+                .OrderByDescending(e => e.ExpenseDate)
+                .ThenByDescending(e => e.ExpenseNumber)
+                .ToListAsync();
+
+            var journalIds = entries
+                .Where(e => e.JournalEntryId.HasValue)
+                .Select(e => e.JournalEntryId!.Value)
+                .Distinct()
+                .ToList();
+
+            var vouchersById = journalIds.Count > 0
+                ? await FinanceDb.JournalEntries
+                    .AsNoTracking()
+                    .Where(j => journalIds.Contains(j.Id))
+                    .ToDictionaryAsync(j => j.Id, j => j.VoucherNumber)
+                : new Dictionary<Guid, string>();
+
+            allItems = entries.Select(e =>
+            {
+                var accountDisplay = accounts.TryGetValue(e.ExpenseAccountId, out var name)
+                    ? name
+                    : "Unknown Account";
+
+                string? voucher = null;
+                if (e.JournalEntryId.HasValue && vouchersById.TryGetValue(e.JournalEntryId.Value, out var vNo))
+                {
+                    voucher = vNo;
+                }
+
+                return new ApprovalQueueItem(e, accountDisplay, voucher);
+            }).ToList();
+
+            var pending = entries.Where(e => e.Status == ExpenseStatus.PendingApproval).ToList();
+            pendingCount = pending.Count;
+            pendingTotal = pending.Sum(e => e.TotalAmount);
+
+            var approved = entries.Where(e => e.Status == ExpenseStatus.Approved).ToList();
+            approvedCount = approved.Count;
+            approvedTotal = approved.Sum(e => e.TotalAmount);
+
+            var posted = entries.Where(e => e.Status == ExpenseStatus.Posted).ToList();
+            postedCount = posted.Count;
+            postedTotal = posted.Sum(e => e.TotalAmount);
+
+            var rejected = entries.Where(e => e.Status == ExpenseStatus.Rejected).ToList();
+            rejectedCount = rejected.Count;
+            rejectedTotal = rejected.Sum(e => e.TotalAmount);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Failed to load approval queue: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SelectTab(QueueTab tab)
+    {
+        activeTab = tab;
+        CancelRejectPrompt();
+    }
+
+    private void ToggleRejectPrompt(Guid expenseId)
+    {
+        errorBanner = null;
+        if (rejectingExpenseId == expenseId)
+        {
+            CancelRejectPrompt();
+        }
+        else
+        {
+            rejectingExpenseId = expenseId;
+            rejectionRemarks = string.Empty;
+        }
+    }
+
+    private void CancelRejectPrompt()
+    {
+        rejectingExpenseId = null;
+        rejectionRemarks = string.Empty;
+    }
+
+    private async Task ApproveAsync(Guid expenseId)
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        if (string.IsNullOrWhiteSpace(reviewerName))
+        {
+            errorBanner = "Reviewer Name is required before approving an expense.";
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            var expense = await FinanceDb.ExpenseEntries
+                .FirstOrDefaultAsync(e => e.Id == expenseId)
+                ?? throw new InvalidOperationException("Expense entry was not found.");
+
+            expense.Approve(reviewerName, TimeProvider);
+            await FinanceDb.SaveChangesAsync();
+
+            CancelRejectPrompt();
+            successBanner = $"Expense {expense.ExpenseNumber} approved by {expense.ApprovedBy}. Ready to post to ledger.";
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Approval failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ConfirmRejectAsync(Guid expenseId)
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        if (string.IsNullOrWhiteSpace(rejectionRemarks))
+        {
+            errorBanner = "Rejection Remarks are required when rejecting an expense.";
+            return;
+        }
+
+        isBusy = true;
+        try
+        {
+            var expense = await FinanceDb.ExpenseEntries
+                .FirstOrDefaultAsync(e => e.Id == expenseId)
+                ?? throw new InvalidOperationException("Expense entry was not found.");
+
+            expense.Reject(rejectionRemarks);
+            await FinanceDb.SaveChangesAsync();
+
+            CancelRejectPrompt();
+            successBanner = $"Expense {expense.ExpenseNumber} was rejected.";
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Rejection failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task PostToLedgerAsync(Guid expenseId)
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        isBusy = true;
+        try
+        {
+            var result = await ExpensePostingService.PostApprovedExpenseAsync(expenseId);
+            successBanner = $"Posted to ledger under voucher {result.VoucherNumber} for {FormatInr(result.TotalAmount)}.";
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Ledger posting failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private int GetTabCount(QueueTab tab) => tab switch
+    {
+        QueueTab.PendingApproval => pendingCount,
+        QueueTab.Approved => approvedCount,
+        QueueTab.Posted => postedCount,
+        QueueTab.Rejected => rejectedCount,
+        _ => allItems.Count
+    };
+
+    private static string GetTabLabel(QueueTab tab) => tab switch
+    {
+        QueueTab.PendingApproval => "Pending Approval",
+        QueueTab.Approved => "Approved (Ready to Post)",
+        QueueTab.Posted => "Posted",
+        QueueTab.Rejected => "Rejected",
+        _ => "All"
+    };
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private static string FormatGstTreatment(GstTreatment treatment) => treatment switch
+    {
+        GstTreatment.EligibleItc => "Eligible ITC",
+        GstTreatment.IneligibleItc => "Ineligible ITC",
+        GstTreatment.NoGst => "No GST",
+        GstTreatment.Exempt => "Exempt",
+        _ => treatment.ToString()
+    };
+
+    private static string FormatStatus(ExpenseStatus status) => status switch
+    {
+        ExpenseStatus.PendingApproval => "Pending Approval",
+        _ => status.ToString()
+    };
+
+    private static string GetStatusBadgeClass(ExpenseStatus status) => status switch
+    {
+        ExpenseStatus.Draft => "bg-secondary",
+        ExpenseStatus.PendingApproval => "bg-warning text-dark",
+        ExpenseStatus.Approved => "bg-info text-dark",
+        ExpenseStatus.Posted => "bg-success",
+        ExpenseStatus.Rejected => "bg-danger",
+        ExpenseStatus.Reversed => "bg-dark",
+        _ => "bg-secondary"
+    };
+
+    private enum QueueTab
+    {
+        PendingApproval,
+        Approved,
+        Posted,
+        Rejected,
+        All
+    }
+
+    private sealed record ApprovalQueueItem(
+        ExpenseEntry Entry,
+        string AccountDisplay,
+        string? VoucherNumber);
+}
