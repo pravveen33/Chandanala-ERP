@@ -16,6 +16,18 @@ on:
         options:
           - staging
           - production
+      db_context:
+        description: 'DbContext to migrate'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - CoreDbContext
+          - CatalogDbContext
+          - ProcurementDbContext
+          - OperationsDbContext
+          - AppDbContext
       migration_name:
         description: 'Migration to apply (blank = latest)'
         required: false
@@ -26,6 +38,7 @@ permissions:
 
 env:
   PROJECT_ID: alpine-gasket-502104-t6
+  REGION: asia-south1
   DB_INSTANCE: chandanala-db
   DB_NAME: ChandanalaERP
 
@@ -62,11 +75,44 @@ jobs:
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=${{ env.DB_NAME }};Username=${{ secrets.DB_USER }};Password=${{ secrets.DB_PASSWORD }}"
         run: |
+          set -euo pipefail
           dotnet tool install --global dotnet-ef
-          cd src/Chandanala.ERP.Infrastructure
-          
-          if [ -n "${{ github.event.inputs.migration_name }}" ]; then
-            dotnet ef database update ${{ github.event.inputs.migration_name }} --context ApplicationDbContext
-          else
-            dotnet ef database update --context ApplicationDbContext
+          export PATH="$PATH:$HOME/.dotnet/tools"
+
+          DB_CONTEXT="${{ github.event.inputs.db_context }}"
+          MIGRATION="${{ github.event.inputs.migration_name }}"
+
+          if [ -n "$MIGRATION" ] && [ "$DB_CONTEXT" = "all" ]; then
+            echo "::error::Specify a single db_context when providing migration_name."
+            exit 1
           fi
+
+          apply_migration() {
+            local project="$1"
+            local context="$2"
+            if [ -n "$MIGRATION" ]; then
+              dotnet ef database update "$MIGRATION" --project "$project" --startup-project src/Chandanala.ERP.Web --context "$context"
+            else
+              dotnet ef database update --project "$project" --startup-project src/Chandanala.ERP.Web --context "$context"
+            fi
+          }
+
+          case "$DB_CONTEXT" in
+            all)
+              apply_migration src/Chandanala.ERP.Web AppDbContext
+              apply_migration src/Chandanala.ERP.Infrastructure CoreDbContext
+              apply_migration src/Chandanala.ERP.Infrastructure CatalogDbContext
+              apply_migration src/Chandanala.ERP.Infrastructure ProcurementDbContext
+              apply_migration src/Chandanala.ERP.Infrastructure OperationsDbContext
+              ;;
+            AppDbContext)
+              apply_migration src/Chandanala.ERP.Web AppDbContext
+              ;;
+            CoreDbContext|CatalogDbContext|ProcurementDbContext|OperationsDbContext)
+              apply_migration src/Chandanala.ERP.Infrastructure "$DB_CONTEXT"
+              ;;
+            *)
+              echo "::error::Unsupported db_context '$DB_CONTEXT'."
+              exit 1
+              ;;
+          esac
