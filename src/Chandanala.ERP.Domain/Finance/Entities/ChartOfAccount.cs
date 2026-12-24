@@ -29,7 +29,8 @@ public sealed class ChartOfAccount : AuditableEntity
         AccountType accountType,
         NormalBalance normalBalance,
         Guid? parentAccountId = null,
-        bool isSystemAccount = false)
+        bool isSystemAccount = false,
+        Guid? id = null)
     {
         if (string.IsNullOrWhiteSpace(code))
             throw new ArgumentException("Account code is required.", nameof(code));
@@ -37,7 +38,10 @@ public sealed class ChartOfAccount : AuditableEntity
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Account name is required.", nameof(name));
 
-        return new ChartOfAccount
+        if (id == Guid.Empty)
+            throw new ArgumentException("Id cannot be empty.", nameof(id));
+
+        var account = new ChartOfAccount
         {
             Code = code.Trim(),
             Name = name.Trim(),
@@ -47,6 +51,13 @@ public sealed class ChartOfAccount : AuditableEntity
             IsSystemAccount = isSystemAccount,
             IsActive = true
         };
+
+        if (id.HasValue)
+        {
+            account.Id = id.Value;
+        }
+
+        return account;
     }
 
     public void Rename(string name)
