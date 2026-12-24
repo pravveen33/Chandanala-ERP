@@ -256,12 +256,20 @@
     [SupplyParameterFromQuery(Name = "filter")]
     public string? FilterParam { get; set; }
 
+    private string? _lastFilterParam;
+
     private bool isLoading = true;
     private bool isSavingBatch = false;
     private bool isSavingAdjustment = false;
 
     protected override void OnParametersSet()
     {
+        if (FilterParam == _lastFilterParam)
+        {
+            return;
+        }
+
+        _lastFilterParam = FilterParam;
         activeFilter = FilterParam?.Trim().ToLowerInvariant() switch
         {
             "low-stock" => StockFilter.LowStock,
