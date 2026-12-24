@@ -21,6 +21,12 @@ public sealed class FinanceDbContext : DbContext, IFinanceDbContext
 
     public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
 
+    public DbSet<ExpenseEntry> ExpenseEntries => Set<ExpenseEntry>();
+
+    public DbSet<RecurringExpenseSchedule> RecurringExpenseSchedules => Set<RecurringExpenseSchedule>();
+
+    public DbSet<ExpenseBudget> ExpenseBudgets => Set<ExpenseBudget>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

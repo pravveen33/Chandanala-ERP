@@ -15,5 +15,11 @@ public interface IFinanceDbContext
 
     DbSet<JournalEntryLine> JournalEntryLines { get; }
 
+    DbSet<ExpenseEntry> ExpenseEntries { get; }
+
+    DbSet<RecurringExpenseSchedule> RecurringExpenseSchedules { get; }
+
+    DbSet<ExpenseBudget> ExpenseBudgets { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
