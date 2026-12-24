@@ -81,6 +81,30 @@ public sealed class ExpensePostingServiceTests
     }
 
     [Fact]
+    public async Task PostApprovedExpenseAsync_RejectsWhenNoOpenFinancialPeriodCoversExpenseDate()
+    {
+        var harness = CreateHarness(includeOpenPeriod: false);
+        var expense = CreateSampleExpense(
+            harness,
+            gstTreatment: GstTreatment.NoGst,
+            taxable: 500m,
+            cgst: 0m,
+            sgst: 0m,
+            igst: 0m,
+            amountPaid: 500m);
+        expense.SubmitForApproval();
+        expense.Approve("Owner", harness.TimeProvider);
+        harness.Db.ExpenseEntries.Add(expense);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => harness.Service.PostApprovedExpenseAsync(expense.Id));
+
+        Assert.Contains("period", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, harness.Db.SaveChangesCalls);
+        Assert.Empty(harness.Db.JournalEntries);
+    }
+
+    [Fact]
     public async Task PostApprovedExpenseAsync_EligibleItc_SplitsDebitAcrossExpenseAndInputGst()
     {
         var harness = CreateHarness();
@@ -175,7 +199,7 @@ public sealed class ExpensePostingServiceTests
         Assert.Equal(result.JournalEntryId, expense.JournalEntryId);
     }
 
-    private static TestHarness CreateHarness()
+    private static TestHarness CreateHarness(bool includeOpenPeriod = true)
     {
         var db = new FakeFinanceDbContext();
         var timeProvider = new FixedTimeProvider(FixedNow);
@@ -188,10 +212,13 @@ public sealed class ExpensePostingServiceTests
         var expensesPayable = ChartOfAccount.Create("2110", "Expenses Payable", AccountType.Liability, NormalBalance.Credit, isSystemAccount: true);
 
         db.ChartOfAccounts.AddRange(electricity, cash, inputCgst, inputSgst, inputIgst, expensesPayable);
-        db.FinancialPeriods.Add(FinancialPeriod.Create(
-            "2026-12",
-            new DateOnly(2026, 12, 1),
-            new DateOnly(2026, 12, 31)));
+        if (includeOpenPeriod)
+        {
+            db.FinancialPeriods.Add(FinancialPeriod.Create(
+                "2026-12",
+                new DateOnly(2026, 12, 1),
+                new DateOnly(2026, 12, 31)));
+        }
 
         return new TestHarness(
             db,
