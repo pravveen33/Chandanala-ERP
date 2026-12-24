@@ -126,7 +126,7 @@
                                     <tr>
                                         <td>@line.MedicineName</td>
                                         <td>@line.BatchNo</td>
-                                        <td>@line.Quantity</td>
+                                        <td>@line.Quantity @UnitLabel(line)</td>
                                         <td>@line.Rate.ToString("N2")</td>
                                         <td>@line.DiscountAmount.ToString("N2")</td>
                                         <td>@line.GstPercent.ToString("N1")</td>
@@ -417,8 +417,21 @@
             return;
         }
 
+        if (lineDiscount < 0m)
+        {
+            message = "Discount cannot be negative.";
+            return;
+        }
+
+        var gross = lineQuantity * lineRate;
+        if (lineDiscount > gross)
+        {
+            message = "Discount cannot exceed the line amount.";
+            return;
+        }
+
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
-        var amount = (lineQuantity * lineRate) - lineDiscount;
+        var amount = gross - lineDiscount;
         var gstBreakdown = isGstInclusive
             ? RetailPricingCalculator.ExtractInclusiveGst(amount, lineGstPercent)
             : RetailPricingCalculator.CalculateExclusiveGst(amount, lineGstPercent);
@@ -469,14 +482,24 @@
                 return;
             }
 
-            // Re-validate stock at checkout time (not just at add-to-cart time), since
-            // stock could have moved between adding to cart and clicking checkout.
-            foreach (var line in cart)
-            {
-                var freshBatch = await OperationsDb.Batches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == line.BatchId);
-                if (freshBatch is null || freshBatch.QuantityAvailable < line.BaseUnits)
+            // Re-validate stock at checkout time grouped by batch (not just at add-to-cart time),
+            // since stock could have moved between adding to cart and clicking checkout.
+            var requiredByBatch = cart
+                .GroupBy(l => l.BatchId)
+                .Select(g => new
                 {
-                    message = $"Stock changed since this item was added — {line.MedicineName} / {line.BatchNo} no longer has enough available quantity. Please review the cart.";
+                    BatchId = g.Key,
+                    RequiredBaseUnits = g.Sum(x => x.BaseUnits),
+                    Sample = g.First()
+                });
+
+            foreach (var entry in requiredByBatch)
+            {
+                var freshBatch = await OperationsDb.Batches.AsNoTracking()
+                    .FirstOrDefaultAsync(b => b.Id == entry.BatchId);
+                if (freshBatch is null || freshBatch.QuantityAvailable < entry.RequiredBaseUnits)
+                {
+                    message = $"Stock changed since this item was added — {entry.Sample.MedicineName} / {entry.Sample.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
                 }
             }
@@ -494,9 +517,12 @@
                 customerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
                 remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference);
             OperationsDb.Sales.Add(sale);
-            await OperationsDb.SaveChangesAsync();
             foreach (var line in cart)
             {
+                var gross = line.Quantity * line.Rate;
+                var discountPercentage = gross > 0m
+                    ? Math.Round((line.DiscountAmount / gross) * 100m, 2, MidpointRounding.AwayFromZero)
+                    : 0m;
                 OperationsDb.SaleItems.Add(SaleItem.Create(
                     saleId: sale.Id,
                     medicineId: line.MedicineId,
@@ -505,7 +531,7 @@
                     quantity: line.Quantity,
                     unitPrice: line.Rate,
                     mrp: line.Mrp,
-                    discountPercentage: 0m,
+                    discountPercentage: discountPercentage,
                     gstPercentage: line.GstPercent,
                     lineTotal: line.NetAmount));
                 var baseQty = line.BaseUnits;
@@ -514,7 +540,6 @@
                 {
                     batch.DeductStock(baseQty);
                 }
-                var unitLabel = line.IsLooseUnit ? "tab(s)" : (line.UnitsPerStrip > 1 ? "strip(s)" : "unit(s)");
                 OperationsDb.StockTransactions.Add(StockTransaction.Record(
                     medicineId: line.MedicineId,
                     batchId: line.BatchId,
@@ -524,7 +549,7 @@
                     referenceType: nameof(Sale),
                     referenceId: sale.Id,
                     referenceNumber: sale.InvoiceNumber,
-                    remarks: $"Invoice {sale.InvoiceNumber} ({line.Quantity} {unitLabel})"));
+                    remarks: $"Invoice {sale.InvoiceNumber} ({line.Quantity} {UnitLabel(line)})"));
             }
             await OperationsDb.SaveChangesAsync();
             CoreDb.AuditLogs.Add(AuditLog.Create(
@@ -629,6 +654,9 @@
         var packSizeId = medicines.FirstOrDefault(m => m.Id == medicineId)?.PackSizeId;
         return packSizeId.HasValue && packSizeQuantities.TryGetValue(packSizeId.Value, out var qty) ? qty : 1;
     }
+
+    private static string UnitLabel(CartLine line) =>
+        line.IsLooseUnit ? "tab(s)" : (line.UnitsPerStrip > 1 ? "strip(s)" : "unit(s)");
 
     private class CartLine
     {
