@@ -1,0 +1,31 @@
+using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Domain.Finance.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Chandanala.ERP.Infrastructure.Persistence;
+
+public sealed class FinanceDbContext : DbContext, IFinanceDbContext
+{
+    public FinanceDbContext(DbContextOptions<FinanceDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<ChartOfAccount> ChartOfAccounts => Set<ChartOfAccount>();
+
+    public DbSet<FinancialPeriod> FinancialPeriods => Set<FinancialPeriod>();
+
+    public DbSet<VoucherSequence> VoucherSequences => Set<VoucherSequence>();
+
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+
+    public DbSet<JournalEntryLine> JournalEntryLines => Set<JournalEntryLine>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(FinanceDbContext).Assembly,
+            type => type.Namespace?.Contains(".Configurations.Finance") == true);
+    }
+}
