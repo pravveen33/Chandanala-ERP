@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Infrastructure;
+using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Seed;
@@ -30,6 +30,9 @@ builder.Services.AddDbContext<CoreDbContext>(options =>
 builder.Services.AddDbContext<OperationsDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<FinanceDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<ProcurementDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -41,6 +44,8 @@ builder.Services.AddScoped<IProcurementDbContext>(
     sp => sp.GetRequiredService<ProcurementDbContext>());
 builder.Services.AddScoped<IOperationsDbContext>(
     sp => sp.GetRequiredService<OperationsDbContext>());
+builder.Services.AddScoped<IFinanceDbContext>(
+    sp => sp.GetRequiredService<FinanceDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 // ======================================================
