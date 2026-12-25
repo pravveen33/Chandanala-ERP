@@ -59,13 +59,23 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
         }
 
         var idempotencyMarker = $"DocIntelProposal:{proposal.Id}";
-        var alreadyInFinance = await _financeDb.ExpenseEntries
+        var existingExpense = await _financeDb.ExpenseEntries
             .AsNoTracking()
-            .AnyAsync(e => e.Remarks != null && e.Remarks.Contains(idempotencyMarker), ct);
+            .FirstOrDefaultAsync(e => e.Remarks == idempotencyMarker, ct);
 
-        if (alreadyInFinance)
+        if (existingExpense is not null)
         {
-            throw new InvalidOperationException("An expense entry for this proposal already exists in Finance.");
+            if (proposal.TargetEntityId is null || proposal.Status != ProposalStatus.Executed)
+            {
+                proposal.MarkExecuted("Finance.ExpenseEntry", existingExpense.Id, _timeProvider.GetUtcNow());
+                await _docIntelDb.SaveChangesAsync(ct);
+            }
+
+            return new ExpenseProposalHandoffResult(
+                ProposalId: proposal.Id,
+                ExpenseEntryId: existingExpense.Id,
+                ExpenseNumber: existingExpense.ExpenseNumber,
+                TotalAmount: existingExpense.TotalAmount);
         }
 
         ExpenseProposalPayload payload;
