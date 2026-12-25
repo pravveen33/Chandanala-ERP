@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<AssignUserRolesHandler>();
         services.AddScoped<SetUserActiveStateHandler>();
         services.AddScoped<IExpensePostingService, ExpensePostingService>();
+        services.AddScoped<IFinanceReportService, FinanceReportService>();
         services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
