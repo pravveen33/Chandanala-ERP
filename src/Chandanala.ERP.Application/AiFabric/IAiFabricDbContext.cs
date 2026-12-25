@@ -11,5 +11,7 @@ public interface IAiFabricDbContext
 
     DbSet<AiBudgetPolicy> BudgetPolicies { get; }
 
+    DbSet<AiPromptTemplate> PromptTemplates { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

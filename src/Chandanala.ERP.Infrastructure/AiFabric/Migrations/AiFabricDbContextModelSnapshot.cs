@@ -40,7 +40,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
@@ -50,7 +50,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("LastModifiedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("MaxCostUsd")
                         .HasPrecision(18, 6)
@@ -95,7 +95,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("InputCostPer1M")
                         .HasPrecision(18, 6)
@@ -108,7 +108,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("LastModifiedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("MaxContextTokens")
                         .HasColumnType("integer");
@@ -147,6 +147,69 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                     b.ToTable("ai_model_registry", "aifabric");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.AiFabric.Entities.AiPromptTemplate", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ContentSha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxOutputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StaticPrefixText")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TemplateKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("template_key");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemplateKey", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ai_prompt_templates", "aifabric");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.AiFabric.Entities.AiUsageRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -174,7 +237,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("EstimatedCostInr")
                         .HasPrecision(18, 4)
@@ -191,7 +254,7 @@ namespace Chandanala.ERP.Infrastructure.AiFabric.Migrations
                         .HasColumnType("text");
 
                     b.Property<DateTime?>("LastModifiedUtc")
-                        .HasColumnType("timestamp without time zone");
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("LatencyMs")
                         .HasColumnType("integer");

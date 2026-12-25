@@ -17,6 +17,8 @@ public sealed class AiFabricDbContext : DbContext, IAiFabricDbContext
 
     public DbSet<AiBudgetPolicy> BudgetPolicies => Set<AiBudgetPolicy>();
 
+    public DbSet<AiPromptTemplate> PromptTemplates => Set<AiPromptTemplate>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
