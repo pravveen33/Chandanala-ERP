@@ -1,4 +1,5 @@
 ﻿using Chandanala.ERP.Application.Administration.UserManagement;
+using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.DocIntel.Mappers;
 using Chandanala.ERP.Application.DocIntel.Services;
@@ -37,6 +38,8 @@ public static class DependencyInjection
         services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
+        services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
+        services.AddScoped<IAiUsageRecorder, AiUsageRecorder>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
