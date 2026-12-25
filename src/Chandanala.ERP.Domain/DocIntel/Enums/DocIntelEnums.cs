@@ -50,5 +50,8 @@ public enum FieldValidationStatus
     Valid = 1,
     Warning = 2,
     Invalid = 3,
-    Corrected = 4
+    Corrected = 4,
+    Missing = 5,
+    Unreadable = 6,
+    Conflict = 7
 }
