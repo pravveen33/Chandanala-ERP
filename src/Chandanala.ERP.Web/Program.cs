@@ -97,12 +97,14 @@ using (var scope = app.Services.CreateScope())
     var catalogDbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
     var procurementDbContext = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
     var operationsDbContext = scope.ServiceProvider.GetRequiredService<OperationsDbContext>();
+    var financeDbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
     // Apply EF Core migrations across isolated persistence boundaries
     await appDbContext.Database.MigrateAsync();
     await coreDbContext.Database.MigrateAsync();
     await catalogDbContext.Database.MigrateAsync();
     await procurementDbContext.Database.MigrateAsync();
     await operationsDbContext.Database.MigrateAsync();
+    await financeDbContext.Database.MigrateAsync();
     // Seed master data
     await MasterDataSeeder.SeedAsync(catalogDbContext);
 }
