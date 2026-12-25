@@ -40,6 +40,7 @@ public static class DependencyInjection
         services.AddScoped<CommitmentProposalMapper>();
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
         services.AddScoped<IAiUsageRecorder, AiUsageRecorder>();
+        services.AddScoped<IPromptPrefixBuilder, PromptPrefixBuilder>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<

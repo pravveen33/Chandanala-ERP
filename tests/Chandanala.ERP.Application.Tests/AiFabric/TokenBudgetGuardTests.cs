@@ -149,6 +149,7 @@ public sealed class TokenBudgetGuardTests
         public DbSet<AiUsageRecord> UsageRecords { get; } = new InMemoryDbSet<AiUsageRecord>();
         public DbSet<AiModelRegistryEntry> ModelRegistry { get; } = new InMemoryDbSet<AiModelRegistryEntry>();
         public DbSet<AiBudgetPolicy> BudgetPolicies { get; } = new InMemoryDbSet<AiBudgetPolicy>();
+        public DbSet<AiPromptTemplate> PromptTemplates { get; } = new InMemoryDbSet<AiPromptTemplate>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
