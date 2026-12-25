@@ -11,100 +11,121 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Core
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.CreateTable(
-                name: "AuditLogs",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Module = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    EntityName = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    EntityId = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Action = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
-                    Details = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    PerformedBy = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    PerformedOn = table.Column<DateTime>(type: "timestamp without time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_AuditLogs", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                CREATE TABLE IF NOT EXISTS "AuditLogs" (
+                    "Id" uuid NOT NULL,
+                    "Module" character varying(100) NOT NULL,
+                    "EntityName" character varying(100) NOT NULL,
+                    "EntityId" character varying(100) NOT NULL,
+                    "Action" character varying(20) NOT NULL,
+                    "Details" character varying(500) NULL,
+                    "PerformedBy" character varying(100) NOT NULL,
+                    "PerformedOn" timestamp without time zone NOT NULL,
+                    CONSTRAINT "PK_AuditLogs" PRIMARY KEY ("Id")
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "Roles",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
-                    CreatedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    LastModifiedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: true),
-                    LastModifiedBy = table.Column<string>(type: "text", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Roles", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                CREATE TABLE IF NOT EXISTS "Roles" (
+                    "Id" uuid NOT NULL,
+                    "Name" character varying(100) NOT NULL,
+                    "Description" character varying(500) NOT NULL,
+                    "IsActive" boolean NOT NULL DEFAULT TRUE,
+                    "CreatedUtc" timestamp without time zone NOT NULL,
+                    "CreatedBy" text NULL,
+                    "LastModifiedUtc" timestamp without time zone NULL,
+                    "LastModifiedBy" text NULL,
+                    CONSTRAINT "PK_Roles" PRIMARY KEY ("Id")
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "UserRoles",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    UserId = table.Column<Guid>(type: "uuid", nullable: false),
-                    RoleId = table.Column<Guid>(type: "uuid", nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
-                    CreatedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    LastModifiedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: true),
-                    LastModifiedBy = table.Column<string>(type: "text", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_UserRoles", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                CREATE TABLE IF NOT EXISTS "UserRoles" (
+                    "Id" uuid NOT NULL,
+                    "UserId" uuid NOT NULL,
+                    "RoleId" uuid NOT NULL,
+                    "IsActive" boolean NOT NULL DEFAULT TRUE,
+                    "CreatedUtc" timestamp without time zone NOT NULL,
+                    "CreatedBy" text NULL,
+                    "LastModifiedUtc" timestamp without time zone NULL,
+                    "LastModifiedBy" text NULL,
+                    CONSTRAINT "PK_UserRoles" PRIMARY KEY ("Id")
+                );
+                """);
 
-            migrationBuilder.CreateTable(
-                name: "Users",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    Username = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    PasswordHash = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
-                    CreatedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: false),
-                    CreatedBy = table.Column<string>(type: "text", nullable: true),
-                    LastModifiedUtc = table.Column<DateTime>(type: "timestamp without time zone", nullable: true),
-                    LastModifiedBy = table.Column<string>(type: "text", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_Users", x => x.Id);
-                });
+            migrationBuilder.Sql("""
+                CREATE TABLE IF NOT EXISTS "Users" (
+                    "Id" uuid NOT NULL,
+                    "Username" character varying(100) NOT NULL,
+                    "PasswordHash" character varying(500) NOT NULL,
+                    "IsActive" boolean NOT NULL DEFAULT TRUE,
+                    "CreatedUtc" timestamp without time zone NOT NULL,
+                    "CreatedBy" text NULL,
+                    "LastModifiedUtc" timestamp without time zone NULL,
+                    "LastModifiedBy" text NULL,
+                    CONSTRAINT "PK_Users" PRIMARY KEY ("Id")
+                );
+                """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_AuditLogs_Module_EntityName_PerformedOn",
-                table: "AuditLogs",
-                columns: new[] { "Module", "EntityName", "PerformedOn" });
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'AuditLogs'
+                          AND column_name = 'Module'
+                    ) THEN
+                        CREATE INDEX IF NOT EXISTS "IX_AuditLogs_Module_EntityName_PerformedOn"
+                            ON "AuditLogs" ("Module", "EntityName", "PerformedOn");
+                    END IF;
+                END $$;
+                """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Roles_Name",
-                table: "Roles",
-                column: "Name",
-                unique: true);
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'Roles'
+                          AND column_name = 'Name'
+                    ) THEN
+                        CREATE UNIQUE INDEX IF NOT EXISTS "IX_Roles_Name"
+                            ON "Roles" ("Name");
+                    END IF;
+                END $$;
+                """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_UserRoles_UserId_RoleId",
-                table: "UserRoles",
-                columns: new[] { "UserId", "RoleId" },
-                unique: true);
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'UserRoles'
+                          AND column_name = 'UserId'
+                    ) THEN
+                        CREATE UNIQUE INDEX IF NOT EXISTS "IX_UserRoles_UserId_RoleId"
+                            ON "UserRoles" ("UserId", "RoleId");
+                    END IF;
+                END $$;
+                """);
 
-            migrationBuilder.CreateIndex(
-                name: "IX_Users_Username",
-                table: "Users",
-                column: "Username",
-                unique: true);
+            migrationBuilder.Sql("""
+                DO $$
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = current_schema()
+                          AND table_name = 'Users'
+                          AND column_name = 'Username'
+                    ) THEN
+                        CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_Username"
+                            ON "Users" ("Username");
+                    END IF;
+                END $$;
+                """);
         }
 
         /// <inheritdoc />
