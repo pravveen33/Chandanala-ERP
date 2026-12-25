@@ -34,6 +34,13 @@ jobs:
       - name: Build
         run: dotnet build "CHANDANALA-CORE.slnx" --configuration Release --no-restore
 
+      - name: Run Conformance Tests
+        run: >
+          dotnet test "tests/Chandanala.ERP.Conformance.Tests/Chandanala.ERP.Conformance.Tests.csproj"
+          --configuration Release
+          --no-build
+          --verbosity normal
+
       - name: Test
         run: >
           dotnet test "CHANDANALA-CORE.slnx"
