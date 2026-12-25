@@ -1,4 +1,5 @@
 ﻿using Chandanala.ERP.Domain.Common.Base;
+using Chandanala.ERP.Domain.Compliance.Enums;
 namespace Chandanala.ERP.Domain.Medicines.Entities;
 
 public sealed class Medicine : AuditableEntity
@@ -28,6 +29,13 @@ public sealed class Medicine : AuditableEntity
     public int MaximumStock { get; private set; }
     public int ReorderLevel { get; private set; }
     public bool RequiresPrescription { get; private set; }
+    public ControlledSubstanceType ControlledDrugClassification { get; private set; } = ControlledSubstanceType.None;
+    public bool PharmacistValidationRequired { get; private set; }
+    public string? ApplicableLicenceRequirements { get; private set; }
+    public string? DispensingRestrictions { get; private set; }
+    public string? RegulatoryReference { get; private set; }
+    public DateOnly? ClassificationEffectiveDate { get; private set; }
+    public RuleApprovalStatus ClassificationVerificationStatus { get; private set; } = RuleApprovalStatus.Draft;
     public bool IsActive { get; private set; }
     public bool IsDiscontinued { get; private set; }
     public IReadOnlyCollection<MedicineBatch> Batches => _batches.AsReadOnly();
@@ -129,5 +137,28 @@ public sealed class Medicine : AuditableEntity
     {
         IsDiscontinued = true;
         IsActive = false;
+    }
+    public void UpdateRegulatoryClassification(
+        ControlledSubstanceType controlledDrugClassification,
+        bool pharmacistValidationRequired,
+        string? applicableLicenceRequirements,
+        string? dispensingRestrictions,
+        string? regulatoryReference,
+        DateOnly? classificationEffectiveDate,
+        RuleApprovalStatus classificationVerificationStatus)
+    {
+        ControlledDrugClassification = controlledDrugClassification;
+        PharmacistValidationRequired = pharmacistValidationRequired;
+        ApplicableLicenceRequirements = string.IsNullOrWhiteSpace(applicableLicenceRequirements)
+            ? null
+            : applicableLicenceRequirements.Trim();
+        DispensingRestrictions = string.IsNullOrWhiteSpace(dispensingRestrictions)
+            ? null
+            : dispensingRestrictions.Trim();
+        RegulatoryReference = string.IsNullOrWhiteSpace(regulatoryReference)
+            ? null
+            : regulatoryReference.Trim();
+        ClassificationEffectiveDate = classificationEffectiveDate;
+        ClassificationVerificationStatus = classificationVerificationStatus;
     }
 }
