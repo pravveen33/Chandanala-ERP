@@ -1,0 +1,491 @@
+@page "/docintel/proposals"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.DocIntel
+@using Chandanala.ERP.Domain.DocIntel.Enums
+
+@inject IDocIntelDbContext DocIntelDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>DocIntel Proposal Review Queue — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Document Intelligence · Proposal Review Queue</h3>
+        <div class="text-muted small">
+            Human-in-the-loop review boundary (ΩE → ΩA): Approve or Reject extracted proposals without auto-posting to ledgers
+        </div>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(successBanner))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successBanner = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">Loading document proposals...</div>
+}
+else
+{
+    <div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B45309 !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Draft / Pending Review</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B45309;">@state.DraftCount</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Awaiting human decision</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #1E7E5C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Approved</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #1E7E5C;">@state.ApprovedCount</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Human-verified</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B91C1C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Rejected</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B91C1C;">@state.RejectedCount</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">Returned with note</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Proposals with Flags</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #0B4F6C;">@state.ConflictCount</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">GST / date / amount / scope</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Reviewer Name *</label>
+                    <input type="text" class="form-control form-control-sm"
+                           @bind="reviewerName"
+                           placeholder="Required before clicking Approve or Reject" />
+                </div>
+
+                <div class="col-12 col-md-8">
+                    <div class="d-flex flex-wrap gap-2 justify-content-md-end">
+                        @foreach (var tab in FilterTabs)
+                        {
+                            var isActive = state.ActiveTab == tab.Key;
+                            <button type="button"
+                                    class="btn btn-sm @(isActive ? "text-white" : "btn-outline-secondary")"
+                                    style="@(isActive ? "background-color: #0B4F6C; border-color: #0B4F6C;" : string.Empty)"
+                                    @onclick="() => SelectTab(tab.Key)">
+                                @tab.Label (@state.GetTabCount(tab.Key))
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (state.FilteredItems.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No proposals in @GetTabLabel(state.ActiveTab)</h5>
+                <p class="text-muted mb-0">Switch tabs or ingest a document through DocIntel to generate proposals.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="d-none d-md-block card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Document / SHA-256</th>
+                                <th>Proposal Type</th>
+                                <th>Extracted Summary</th>
+                                <th>Date</th>
+                                <th class="text-end">Amount</th>
+                                <th>Conflict Flags</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in state.FilteredItems)
+                            {
+                                var canReview = row.Proposal.Status is ProposalStatus.DraftProposal or ProposalStatus.InReview;
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold">@row.DocumentCode</div>
+                                        <div class="small text-muted">@row.OriginalFileName</div>
+                                        <code class="small" title="@row.Sha256Hash">sha256:@row.Sha256Prefix</code>
+                                    </td>
+                                    <td>
+                                        <span class="badge @(row.Summary.Category == ProposalCategory.Expense ? "bg-info text-dark" : "bg-secondary")">
+                                            @row.Summary.Category
+                                        </span>
+                                        <div class="small text-muted mt-1">@row.Proposal.DocumentType</div>
+                                        <div class="small text-muted">Conf: @FormatConfidence(row.Proposal.OverallConfidence)</div>
+                                    </td>
+                                    <td>
+                                        <div class="fw-semibold">@row.Summary.Counterparty</div>
+                                        <div class="small text-muted">Ref: @row.Summary.ReferenceNumber</div>
+                                        <div class="small text-muted">@row.Summary.DetailsDisplay</div>
+                                    </td>
+                                    <td>@row.Summary.DateDisplay</td>
+                                    <td class="text-end fw-semibold">@row.Summary.AmountDisplay</td>
+                                    <td>
+                                        @if (row.Summary.ConflictFlags.Count == 0)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border border-success-subtle">Clean</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex flex-column gap-1">
+                                                @foreach (var flag in row.Summary.ConflictFlags)
+                                                {
+                                                    <span class="badge @GetConflictBadgeClass(flag.Status)" title="@flag.Message">
+                                                        @flag.Category: @flag.FieldName (@flag.Status)
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="badge @GetStatusBadgeClass(row.Proposal.Status)">
+                                            @FormatStatus(row.Proposal.Status)
+                                        </span>
+                                        @if (!string.IsNullOrWhiteSpace(row.Proposal.ReviewedBy))
+                                        {
+                                            <div class="small text-muted mt-1">By: @row.Proposal.ReviewedBy</div>
+                                        }
+                                        @if (row.Proposal.Status == ProposalStatus.Rejected && !string.IsNullOrWhiteSpace(row.Proposal.RejectionReason))
+                                        {
+                                            <div class="small text-danger mt-1">@row.Proposal.RejectionReason</div>
+                                        }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (canReview)
+                                        {
+                                            <div class="d-inline-flex gap-1">
+                                                <button type="button"
+                                                        class="btn btn-sm text-white"
+                                                        style="background-color: #1E7E5C;"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ApproveAsync(row.Proposal.Id)">
+                                                    Approve
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-danger"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ToggleRejectPrompt(row.Proposal.Id)">
+                                                    Reject
+                                                </button>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">-</span>
+                                        }
+                                    </td>
+                                </tr>
+
+                                @if (rejectingProposalId == row.Proposal.Id && canReview)
+                                {
+                                    <tr class="table-warning">
+                                        <td colspan="8" class="p-2">
+                                            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-end">
+                                                <label class="small fw-semibold mb-0">Reviewer Note (Required) *:</label>
+                                                <input type="text"
+                                                       class="form-control form-control-sm"
+                                                       style="max-width: 340px;"
+                                                       @bind="rejectionReason"
+                                                       placeholder="Enter reason for rejection" />
+                                                <button type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        disabled="@isBusy"
+                                                        @onclick="() => ConfirmRejectAsync(row.Proposal.Id)">
+                                                    Confirm Reject
+                                                </button>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-secondary"
+                                                        disabled="@isBusy"
+                                                        @onclick="CancelRejectPrompt">
+                                                    Cancel
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="d-md-none d-flex flex-column gap-3">
+            @foreach (var row in state.FilteredItems)
+            {
+                var canReview = row.Proposal.Status is ProposalStatus.DraftProposal or ProposalStatus.InReview;
+                <div class="card shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div>
+                                <div class="fw-bold" style="color: #0B4F6C;">@row.DocumentCode · @row.Summary.Category</div>
+                                <div class="small text-muted">@row.OriginalFileName · <code>@row.Sha256Prefix</code></div>
+                            </div>
+                            <span class="badge @GetStatusBadgeClass(row.Proposal.Status)">
+                                @FormatStatus(row.Proposal.Status)
+                            </span>
+                        </div>
+
+                        <div class="small mb-2">
+                            <div class="fw-semibold">@row.Summary.Counterparty</div>
+                            <div><span class="text-muted">Ref:</span> @row.Summary.ReferenceNumber · <span class="text-muted">Date:</span> @row.Summary.DateDisplay</div>
+                            <div>@row.Summary.DetailsDisplay</div>
+                            <div class="fw-bold mt-1" style="color: #0B4F6C;">Amount: @row.Summary.AmountDisplay</div>
+                        </div>
+
+                        @if (row.Summary.ConflictFlags.Count > 0)
+                        {
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                @foreach (var flag in row.Summary.ConflictFlags)
+                                {
+                                    <span class="badge @GetConflictBadgeClass(flag.Status)" title="@flag.Message">
+                                        @flag.Category: @flag.FieldName
+                                    </span>
+                                }
+                            </div>
+                        }
+
+                        @if (row.Proposal.Status == ProposalStatus.Rejected && !string.IsNullOrWhiteSpace(row.Proposal.RejectionReason))
+                        {
+                            <div class="small text-danger mb-2">
+                                Reviewer Note: @row.Proposal.RejectionReason
+                            </div>
+                        }
+
+                        @if (canReview)
+                        {
+                            <div class="d-flex gap-2">
+                                <button type="button"
+                                        class="btn btn-sm text-white flex-fill"
+                                        style="background-color: #1E7E5C;"
+                                        disabled="@isBusy"
+                                        @onclick="() => ApproveAsync(row.Proposal.Id)">
+                                    Approve
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger flex-fill"
+                                        disabled="@isBusy"
+                                        @onclick="() => ToggleRejectPrompt(row.Proposal.Id)">
+                                    Reject
+                                </button>
+                            </div>
+
+                            @if (rejectingProposalId == row.Proposal.Id)
+                            {
+                                <div class="mt-2 p-2 bg-light rounded border">
+                                    <label class="form-label small fw-semibold mb-1">Reviewer Note (Required) *</label>
+                                    <input type="text" class="form-control form-control-sm mb-2"
+                                           @bind="rejectionReason"
+                                           placeholder="Enter reason for rejection" />
+                                    <div class="d-flex gap-2">
+                                        <button type="button" class="btn btn-sm btn-danger flex-fill"
+                                                disabled="@isBusy"
+                                                @onclick="() => ConfirmRejectAsync(row.Proposal.Id)">
+                                            Confirm Reject
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill"
+                                                disabled="@isBusy"
+                                                @onclick="CancelRejectPrompt">
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private static readonly IReadOnlyList<(ProposalQueueTab Key, string Label)> FilterTabs =
+    [
+        (ProposalQueueTab.Draft, "Draft"),
+        (ProposalQueueTab.Approved, "Approved"),
+        (ProposalQueueTab.Rejected, "Rejected"),
+        (ProposalQueueTab.All, "All")
+    ];
+
+    private readonly ProposalReviewQueueState state = new();
+
+    private bool isLoading = true;
+    private bool isBusy;
+    private string reviewerName = string.Empty;
+    private Guid? rejectingProposalId;
+    private string rejectionReason = string.Empty;
+    private string? successBanner;
+    private string? errorBanner;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadQueueAsync();
+    }
+
+    private async Task LoadQueueAsync()
+    {
+        isLoading = state.AllItems.Count == 0;
+        try
+        {
+            await state.LoadAsync(DocIntelDb);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Failed to load proposal queue: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SelectTab(ProposalQueueTab tab)
+    {
+        state.SelectTab(tab);
+        CancelRejectPrompt();
+    }
+
+    private void ToggleRejectPrompt(Guid proposalId)
+    {
+        errorBanner = null;
+        if (rejectingProposalId == proposalId)
+        {
+            CancelRejectPrompt();
+        }
+        else
+        {
+            rejectingProposalId = proposalId;
+            rejectionReason = string.Empty;
+        }
+    }
+
+    private void CancelRejectPrompt()
+    {
+        rejectingProposalId = null;
+        rejectionReason = string.Empty;
+    }
+
+    private async Task ApproveAsync(Guid proposalId)
+    {
+        errorBanner = null;
+        successBanner = null;
+        isBusy = true;
+        try
+        {
+            var proposal = await state.ApproveAsync(DocIntelDb, proposalId, reviewerName, TimeProvider);
+            CancelRejectPrompt();
+            successBanner = $"Proposal {proposal.Id} approved by {proposal.ReviewedBy}. Status updated only (no auto-posting).";
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Approval failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task ConfirmRejectAsync(Guid proposalId)
+    {
+        errorBanner = null;
+        successBanner = null;
+        isBusy = true;
+        try
+        {
+            var proposal = await state.RejectAsync(DocIntelDb, proposalId, reviewerName, rejectionReason, TimeProvider);
+            CancelRejectPrompt();
+            successBanner = $"Proposal {proposal.Id} was rejected by {proposal.ReviewedBy}.";
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Rejection failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private static string GetTabLabel(ProposalQueueTab tab) => tab switch
+    {
+        ProposalQueueTab.Draft => "Draft",
+        ProposalQueueTab.Approved => "Approved",
+        ProposalQueueTab.Rejected => "Rejected",
+        _ => "All"
+    };
+
+    private static string FormatConfidence(decimal confidence) =>
+        string.Format(CultureInfo.InvariantCulture, "{0:P0}", confidence);
+
+    private static string FormatStatus(ProposalStatus status) => status switch
+    {
+        ProposalStatus.DraftProposal => "Draft",
+        ProposalStatus.InReview => "In Review",
+        ProposalStatus.Approved => "Approved",
+        ProposalStatus.Rejected => "Rejected",
+        ProposalStatus.Executed => "Executed",
+        _ => status.ToString()
+    };
+
+    private static string GetStatusBadgeClass(ProposalStatus status) => status switch
+    {
+        ProposalStatus.DraftProposal or ProposalStatus.InReview => "bg-warning text-dark",
+        ProposalStatus.Approved => "bg-success",
+        ProposalStatus.Rejected => "bg-danger",
+        ProposalStatus.Executed => "bg-primary",
+        _ => "bg-secondary"
+    };
+
+    private static string GetConflictBadgeClass(FieldValidationStatus status) => status switch
+    {
+        FieldValidationStatus.Conflict or FieldValidationStatus.Invalid => "bg-danger-subtle text-danger border border-danger-subtle",
+        FieldValidationStatus.Warning or FieldValidationStatus.Unreadable => "bg-warning-subtle text-dark border border-warning-subtle",
+        _ => "bg-secondary-subtle text-secondary"
+    };
+}
