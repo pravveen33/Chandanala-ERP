@@ -1,6 +1,8 @@
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.DocIntel;
+using Chandanala.ERP.Infrastructure.AiFabric;
 using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Seed;
@@ -38,6 +40,9 @@ builder.Services.AddDbContext<FinanceDbContext>(options =>
 builder.Services.AddDbContext<DocIntelDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<AiFabricDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddDbContext<ProcurementDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -53,6 +58,8 @@ builder.Services.AddScoped<IFinanceDbContext>(
     sp => sp.GetRequiredService<FinanceDbContext>());
 builder.Services.AddScoped<IDocIntelDbContext>(
     sp => sp.GetRequiredService<DocIntelDbContext>());
+builder.Services.AddScoped<IAiFabricDbContext>(
+    sp => sp.GetRequiredService<AiFabricDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddSingleton(TimeProvider.System);

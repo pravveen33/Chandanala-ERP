@@ -1,4 +1,5 @@
 ﻿using Chandanala.ERP.Application.Administration.UserManagement;
+using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
@@ -32,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<AssignUserRolesHandler>();
         services.AddScoped<SetUserActiveStateHandler>();
         services.AddScoped<IExpensePostingService, ExpensePostingService>();
+        services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
+        services.AddScoped<IAiUsageRecorder, AiUsageRecorder>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
