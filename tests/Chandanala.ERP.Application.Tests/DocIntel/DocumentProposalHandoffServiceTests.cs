@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.DocIntel.Models;
 using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Domain.DocIntel.Entities;
@@ -105,6 +106,67 @@ public sealed class DocumentProposalHandoffServiceTests
         Assert.Empty(financeDb.JournalEntries);
     }
 
+    [Fact]
+    public async Task HandOffExpenseProposalAsync_WhenSecondSaveFailsThenRetried_ReconcilesProposalWithoutDuplicateExpense()
+    {
+        var innerDocDb = new FakeDocIntelDbContext();
+        var docDb = new FailingOnceDocIntelDbContext(innerDocDb);
+        var financeDb = new FakeFinanceDbContext();
+        var expenseAcct = ChartOfAccount.Create("5100", "Utilities & Rent", AccountType.Expense, NormalBalance.Debit);
+        financeDb.ChartOfAccounts.Add(expenseAcct);
+
+        var doc = CreateSampleDocument();
+        innerDocDb.Documents.Add(doc);
+
+        var proposal = DocumentProposal.Create(doc.Id, Guid.NewGuid(), DocumentType.ExpenseBill, CreateExpensePayloadJson(), 0.94m);
+        proposal.Approve("Dr. Rao", FixedNow);
+        innerDocDb.DocumentProposals.Add(proposal);
+
+        var service = new DocumentProposalHandoffService(docDb, financeDb, new FixedTimeProvider(FixedNow));
+
+        // First attempt: Finance save succeeds, DocIntel save fails
+        await Assert.ThrowsAsync<IOException>(() =>
+            service.HandOffExpenseProposalAsync(proposal.Id, "Cashier"));
+
+        var existingExpense = Assert.Single(financeDb.ExpenseEntries);
+
+        // Simulate a fresh request scope (DocIntel DB still has the proposal in Approved state because SaveChangesAsync failed)
+        var retryDocDb = new FakeDocIntelDbContext();
+        retryDocDb.Documents.Add(doc);
+        var persistedProposal = DocumentProposal.Create(doc.Id, proposal.OcrRunId, DocumentType.ExpenseBill, CreateExpensePayloadJson(), 0.94m);
+        typeof(DocumentProposal).GetProperty(nameof(DocumentProposal.Id))!.SetValue(persistedProposal, proposal.Id);
+        persistedProposal.Approve("Dr. Rao", FixedNow);
+        retryDocDb.DocumentProposals.Add(persistedProposal);
+
+        var retryService = new DocumentProposalHandoffService(retryDocDb, financeDb, new FixedTimeProvider(FixedNow));
+
+        // Retry: reconciles proposal to Executed pointing to existing expense, without creating a duplicate
+        var retryResult = await retryService.HandOffExpenseProposalAsync(persistedProposal.Id, "Cashier");
+
+        Assert.Equal(existingExpense.Id, retryResult.ExpenseEntryId);
+        Assert.Equal(existingExpense.ExpenseNumber, retryResult.ExpenseNumber);
+        Assert.Single(financeDb.ExpenseEntries);
+        Assert.Empty(financeDb.JournalEntries);
+        Assert.Equal(ProposalStatus.Executed, persistedProposal.Status);
+        Assert.Equal("Finance.ExpenseEntry", persistedProposal.TargetModule);
+        Assert.Equal(existingExpense.Id, persistedProposal.TargetEntityId);
+    }
+
+    [Fact]
+    public async Task HandOffExpenseProposalAsync_WhenProposalMissingOrEmptyId_ThrowsBeforeWrites()
+    {
+        var (_, financeDb, service) = CreateHarness();
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.HandOffExpenseProposalAsync(Guid.Empty, "Cashier"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.HandOffExpenseProposalAsync(Guid.NewGuid(), "Cashier"));
+
+        Assert.Empty(financeDb.ExpenseEntries);
+        Assert.Empty(financeDb.JournalEntries);
+    }
+
     private static (FakeDocIntelDbContext DocDb, FakeFinanceDbContext FinanceDb, DocumentProposalHandoffService Service) CreateHarness()
     {
         var docDb = new FakeDocIntelDbContext();
@@ -148,6 +210,29 @@ public sealed class DocumentProposalHandoffServiceTests
             DuplicateKey: null);
 
         return JsonSerializer.Serialize(payload, JsonOptions);
+    }
+
+    private sealed class FailingOnceDocIntelDbContext(IDocIntelDbContext inner) : IDocIntelDbContext
+    {
+        private bool _shouldFail = true;
+
+        public DbSet<DocIntelDocument> Documents => inner.Documents;
+        public DbSet<OcrRun> OcrRuns => inner.OcrRuns;
+        public DbSet<OcrTextBlock> OcrTextBlocks => inner.OcrTextBlocks;
+        public DbSet<DocumentProposal> DocumentProposals => inner.DocumentProposals;
+        public DbSet<FieldCorrection> FieldCorrections => inner.FieldCorrections;
+        public DbSet<EvidenceManifest> EvidenceManifests => inner.EvidenceManifests;
+
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            if (_shouldFail)
+            {
+                _shouldFail = false;
+                throw new IOException("Simulated DocIntel DB transient failure.");
+            }
+
+            return inner.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
