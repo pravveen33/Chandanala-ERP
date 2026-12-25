@@ -25,6 +25,18 @@ public sealed class CatalogDbContextFactory : IDesignTimeDbContextFactory<Catalo
         return new CatalogDbContext(optionsBuilder.Options);
     }
 }
+public sealed class ComplianceDbContextFactory : IDesignTimeDbContextFactory<ComplianceDbContext>
+{
+    public ComplianceDbContext CreateDbContext(string[] args)
+    {
+        var connectionString = DesignTimeConnectionResolver.ResolveDefaultConnection();
+        var optionsBuilder = new DbContextOptionsBuilder<ComplianceDbContext>();
+        optionsBuilder.UseNpgsql(
+            connectionString,
+            npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "compliance"));
+        return new ComplianceDbContext(optionsBuilder.Options);
+    }
+}
 internal static class DesignTimeConnectionResolver
 {
     public static string ResolveDefaultConnection()

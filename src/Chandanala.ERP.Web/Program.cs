@@ -46,6 +46,10 @@ builder.Services.AddDbContext<AiFabricDbContext>(options =>
 builder.Services.AddDbContext<ProcurementDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddDbContext<ComplianceDbContext>(options =>
+    options.UseNpgsql(
+        builder.Configuration.GetConnectionString("DefaultConnection"),
+        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "compliance")));
 builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
 builder.Services.AddScoped<ICoreDbContext>(
