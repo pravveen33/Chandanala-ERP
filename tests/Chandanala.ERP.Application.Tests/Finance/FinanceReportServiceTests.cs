@@ -144,6 +144,128 @@ public sealed class FinanceReportServiceTests
             service.GetProfitAndLossAsync(new DateOnly(2026, 12, 31), new DateOnly(2026, 12, 1)));
     }
 
+    [Fact]
+    public async Task ReversedEntry_NetsToZeroInBothTrialBalanceAndProfitAndLoss()
+    {
+        var db = new FakeFinanceDbContext();
+        var cash = ChartOfAccount.Create("1001", "Cash on Hand", AccountType.Asset, NormalBalance.Debit);
+        var sales = ChartOfAccount.Create("4001", "Pharmacy Sales", AccountType.Revenue, NormalBalance.Credit);
+        db.ChartOfAccounts.Add(cash);
+        db.ChartOfAccounts.Add(sales);
+
+        var periodId = Guid.NewGuid();
+        var clock = new FixedTimeProvider(FixedNow);
+
+        var original = JournalEntry.Create("JV-200", new DateOnly(2026, 12, 10), periodId, "Sales", "Erroneous sale");
+        AddPostedEntry(db, original, clock, (cash.Id, 1200m, 0m), (sales.Id, 0m, 1200m));
+
+        var reversal = original.CreateReversal("JV-201", new DateOnly(2026, 12, 11), periodId, "Reversal of JV-200", clock, "tester");
+        db.JournalEntries.Add(reversal);
+        foreach (var line in reversal.Lines)
+        {
+            db.JournalEntryLines.Add(line);
+        }
+
+        var service = new FinanceReportService(db);
+        var tb = await service.GetTrialBalanceAsync(new DateOnly(2026, 12, 31));
+        var pnl = await service.GetProfitAndLossAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+
+        Assert.True(tb.IsBalanced);
+        Assert.Equal(2400m, tb.TotalDebit);
+        Assert.Equal(2400m, tb.TotalCredit);
+        Assert.All(tb.Rows, r => Assert.Equal(0m, r.NetBalance));
+
+        Assert.Equal(0m, pnl.TotalIncome);
+        Assert.Equal(0m, pnl.TotalExpenses);
+        Assert.Equal(0m, pnl.NetProfit);
+    }
+
+    [Fact]
+    public async Task EmptyLedger_ReturnsEmptyRowsAndZeroTotals()
+    {
+        var db = new FakeFinanceDbContext();
+        var service = new FinanceReportService(db);
+
+        var tb = await service.GetTrialBalanceAsync(new DateOnly(2026, 12, 31));
+        var pnl = await service.GetProfitAndLossAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+
+        Assert.Empty(tb.Rows);
+        Assert.Equal(0m, tb.TotalDebit);
+        Assert.Equal(0m, tb.TotalCredit);
+        Assert.True(tb.IsBalanced);
+
+        Assert.Empty(pnl.IncomeRows);
+        Assert.Empty(pnl.ExpenseRows);
+        Assert.Equal(0m, pnl.TotalIncome);
+        Assert.Equal(0m, pnl.TotalExpenses);
+        Assert.Equal(0m, pnl.NetProfit);
+    }
+
+    [Fact]
+    public async Task GetTrialBalanceAsync_CreditNormalLiabilityAndEquity_ProduceNegativeNetBalance()
+    {
+        var db = new FakeFinanceDbContext();
+        var cash = ChartOfAccount.Create("1001", "Cash on Hand", AccountType.Asset, NormalBalance.Debit);
+        var ap = ChartOfAccount.Create("2001", "Accounts Payable", AccountType.Liability, NormalBalance.Credit);
+        var equity = ChartOfAccount.Create("3001", "Owner Capital", AccountType.Equity, NormalBalance.Credit);
+        db.ChartOfAccounts.Add(cash);
+        db.ChartOfAccounts.Add(ap);
+        db.ChartOfAccounts.Add(equity);
+
+        var periodId = Guid.NewGuid();
+        var clock = new FixedTimeProvider(FixedNow);
+
+        var entry = JournalEntry.Create("JV-300", new DateOnly(2026, 12, 5), periodId, "Finance", "Capital & payable");
+        AddPostedEntry(db, entry, clock,
+            (cash.Id, 5000m, 0m),
+            (ap.Id, 0m, 2000m),
+            (equity.Id, 0m, 3000m));
+
+        var service = new FinanceReportService(db);
+        var tb = await service.GetTrialBalanceAsync(new DateOnly(2026, 12, 31));
+
+        Assert.True(tb.IsBalanced);
+        Assert.Equal(5000m, tb.Rows.Single(r => r.AccountId == cash.Id).NetBalance);
+        Assert.Equal(-2000m, tb.Rows.Single(r => r.AccountId == ap.Id).NetBalance);
+        Assert.Equal(-3000m, tb.Rows.Single(r => r.AccountId == equity.Id).NetBalance);
+    }
+
+    [Fact]
+    public async Task GetProfitAndLossAsync_ContraRevenueAndContraExpense_ReduceTotalsProperly()
+    {
+        var db = new FakeFinanceDbContext();
+        var cash = ChartOfAccount.Create("1001", "Cash on Hand", AccountType.Asset, NormalBalance.Debit);
+        var sales = ChartOfAccount.Create("4001", "Pharmacy Sales", AccountType.Revenue, NormalBalance.Credit);
+        var rent = ChartOfAccount.Create("5001", "Shop Rent", AccountType.Expense, NormalBalance.Debit);
+        db.ChartOfAccounts.Add(cash);
+        db.ChartOfAccounts.Add(sales);
+        db.ChartOfAccounts.Add(rent);
+
+        var periodId = Guid.NewGuid();
+        var clock = new FixedTimeProvider(FixedNow);
+
+        var saleEntry = JournalEntry.Create("JV-400", new DateOnly(2026, 12, 10), periodId, "Sales", "Gross sales");
+        AddPostedEntry(db, saleEntry, clock, (cash.Id, 1000m, 0m), (sales.Id, 0m, 1000m));
+
+        // Contra-revenue: debit to Revenue (sales return)
+        var returnEntry = JournalEntry.Create("JV-401", new DateOnly(2026, 12, 12), periodId, "Sales", "Sales return");
+        AddPostedEntry(db, returnEntry, clock, (sales.Id, 150m, 0m), (cash.Id, 0m, 150m));
+
+        var rentEntry = JournalEntry.Create("JV-402", new DateOnly(2026, 12, 14), periodId, "Expense", "Rent paid");
+        AddPostedEntry(db, rentEntry, clock, (rent.Id, 600m, 0m), (cash.Id, 0m, 600m));
+
+        // Contra-expense: credit to Expense (rent refund)
+        var refundEntry = JournalEntry.Create("JV-403", new DateOnly(2026, 12, 16), periodId, "Expense", "Rent refund");
+        AddPostedEntry(db, refundEntry, clock, (cash.Id, 100m, 0m), (rent.Id, 0m, 100m));
+
+        var service = new FinanceReportService(db);
+        var pnl = await service.GetProfitAndLossAsync(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31));
+
+        Assert.Equal(850m, pnl.TotalIncome);
+        Assert.Equal(500m, pnl.TotalExpenses);
+        Assert.Equal(350m, pnl.NetProfit);
+    }
+
     private static void AddPostedEntry(
         FakeFinanceDbContext db,
         JournalEntry entry,

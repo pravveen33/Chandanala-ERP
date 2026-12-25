@@ -134,8 +134,24 @@ else if (report is not null)
 
     protected override async Task OnInitializedAsync()
     {
-        asOfDate = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        asOfDate = GetIstToday();
         await LoadReportAsync();
+    }
+
+    private DateOnly GetIstToday()
+    {
+        TimeZoneInfo istZone;
+        try
+        {
+            istZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Kolkata");
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            istZone = TimeZoneInfo.FindSystemTimeZoneById("India Standard Time");
+        }
+
+        var istNow = TimeZoneInfo.ConvertTime(TimeProvider.GetUtcNow(), istZone);
+        return DateOnly.FromDateTime(istNow.DateTime);
     }
 
     private async Task LoadReportAsync()

@@ -17,7 +17,8 @@ public sealed class FinanceReportService : IFinanceReportService
     {
         var postedEntryIds = await _financeDb.JournalEntries
             .AsNoTracking()
-            .Where(j => j.Status == JournalEntryStatus.Posted && j.EntryDate <= asOfDate)
+            .Where(j => (j.Status == JournalEntryStatus.Posted || j.Status == JournalEntryStatus.Reversed)
+                        && j.EntryDate <= asOfDate)
             .Select(j => j.Id)
             .ToListAsync(ct);
 
@@ -80,7 +81,7 @@ public sealed class FinanceReportService : IFinanceReportService
 
         var postedEntryIds = await _financeDb.JournalEntries
             .AsNoTracking()
-            .Where(j => j.Status == JournalEntryStatus.Posted
+            .Where(j => (j.Status == JournalEntryStatus.Posted || j.Status == JournalEntryStatus.Reversed)
                         && j.EntryDate >= fromDate
                         && j.EntryDate <= toDate)
             .Select(j => j.Id)
