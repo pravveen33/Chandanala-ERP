@@ -1,0 +1,227 @@
+@page "/finance/reports/profit-and-loss"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Finance.Services
+
+@inject IFinanceReportService ReportService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Profit &amp; Loss — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Profit &amp; Loss Statement</h3>
+        <div class="text-muted small">
+            Revenue and Expense summary from posted journal entries only
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/finance/reports/trial-balance" class="btn btn-outline-secondary">Trial Balance</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-4 col-md-3">
+                <label class="form-label small fw-semibold mb-1">From Date</label>
+                <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+            </div>
+            <div class="col-12 col-sm-4 col-md-3">
+                <label class="form-label small fw-semibold mb-1">To Date</label>
+                <input type="date" class="form-control form-control-sm" @bind="toDate" />
+            </div>
+            <div class="col-12 col-sm-4 col-md-3">
+                <button type="button"
+                        class="btn btn-sm text-white"
+                        style="background-color: #0B4F6C;"
+                        disabled="@isLoading"
+                        @onclick="LoadReportAsync">
+                    Refresh Report
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">Loading Profit &amp; Loss statement...</div>
+}
+else if (report is not null)
+{
+    <div class="row row-cols-1 row-cols-md-3 g-3 mb-4">
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #1E7E5C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Income</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #1E7E5C;">@FormatInr(report.TotalIncome)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@report.IncomeRows.Count account(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #B91C1C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">Total Expenses</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: #B91C1C;">@FormatInr(report.TotalExpenses)</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">@report.ExpenseRows.Count account(s)</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col">
+            <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0B4F6C !important;">
+                <div class="card-body py-3">
+                    <div class="text-muted small">@(report.NetProfit >= 0m ? "Net Profit" : "Net Loss")</div>
+                    <div class="fs-5 fw-bold mt-1" style="color: @(report.NetProfit >= 0m ? "#1E7E5C" : "#B91C1C");">
+                        @FormatInr(Math.Abs(report.NetProfit))
+                    </div>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                        @report.FromDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) – @report.ToDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture)
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-light fw-semibold" style="color: #1E7E5C;">
+                    Income / Revenue
+                </div>
+                <div class="card-body p-0">
+                    @if (report.IncomeRows.Count == 0)
+                    {
+                        <div class="text-muted p-4 text-center small">No posted revenue entries in this period.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Account</th>
+                                        <th class="text-end">Amount ₹</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in report.IncomeRows)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@row.AccountCode</td>
+                                            <td>@row.AccountName</td>
+                                            <td class="text-end fw-semibold">@FormatInr(row.Amount)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot class="table-light fw-bold">
+                                    <tr>
+                                        <td colspan="2" class="text-end">Total Income</td>
+                                        <td class="text-end" style="color: #1E7E5C;">@FormatInr(report.TotalIncome)</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-light fw-semibold" style="color: #B91C1C;">
+                    Expenses
+                </div>
+                <div class="card-body p-0">
+                    @if (report.ExpenseRows.Count == 0)
+                    {
+                        <div class="text-muted p-4 text-center small">No posted expense entries in this period.</div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Code</th>
+                                        <th>Account</th>
+                                        <th class="text-end">Amount ₹</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in report.ExpenseRows)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@row.AccountCode</td>
+                                            <td>@row.AccountName</td>
+                                            <td class="text-end fw-semibold">@FormatInr(row.Amount)</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                                <tfoot class="table-light fw-bold">
+                                    <tr>
+                                        <td colspan="2" class="text-end">Total Expenses</td>
+                                        <td class="text-end" style="color: #B91C1C;">@FormatInr(report.TotalExpenses)</td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private DateOnly fromDate;
+    private DateOnly toDate;
+    private bool isLoading = true;
+    private string? errorBanner;
+    private ProfitAndLossReport? report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        fromDate = new DateOnly(today.Year, today.Month, 1);
+        toDate = today;
+        await LoadReportAsync();
+    }
+
+    private async Task LoadReportAsync()
+    {
+        errorBanner = null;
+        isLoading = true;
+        try
+        {
+            report = await ReportService.GetProfitAndLossAsync(fromDate, toDate);
+        }
+        catch (Exception ex)
+        {
+            report = null;
+            errorBanner = $"Failed to load Profit & Loss: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+}

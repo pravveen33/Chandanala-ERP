@@ -1,0 +1,170 @@
+@page "/finance/reports/trial-balance"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Finance.Services
+
+@inject IFinanceReportService ReportService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Trial Balance — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Trial Balance</h3>
+        <div class="text-muted small">
+            Posted ledger balances only (excludes Draft and Reversed journal entries)
+        </div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/finance/reports/profit-and-loss" class="btn btn-outline-secondary">Profit &amp; Loss</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">As Of Date</label>
+                <input type="date" class="form-control form-control-sm" @bind="asOfDate" />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <button type="button"
+                        class="btn btn-sm text-white"
+                        style="background-color: #0B4F6C;"
+                        disabled="@isLoading"
+                        @onclick="LoadReportAsync">
+                    Refresh Report
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">Loading trial balance...</div>
+}
+else if (report is not null)
+{
+    <div class="alert @(report.IsBalanced ? "alert-success" : "alert-danger") d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4" role="alert">
+        <div>
+            <strong>@(report.IsBalanced ? "Balanced" : "Out of Balance")</strong>
+            <span class="ms-2 small">
+                As of @report.AsOfDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture) ·
+                Debit @FormatInr(report.TotalDebit) vs Credit @FormatInr(report.TotalCredit)
+            </span>
+        </div>
+        @if (!report.IsBalanced)
+        {
+            <span class="fw-semibold small">
+                Difference: @FormatInr(Math.Abs(report.TotalDebit - report.TotalCredit))
+            </span>
+        }
+    </div>
+
+    @if (report.Rows.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2" style="color: #0B4F6C;">No posted ledger entries</h5>
+                <p class="text-muted mb-0">No posted journal entries were found on or before @report.AsOfDate.ToString("dd MMM yyyy", CultureInfo.InvariantCulture).</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Code</th>
+                                <th>Account Name</th>
+                                <th>Type</th>
+                                <th class="text-end">Debit ₹</th>
+                                <th class="text-end">Credit ₹</th>
+                                <th class="text-end">Net Balance ₹</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in report.Rows)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@row.AccountCode</td>
+                                    <td>@row.AccountName</td>
+                                    <td><span class="badge bg-light text-dark border">@row.AccountType</span></td>
+                                    <td class="text-end">@FormatInr(row.Debit)</td>
+                                    <td class="text-end">@FormatInr(row.Credit)</td>
+                                    <td class="text-end fw-semibold">@FormatNetBalance(row.NetBalance)</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot class="table-light fw-bold">
+                            <tr>
+                                <td colspan="3" class="text-end">Totals</td>
+                                <td class="text-end">@FormatInr(report.TotalDebit)</td>
+                                <td class="text-end">@FormatInr(report.TotalCredit)</td>
+                                <td class="text-end">@FormatNetBalance(report.TotalDebit - report.TotalCredit)</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private DateOnly asOfDate;
+    private bool isLoading = true;
+    private string? errorBanner;
+    private TrialBalanceReport? report;
+
+    protected override async Task OnInitializedAsync()
+    {
+        asOfDate = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        await LoadReportAsync();
+    }
+
+    private async Task LoadReportAsync()
+    {
+        errorBanner = null;
+        isLoading = true;
+        try
+        {
+            report = await ReportService.GetTrialBalanceAsync(asOfDate);
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Failed to load trial balance: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private static string FormatNetBalance(decimal net)
+    {
+        if (net == 0m)
+            return FormatInr(0m);
+
+        var suffix = net > 0m ? "Dr" : "Cr";
+        return $"{FormatInr(Math.Abs(net))} {suffix}";
+    }
+}
