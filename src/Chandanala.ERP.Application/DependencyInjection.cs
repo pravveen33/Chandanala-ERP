@@ -36,7 +36,7 @@ public static class DependencyInjection
         services.AddScoped<SetUserActiveStateHandler>();
         services.AddScoped<IExpensePostingService, ExpensePostingService>();
         services.AddScoped<IFinanceReportService, FinanceReportService>();
-        services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
+        // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
