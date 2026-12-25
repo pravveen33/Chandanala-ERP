@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.DocIntel.Models;
+using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Domain.DocIntel.Entities;
 using Chandanala.ERP.Domain.DocIntel.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -165,6 +166,29 @@ public sealed class ProposalReviewQueueState
         proposal.Reject(reviewerName, rejectionReason, timeProvider.GetUtcNow());
         await docIntelDb.SaveChangesAsync(ct);
         return proposal;
+    }
+
+    public static bool CanSendToExpenseQueue(ProposalQueueItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        return item.Proposal.Status == ProposalStatus.Approved
+            && item.Proposal.TargetEntityId is null
+            && item.Summary.Category == ProposalCategory.Expense;
+    }
+
+    public async Task<ExpenseProposalHandoffResult> HandOffExpenseAsync(
+        IDocumentProposalHandoffService handoffService,
+        Guid proposalId,
+        string operatorName,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(handoffService);
+
+        if (string.IsNullOrWhiteSpace(operatorName))
+            throw new ArgumentException("Reviewer / Operator Name is required before sending to Expense Queue.", nameof(operatorName));
+
+        return await handoffService.HandOffExpenseProposalAsync(proposalId, operatorName, ct);
     }
 
     public static ProposalCategory ResolveCategory(DocumentType documentType) => documentType switch
