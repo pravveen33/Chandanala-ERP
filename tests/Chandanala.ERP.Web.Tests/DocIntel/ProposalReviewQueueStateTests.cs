@@ -141,6 +141,36 @@ public sealed class ProposalReviewQueueStateTests
             state.ApproveAsync(db, proposal.Id, "Dr. Rao", clock));
     }
 
+    [Fact]
+    public async Task CanSendToExpenseQueue_IsTrueOnlyForApprovedNonExecutedExpenseProposals()
+    {
+        var db = new FakeDocIntelDbContext();
+        var draftExpense = DocumentProposal.Create(Guid.NewGuid(), Guid.NewGuid(), DocumentType.ExpenseBill, "{}", 0.9m);
+        var approvedExpense = DocumentProposal.Create(Guid.NewGuid(), Guid.NewGuid(), DocumentType.ExpenseBill, "{}", 0.9m);
+        approvedExpense.Approve("Dr. Rao", DateTimeOffset.UtcNow);
+        var rejectedExpense = DocumentProposal.Create(Guid.NewGuid(), Guid.NewGuid(), DocumentType.ExpenseBill, "{}", 0.9m);
+        rejectedExpense.Reject("Dr. Rao", "Invalid", DateTimeOffset.UtcNow);
+        var approvedCommitment = DocumentProposal.Create(Guid.NewGuid(), Guid.NewGuid(), DocumentType.ChitReceipt, "{}", 0.9m);
+        approvedCommitment.Approve("Dr. Rao", DateTimeOffset.UtcNow);
+
+        db.DocumentProposals.Add(draftExpense);
+        db.DocumentProposals.Add(approvedExpense);
+        db.DocumentProposals.Add(rejectedExpense);
+        db.DocumentProposals.Add(approvedCommitment);
+
+        var state = new ProposalReviewQueueState();
+        await state.LoadAsync(db);
+
+        Assert.False(ProposalReviewQueueState.CanSendToExpenseQueue(state.AllItems.Single(x => x.Proposal.Id == draftExpense.Id)));
+        Assert.True(ProposalReviewQueueState.CanSendToExpenseQueue(state.AllItems.Single(x => x.Proposal.Id == approvedExpense.Id)));
+        Assert.False(ProposalReviewQueueState.CanSendToExpenseQueue(state.AllItems.Single(x => x.Proposal.Id == rejectedExpense.Id)));
+        Assert.False(ProposalReviewQueueState.CanSendToExpenseQueue(state.AllItems.Single(x => x.Proposal.Id == approvedCommitment.Id)));
+
+        approvedExpense.MarkExecuted("Finance.ExpenseEntry", Guid.NewGuid(), DateTimeOffset.UtcNow);
+        await state.LoadAsync(db);
+        Assert.False(ProposalReviewQueueState.CanSendToExpenseQueue(state.AllItems.Single(x => x.Proposal.Id == approvedExpense.Id)));
+    }
+
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;

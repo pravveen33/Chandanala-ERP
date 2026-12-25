@@ -3,9 +3,11 @@
 
 @using System.Globalization
 @using Chandanala.ERP.Application.DocIntel
+@using Chandanala.ERP.Application.DocIntel.Services
 @using Chandanala.ERP.Domain.DocIntel.Enums
 
 @inject IDocIntelDbContext DocIntelDb
+@inject IDocumentProposalHandoffService HandoffService
 @inject TimeProvider TimeProvider
 
 <PageTitle>DocIntel Proposal Review Queue — Shaarada Pharmacy</PageTitle>
@@ -23,7 +25,11 @@
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
         @successBanner
-        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successBanner = null"></button>
+        @if (showExpenseQueueLink)
+        {
+            <a href="/accounting/expenses/approvals" class="alert-link ms-2">Open Expense Approval Queue</a>
+        }
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => { successBanner = null; showExpenseQueueLink = false; }"></button>
     </div>
 }
 
@@ -211,6 +217,16 @@ else
                                                 </button>
                                             </div>
                                         }
+                                        else if (ProposalReviewQueueState.CanSendToExpenseQueue(row))
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm text-white"
+                                                    style="background-color: #0B4F6C;"
+                                                    disabled="@isBusy"
+                                                    @onclick="() => SendToExpenseQueueAsync(row.Proposal.Id)">
+                                                Send to Expense Queue
+                                            </button>
+                                        }
                                         else
                                         {
                                             <span class="text-muted small">-</span>
@@ -334,6 +350,16 @@ else
                                 </div>
                             }
                         }
+                        else if (ProposalReviewQueueState.CanSendToExpenseQueue(row))
+                        {
+                            <button type="button"
+                                    class="btn btn-sm text-white w-100"
+                                    style="background-color: #0B4F6C;"
+                                    disabled="@isBusy"
+                                    @onclick="() => SendToExpenseQueueAsync(row.Proposal.Id)">
+                                Send to Expense Queue
+                            </button>
+                        }
                     </div>
                 </div>
             }
@@ -358,6 +384,7 @@ else
     private Guid? rejectingProposalId;
     private string rejectionReason = string.Empty;
     private string? successBanner;
+    private bool showExpenseQueueLink;
     private string? errorBanner;
 
     protected override async Task OnInitializedAsync()
@@ -412,6 +439,7 @@ else
     {
         errorBanner = null;
         successBanner = null;
+        showExpenseQueueLink = false;
         isBusy = true;
         try
         {
@@ -434,6 +462,7 @@ else
     {
         errorBanner = null;
         successBanner = null;
+        showExpenseQueueLink = false;
         isBusy = true;
         try
         {
@@ -445,6 +474,29 @@ else
         catch (Exception ex)
         {
             errorBanner = $"Rejection failed: {ex.Message}";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SendToExpenseQueueAsync(Guid proposalId)
+    {
+        errorBanner = null;
+        successBanner = null;
+        showExpenseQueueLink = false;
+        isBusy = true;
+        try
+        {
+            var result = await state.HandOffExpenseAsync(HandoffService, proposalId, reviewerName);
+            successBanner = $"Sent to Expense Approval Queue as {result.ExpenseNumber} (Pending Approval).";
+            showExpenseQueueLink = true;
+            await LoadQueueAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = $"Handoff failed: {ex.Message}";
         }
         finally
         {

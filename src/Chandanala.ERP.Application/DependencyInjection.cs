@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IExpensePostingService, ExpensePostingService>();
         services.AddScoped<IFinanceReportService, FinanceReportService>();
         services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
+        services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
