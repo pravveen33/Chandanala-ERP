@@ -4,6 +4,7 @@
 @using System.Globalization
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Finance.Settlements
+@using Chandanala.ERP.Domain.Customers.Entities
 @using Chandanala.ERP.Domain.Finance.Entities
 @using Chandanala.ERP.Domain.Finance.Enums
 @using Chandanala.ERP.Domain.Procurement.Entities
@@ -11,6 +12,7 @@
 
 @inject IFinanceDbContext FinanceDb
 @inject IProcurementDbContext ProcurementDb
+@inject ICoreDbContext CoreDb
 @inject ISettlementPostingService SettlementPostingService
 @inject TimeProvider TimeProvider
 
@@ -84,8 +86,14 @@
             else
             {
                 <div class="col-12 col-md-4">
-                    <label class="form-label small fw-semibold mb-1">Customer ID (UUID) *</label>
-                    <input type="text" class="form-control form-control-sm" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @bind="customerIdInput" />
+                    <label class="form-label small fw-semibold mb-1">Customer *</label>
+                    <select class="form-select form-select-sm" @bind="selectedCustomerId">
+                        <option value="">-- Select Customer --</option>
+                        @foreach (var customer in customers)
+                        {
+                            <option value="@customer.Id">@customer.FullName (@customer.CustomerCode)</option>
+                        }
+                    </select>
                 </div>
             }
 
@@ -312,7 +320,7 @@
                             <tr>
                                 <th>Voucher #</th>
                                 <th>Date</th>
-                                <th>Customer ID</th>
+                                <th>Customer</th>
                                 <th>Mode</th>
                                 <th class="text-end">Total</th>
                                 <th class="text-end">Allocated</th>
@@ -327,7 +335,7 @@
                                 <tr>
                                     <td class="fw-semibold">@v.VoucherNumber</td>
                                     <td>@v.ReceiptDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
-                                    <td class="small">@v.CustomerId</td>
+                                    <td>@ResolveCustomerLabel(v.CustomerId)</td>
                                     <td>@v.PaymentMode</td>
                                     <td class="text-end">@v.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
                                     <td class="text-end">@v.AllocatedAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
@@ -396,7 +404,7 @@
     private string? successBanner;
 
     private string selectedSupplierId = string.Empty;
-    private string customerIdInput = string.Empty;
+    private string selectedCustomerId = string.Empty;
     private string voucherNumber = string.Empty;
     private DateOnly voucherDate;
     private PaymentMode paymentMode = PaymentMode.BankTransfer;
@@ -407,6 +415,8 @@
 
     private List<Supplier> suppliers = [];
     private Dictionary<Guid, string> supplierLabels = [];
+    private List<Customer> customers = [];
+    private Dictionary<Guid, string> customerLabels = [];
     private List<PaymentVoucher> paymentVouchers = [];
     private List<ReceiptVoucher> receiptVouchers = [];
 
@@ -422,6 +432,14 @@
             .ToListAsync();
 
         supplierLabels = suppliers.ToDictionary(s => s.Id, s => $"{s.SupplierName} ({s.SupplierCode})");
+
+        customers = await CoreDb.Customers
+            .AsNoTracking()
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.FullName)
+            .ToListAsync();
+
+        customerLabels = customers.ToDictionary(c => c.Id, c => $"{c.FullName} ({c.CustomerCode})");
         await LoadVouchersAsync();
     }
 
@@ -523,8 +541,8 @@
             }
             else
             {
-                if (!Guid.TryParse(customerIdInput, out var customerId))
-                    throw new InvalidOperationException("Please enter a valid Customer UUID.");
+                if (!Guid.TryParse(selectedCustomerId, out var customerId))
+                    throw new InvalidOperationException("Please select a customer.");
 
                 var voucher = ReceiptVoucher.Create(
                     voucherNumber,
@@ -641,6 +659,9 @@
 
     private string ResolveSupplierLabel(Guid supplierId)
         => supplierLabels.TryGetValue(supplierId, out var label) ? label : supplierId.ToString();
+
+    private string ResolveCustomerLabel(Guid customerId)
+        => customerLabels.TryGetValue(customerId, out var label) ? label : customerId.ToString();
 
     private static string GetStatusBadgeClass(VoucherSettlementStatus status) => status switch
     {

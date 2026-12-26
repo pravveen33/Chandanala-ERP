@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Core;
+using Chandanala.ERP.Domain.Customers.Entities;
 using Chandanala.ERP.Domain.Compliance.Security;
 using Chandanala.ERP.Infrastructure.Persistence.Seeders;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +30,7 @@ public sealed class AdministrationSeederTests
 
     private sealed class FakeCoreDbContext : ICoreDbContext
     {
+        public DbSet<Customer> Customers { get; } = new InMemoryDbSet<Customer>();
         public DbSet<User> Users { get; } = new InMemoryDbSet<User>();
         public DbSet<Role> Roles { get; } = new InMemoryDbSet<Role>();
         public DbSet<UserRole> UserRoles { get; } = new InMemoryDbSet<UserRole>();
