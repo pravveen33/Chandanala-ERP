@@ -33,6 +33,14 @@ public sealed class FinanceDbContext : DbContext, IFinanceDbContext
 
     public DbSet<CommitmentPayment> CommitmentPayments => Set<CommitmentPayment>();
 
+    public DbSet<CreditNote> CreditNotes => Set<CreditNote>();
+
+    public DbSet<CreditNoteItem> CreditNoteItems => Set<CreditNoteItem>();
+
+    public DbSet<DebitNote> DebitNotes => Set<DebitNote>();
+
+    public DbSet<DebitNoteItem> DebitNoteItems => Set<DebitNoteItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
