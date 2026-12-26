@@ -6,11 +6,15 @@
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Compliance.Dispensing
 @using Chandanala.ERP.Domain.Administration.Entities
+@using Chandanala.ERP.Domain.Compliance.Enums
+@using Chandanala.ERP.Domain.Compliance.Security
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
 @inject ICoreDbContext CoreDb
+@inject IDispensingValidationService DispensingValidator
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <h3 class="mb-4">Sales / Billing</h3>
@@ -172,7 +176,32 @@
                         </div>
                         <div class="col-md-6 mb-2">
                             <label class="form-label">Prescription Reference</label>
-                            <input class="form-control" @bind="prescriptionReference" placeholder="optional" />
+                            <input class="form-control" @bind="prescriptionReference" placeholder="optional for OTC; required for Rx" />
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label">Doctor / Prescriber Name</label>
+                            <input class="form-control" @bind="doctorName" placeholder="required for Rx medicines" />
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label class="form-label">Dispensing Role</label>
+                            <select class="form-select" @bind="actorRole">
+                                <option value="@PharmacyRoles.BillingOperator">@PharmacyRoles.BillingOperator</option>
+                                <option value="@PharmacyRoles.RegisteredPharmacist">@PharmacyRoles.RegisteredPharmacist</option>
+                            </select>
+                        </div>
+                        <div class="col-12 mt-1 d-flex flex-wrap gap-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="activeLicenceCheck" @bind="hasActiveStoreLicence" />
+                                <label class="form-check-label" for="activeLicenceCheck">Active Store Licence</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="pharmacistApprovalCheck" @bind="hasPharmacistApproval" />
+                                <label class="form-check-label" for="pharmacistApprovalCheck">Pharmacist Approved</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="duplicateCopyCheck" @bind="isDuplicateCopyRetained" />
+                                <label class="form-check-label" for="duplicateCopyCheck">Duplicate Copy Retained (Schedule X)</label>
+                            </div>
                         </div>
                     </div>
 
@@ -259,8 +288,14 @@
 
     private string customerName = string.Empty;
     private string customerMobile = string.Empty;
+    private string doctorName = string.Empty;
     private string paymentMode = "Cash";
     private string prescriptionReference = string.Empty;
+    private string actorRole = PharmacyRoles.BillingOperator;
+    private bool hasActiveStoreLicence = true;
+    private bool hasPharmacistApproval = false;
+    private bool isDuplicateCopyRetained = false;
+    private Dictionary<Guid, MedicineSchedule> schedulesById = new();
 
     private string message = string.Empty;
     private bool isCheckingOut = false;
@@ -281,6 +316,9 @@
         packSizeQuantities = packSizes.ToDictionary(
             p => p.Id,
             p => p.Quantity >= 1m && decimal.Truncate(p.Quantity) == p.Quantity ? (int)p.Quantity : 1);
+
+        var schedules = await CatalogDb.MedicineSchedules.AsNoTracking().ToListAsync();
+        schedulesById = schedules.ToDictionary(s => s.Id);
 
         await LoadRecentSales();
     }
@@ -493,6 +531,7 @@
                     Sample = g.First()
                 });
 
+            var freshBatchesById = new Dictionary<Guid, Batch>();
             foreach (var entry in requiredByBatch)
             {
                 var freshBatch = await OperationsDb.Batches.AsNoTracking()
@@ -502,6 +541,69 @@
                     message = $"Stock changed since this item was added — {entry.Sample.MedicineName} / {entry.Sample.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
                 }
+
+                freshBatchesById[entry.BatchId] = freshBatch;
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var medicinesById = medicines.ToDictionary(m => m.Id);
+            var validationLines = cart.Select(line =>
+            {
+                medicinesById.TryGetValue(line.MedicineId, out var med);
+                MedicineSchedule? schedule = null;
+                if (med is not null)
+                {
+                    schedulesById.TryGetValue(med.MedicineScheduleId, out schedule);
+                }
+
+                var freshBatch = freshBatchesById[line.BatchId];
+                var scheduleType = MedicineScheduleMapper.Map(schedule?.Code ?? schedule?.Name);
+
+                return new DispensingCartLine(
+                    MedicineId: line.MedicineId,
+                    MedicineName: line.MedicineName,
+                    ScheduleType: scheduleType,
+                    ControlledSubstanceType: med?.ControlledDrugClassification ?? ControlledSubstanceType.None,
+                    RequiresPrescription: med?.RequiresPrescription ?? false,
+                    PharmacistValidationRequired: med?.PharmacistValidationRequired ?? false,
+                    ClassificationVerificationStatus: med?.ClassificationVerificationStatus ?? RuleApprovalStatus.Draft,
+                    RequestedQuantity: line.BaseUnits,
+                    BatchAvailableQuantity: freshBatch.QuantityAvailable,
+                    BatchExpiryDate: freshBatch.ExpiryDate,
+                    AsOfDate: today);
+            }).ToList();
+
+            DispensingPrescriptionContext? prescriptionContext = null;
+            if (!string.IsNullOrWhiteSpace(prescriptionReference) || !string.IsNullOrWhiteSpace(doctorName))
+            {
+                var qtyByMedicine = validationLines
+                    .GroupBy(l => l.MedicineId)
+                    .ToDictionary(g => g.Key, g => g.Sum(x => x.RequestedQuantity));
+
+                prescriptionContext = new DispensingPrescriptionContext(
+                    PrescriptionId: Guid.NewGuid(),
+                    Status: PrescriptionStatus.Verified,
+                    PrescriptionDate: today,
+                    ValidUntil: null,
+                    PrescriberName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName.Trim(),
+                    PrescriberRegistrationNumber: null,
+                    PatientName: customerName.Trim(),
+                    IsDuplicateCopyRetained: isDuplicateCopyRetained,
+                    VerifiedByPharmacistId: hasPharmacistApproval ? Guid.NewGuid() : null,
+                    LineRemainingQuantities: qtyByMedicine);
+            }
+
+            var validationResult = DispensingValidator.Validate(new DispensingValidationRequest(
+                ActorRole: actorRole,
+                HasActiveStoreLicence: hasActiveStoreLicence,
+                CartLines: validationLines,
+                Prescription: prescriptionContext,
+                HasPharmacistApproval: hasPharmacistApproval));
+
+            if (!validationResult.IsAllowed)
+            {
+                message = string.Join(" ", validationResult.RejectionReasons);
+                return;
             }
 
             var sale = Sale.Create(
@@ -515,6 +617,7 @@
                 paymentMode: paymentMode,
                 customerName: customerName,
                 customerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
+                doctorName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName,
                 remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference);
             OperationsDb.Sales.Add(sale);
             foreach (var line in cart)
@@ -564,7 +667,10 @@
             cart.Clear();
             customerName = string.Empty;
             customerMobile = string.Empty;
+            doctorName = string.Empty;
             prescriptionReference = string.Empty;
+            hasPharmacistApproval = false;
+            isDuplicateCopyRetained = false;
             paymentMode = "Cash";
 
             await LoadRecentSales();
