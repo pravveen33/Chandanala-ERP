@@ -1,9 +1,11 @@
 ﻿using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.Customers.Entities;
 using Chandanala.ERP.Domain.MedicineKnowledge.Entities;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations.Administration;
+using Chandanala.ERP.Infrastructure.Persistence.Configurations.Core;
 using Chandanala.ERP.Infrastructure.Persistence.Configurations.Customers;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
@@ -20,6 +22,8 @@ public sealed class CoreDbContext : DbContext, ICoreDbContext
     public DbSet<Role> Roles => Set<Role>();
     public DbSet<UserRole> UserRoles => Set<UserRole>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<ModuleToggle> ModuleToggles => Set<ModuleToggle>();
+    public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs => Set<ModuleToggleAuditLog>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -29,5 +33,7 @@ public sealed class CoreDbContext : DbContext, ICoreDbContext
         modelBuilder.ApplyConfiguration(new RoleConfiguration());
         modelBuilder.ApplyConfiguration(new UserRoleConfiguration());
         modelBuilder.ApplyConfiguration(new AuditLogConfiguration());
+        modelBuilder.ApplyConfiguration(new ModuleToggleConfiguration());
+        modelBuilder.ApplyConfiguration(new ModuleToggleAuditLogConfiguration());
     }
 }

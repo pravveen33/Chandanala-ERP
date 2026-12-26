@@ -1,0 +1,16 @@
+title = "CHANDANALA-CORE gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[rules.allowlist]
+description = "Allow canonical non-secret D1-D9 ModuleKey seed identifiers in EF Core migrations"
+paths = [
+    '''^src/Chandanala\.ERP\.Infrastructure/Persistence/Migrations/Core/''',
+]
+regexes = [
+    '''ModuleKey\s*=\s*"(D[1-9]_[A-Za-z]+|DocIntel)"''',
+]
