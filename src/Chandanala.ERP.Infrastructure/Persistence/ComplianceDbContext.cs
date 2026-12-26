@@ -1,9 +1,10 @@
+using Chandanala.ERP.Application.Compliance;
 using Chandanala.ERP.Domain.Compliance.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Chandanala.ERP.Infrastructure.Persistence;
 
-public sealed class ComplianceDbContext : DbContext
+public sealed class ComplianceDbContext : DbContext, IComplianceDbContext
 {
     public ComplianceDbContext(DbContextOptions<ComplianceDbContext> options)
         : base(options)
