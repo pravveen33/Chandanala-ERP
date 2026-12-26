@@ -37,6 +37,16 @@ public sealed class ComplianceDbContextFactory : IDesignTimeDbContextFactory<Com
         return new ComplianceDbContext(optionsBuilder.Options);
     }
 }
+public sealed class FinanceDbContextFactory : IDesignTimeDbContextFactory<FinanceDbContext>
+{
+    public FinanceDbContext CreateDbContext(string[] args)
+    {
+        var connectionString = DesignTimeConnectionResolver.ResolveDefaultConnection();
+        var optionsBuilder = new DbContextOptionsBuilder<FinanceDbContext>();
+        optionsBuilder.UseNpgsql(connectionString);
+        return new FinanceDbContext(optionsBuilder.Options);
+    }
+}
 internal static class DesignTimeConnectionResolver
 {
     public static string ResolveDefaultConnection()

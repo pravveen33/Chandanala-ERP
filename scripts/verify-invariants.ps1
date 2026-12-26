@@ -2,11 +2,14 @@ $ErrorActionPreference = "Stop"
 $repoRoot = if ($PSScriptRoot) { (Resolve-Path (Join-Path $PSScriptRoot "..")).Path } else { (Get-Location).Path }
 Set-Location $repoRoot
 Write-Host "=== ENG-INVARIANTS-001: READ-ONLY STRUCTURAL VERIFICATION ===" -ForegroundColor Cyan
-# 1. Zero pending EF Core model changes across all 3 DbContexts
+# 1. Zero pending EF Core model changes across all 6 DbContexts
 $contexts = @(
-    @{ Name = "AppDbContext";     Proj = "src/Chandanala.ERP.Web" },
-    @{ Name = "CoreDbContext";    Proj = "src/Chandanala.ERP.Infrastructure" },
-    @{ Name = "CatalogDbContext"; Proj = "src/Chandanala.ERP.Infrastructure" }
+    @{ Name = "AppDbContext";      Proj = "src/Chandanala.ERP.Web" },
+    @{ Name = "CoreDbContext";     Proj = "src/Chandanala.ERP.Infrastructure" },
+    @{ Name = "CatalogDbContext";  Proj = "src/Chandanala.ERP.Infrastructure" },
+    @{ Name = "FinanceDbContext";  Proj = "src/Chandanala.ERP.Infrastructure" },
+    @{ Name = "DocIntelDbContext"; Proj = "src/Chandanala.ERP.Infrastructure" },
+    @{ Name = "AiFabricDbContext"; Proj = "src/Chandanala.ERP.Infrastructure" }
 )
 foreach ($ctx in $contexts) {
     $out = dotnet ef migrations has-pending-model-changes --no-build --context $ctx.Name --project $ctx.Proj --startup-project src/Chandanala.ERP.Web 2>&1
