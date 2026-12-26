@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shaarada Pharmacy — Retail A4 Tax Invoice</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 10mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 11px;
+      color: #1c2833;
+      background: #eef2f5;
+    }
+
+    .sheet {
+      width: 190mm;
+      margin: 0 auto;
+      padding: 8mm;
+      background: #fff;
+      border-top: 5px solid #0B4F6C;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    @media print {
+      body { padding: 0; background: #fff; }
+      .sheet { width: 100%; padding: 0; box-shadow: none; }
+      .no-print { display: none !important; }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px solid #0B4F6C;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      font-size: 20px;
+      font-weight: 800;
+      color: #0B4F6C;
+    }
+
+    .meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 8px;
+      background: #f4f8fa;
+      border-left: 4px solid #1E7E5C;
+      margin-bottom: 10px;
+      font-size: 10.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 10px;
+    }
+
+    th {
+      background: #0B4F6C;
+      color: #fff;
+      font-size: 9.5px;
+      padding: 5px 4px;
+      border: 1px solid #0B4F6C;
+      text-align: left;
+    }
+
+    td {
+      border: 1px solid #d5dfe5;
+      padding: 5px 4px;
+      font-size: 9.5px;
+      vertical-align: top;
+    }
+
+    .num { text-align: right; }
+    .center { text-align: center; }
+
+    .bottom-section {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .slab-table th {
+      background: #1E7E5C;
+      border-color: #1E7E5C;
+    }
+
+    .grand-row td {
+      background: #0B4F6C;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .print-bar {
+      width: 190mm;
+      margin: 0 auto 10px auto;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar no-print">
+    <button type="button" onclick="window.print()">Print A4 Retail Invoice</button>
+  </div>
+
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="brand">SHAARADA PHARMACY</div>
+        <div>[UNVERIFIED] Full Street Address, Hanamkonda, Warangal, Telangana - 506001</div>
+        <div>Phone: [UNVERIFIED] | GSTIN: [UNVERIFIED] | DL No(s): [UNVERIFIED]</div>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 14px; font-weight: 700; color: #1E7E5C;">TAX INVOICE (RETAIL)</div>
+        <div><strong>Invoice #:</strong> INV-20261224-0018</div>
+        <div><strong>Date:</strong> 24-Dec-2026 14:25</div>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div>
+        <div><strong>Customer / Patient:</strong> Venkataiah Goud</div>
+        <div><strong>Phone:</strong> [UNVERIFIED]</div>
+        <div><strong>Prescribed By:</strong> Dr. S. Narasimha Rao (Reg: [UNVERIFIED])</div>
+      </div>
+      <div style="text-align: right;">
+        <div><strong>Payment Mode:</strong> Card</div>
+        <div><strong>Place of Supply:</strong> Telangana (36)</div>
+        <div><strong>Pharmacist Reg No:</strong> [UNVERIFIED]</div>
+      </div>
+    </div>
+
+    <!-- 13-column Retail A4 Table -->
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Product Description</th>
+          <th>Mfr</th>
+          <th>HSN</th>
+          <th>Batch</th>
+          <th>Exp</th>
+          <th class="num">Qty / Unit</th>
+          <th class="num">MRP</th>
+          <th class="num">Rate</th>
+          <th class="num">Disc</th>
+          <th class="num">Taxable</th>
+          <th class="num">GST%</th>
+          <th class="num">Net Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="center">1</td>
+          <td>DOLO 650MG TAB (Loose)</td>
+          <td>Micro</td>
+          <td>30049099</td>
+          <td>DL6504A</td>
+          <td>08/2028</td>
+          <td class="num">10 Tab(s)</td>
+          <td class="num">2.24</td>
+          <td class="num">2.00</td>
+          <td class="num">0.00</td>
+          <td class="num">20.00</td>
+          <td class="num">12%</td>
+          <td class="num"><strong>22.40</strong></td>
+        </tr>
+        <tr>
+          <td class="center">2</td>
+          <td>PAN-D CAPSULE (MRP Incl.)</td>
+          <td>Alkem</td>
+          <td>30049099</td>
+          <td>PD2411C</td>
+          <td>11/2027</td>
+          <td class="num">1 Strip (15)</td>
+          <td class="num">207.00</td>
+          <td class="num">184.82</td>
+          <td class="num">0.00</td>
+          <td class="num">184.82</td>
+          <td class="num">12%</td>
+          <td class="num"><strong>207.00</strong></td>
+        </tr>
+        <tr>
+          <td class="center">3</td>
+          <td>VOLINI SPRAY 60G</td>
+          <td>Sun</td>
+          <td>30049099</td>
+          <td>VL6091</td>
+          <td>02/2028</td>
+          <td class="num">1 Unit</td>
+          <td class="num">210.00</td>
+          <td class="num">177.97</td>
+          <td class="num">10.00</td>
+          <td class="num">167.97</td>
+          <td class="num">18%</td>
+          <td class="num"><strong>198.20</strong></td>
+        </tr>
+        <tr>
+          <td class="center">4</td>
+          <td>HUMALOG MIX 25 CARTRIDGE</td>
+          <td>Lilly</td>
+          <td>30043110</td>
+          <td>HM2501</td>
+          <td>06/2027</td>
+          <td class="num">1 Unit</td>
+          <td class="num">620.00</td>
+          <td class="num">590.48</td>
+          <td class="num">0.00</td>
+          <td class="num">590.48</td>
+          <td class="num">5%</td>
+          <td class="num"><strong>620.00</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="bottom-section">
+      <div>
+        <table class="slab-table">
+          <thead>
+            <tr>
+              <th>GST Slab</th>
+              <th class="num">Taxable</th>
+              <th class="num">CGST</th>
+              <th class="num">SGST</th>
+              <th class="num">Total GST</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>5%</td>
+              <td class="num">₹590.48</td>
+              <td class="num">₹14.76</td>
+              <td class="num">₹14.76</td>
+              <td class="num">₹29.52</td>
+            </tr>
+            <tr>
+              <td>12%</td>
+              <td class="num">₹204.82</td>
+              <td class="num">₹12.29</td>
+              <td class="num">₹12.29</td>
+              <td class="num">₹24.58</td>
+            </tr>
+            <tr>
+              <td>18%</td>
+              <td class="num">₹167.97</td>
+              <td class="num">₹15.12</td>
+              <td class="num">₹15.12</td>
+              <td class="num">₹30.23</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style="font-size: 9.5px; color: #4a5a66;">
+          <strong>Amount in Words:</strong> Rupees One Thousand Forty-Eight Only.<br />
+          <strong>Declaration:</strong> Certified that particulars above are true and correct.
+        </div>
+      </div>
+
+      <div>
+        <table>
+          <tr><td>Subtotal (Taxable)</td><td class="num">₹963.27</td></tr>
+          <tr><td>Total Discount</td><td class="num">₹10.00</td></tr>
+          <tr><td>Total CGST</td><td class="num">₹42.17</td></tr>
+          <tr><td>Total SGST</td><td class="num">₹42.17</td></tr>
+          <tr><td>Round Off</td><td class="num">₹0.39</td></tr>
+          <tr class="grand-row"><td>Grand Total</td><td class="num">₹1,048.00</td></tr>
+        </table>
+        <div style="text-align: right; margin-top: 22px; font-size: 10px;">
+          For <strong>SHAARADA PHARMACY</strong><br /><br />
+          Authorized Signatory
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

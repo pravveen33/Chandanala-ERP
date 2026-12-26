@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shaarada Pharmacy — Wholesale A4 Landscape Tax Invoice</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 10px;
+      color: #1c2833;
+      background: #eef2f5;
+    }
+
+    .sheet {
+      width: 281mm;
+      margin: 0 auto;
+      padding: 6mm;
+      background: #fff;
+      border-top: 5px solid #0B4F6C;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    @media print {
+      body { padding: 0; background: #fff; }
+      .sheet { width: 100%; padding: 0; box-shadow: none; }
+      .no-print { display: none !important; }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 2px solid #0B4F6C;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0B4F6C;
+    }
+
+    .party-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 8px;
+      padding: 6px 8px;
+      background: #f4f8fa;
+      border-left: 4px solid #1E7E5C;
+      margin-bottom: 8px;
+      font-size: 9.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+    }
+
+    th {
+      background: #0B4F6C;
+      color: #fff;
+      font-size: 8.5px;
+      padding: 4px 3px;
+      border: 1px solid #0B4F6C;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    td {
+      border: 1px solid #d5dfe5;
+      padding: 4px 3px;
+      font-size: 8.5px;
+      vertical-align: top;
+    }
+
+    .num { text-align: right; }
+    .center { text-align: center; }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 10px;
+      align-items: start;
+    }
+
+    .ledger-th {
+      background: #1E7E5C !important;
+      border-color: #1E7E5C !important;
+    }
+
+    .grand-row td {
+      background: #0B4F6C;
+      color: #fff;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+
+    .print-bar {
+      width: 281mm;
+      margin: 0 auto 8px auto;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar no-print">
+    <button type="button" onclick="window.print()">Print A4 Landscape Wholesale Invoice</button>
+  </div>
+
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="brand">SHAARADA PHARMACY (WHOLESALE DIVISION)</div>
+        <div>[UNVERIFIED] Full Street Address, Hanamkonda, Warangal, Telangana - 506001</div>
+        <div>Phone: [UNVERIFIED] | GSTIN: [UNVERIFIED] | DL 20B/21B: [UNVERIFIED]</div>
+      </div>
+      <div style="text-align: right;">
+        <div style="font-size: 13px; font-weight: 700; color: #1E7E5C;">B2B TAX INVOICE (INTER-STATE IGST)</div>
+        <div><strong>Invoice #:</strong> WSI-20261224-0004 | <strong>Date:</strong> 24-Dec-2026</div>
+        <div><strong>Terms:</strong> Credit 30 Days | <strong>Due Date:</strong> 23-Jan-2027</div>
+      </div>
+    </div>
+
+    <div class="party-grid">
+      <div>
+        <div><strong>Buyer:</strong> Sri Sai Medicals &amp; Agencies</div>
+        <div><strong>Address:</strong> Vijayawada, NTR District, Andhra Pradesh</div>
+        <div><strong>Buyer GSTIN:</strong> [UNVERIFIED] | <strong>DL No:</strong> [UNVERIFIED]</div>
+      </div>
+      <div>
+        <div><strong>Place of Supply:</strong> Andhra Pradesh (37)</div>
+        <div><strong>Transporter:</strong> Navata Road Transport</div>
+        <div><strong>LR No / Date:</strong> LR-88421 / 24-Dec-2026</div>
+      </div>
+      <div style="text-align: right;">
+        <div><strong>Order Ref:</strong> PO-AP-119</div>
+        <div><strong>Sales Rep:</strong> K. Madhukar</div>
+        <div><strong>Pharmacist Reg No:</strong> [UNVERIFIED]</div>
+      </div>
+    </div>
+
+    <!-- 20-column Wholesale A4 Landscape Table -->
+    <table>
+      <thead>
+        <tr>
+          <th class="center">#</th>
+          <th>Product Description</th>
+          <th>Mfr</th>
+          <th>Pack</th>
+          <th>HSN</th>
+          <th>Batch</th>
+          <th>Exp</th>
+          <th class="num">Qty</th>
+          <th class="num">Free</th>
+          <th class="num">MRP</th>
+          <th class="num">PTR</th>
+          <th class="num">PTS/Rate</th>
+          <th class="num">Gross</th>
+          <th class="num">Sch%</th>
+          <th class="num">CD%</th>
+          <th class="num">Disc</th>
+          <th class="num">Taxable</th>
+          <th class="num">IGST%</th>
+          <th class="num">IGST Amt</th>
+          <th class="num">Net Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="center">1</td>
+          <td>DOLO 650MG TAB</td>
+          <td>Micro</td>
+          <td>15T</td>
+          <td>30049099</td>
+          <td>DL6504A</td>
+          <td>08/2028</td>
+          <td class="num">100</td>
+          <td class="num">10</td>
+          <td class="num">33.60</td>
+          <td class="num">24.00</td>
+          <td class="num">21.60</td>
+          <td class="num">2,160.00</td>
+          <td class="num">0.0%</td>
+          <td class="num">2.0%</td>
+          <td class="num">43.20</td>
+          <td class="num">2,116.80</td>
+          <td class="num">12%</td>
+          <td class="num">254.02</td>
+          <td class="num"><strong>2,370.82</strong></td>
+        </tr>
+        <tr>
+          <td class="center">2</td>
+          <td>AUGMENTIN 625 DUO TAB</td>
+          <td>GSK</td>
+          <td>10T</td>
+          <td>30041020</td>
+          <td>AG6259B</td>
+          <td>05/2027</td>
+          <td class="num">50</td>
+          <td class="num">5</td>
+          <td class="num">223.00</td>
+          <td class="num">159.29</td>
+          <td class="num">143.36</td>
+          <td class="num">7,168.00</td>
+          <td class="num">5.0%</td>
+          <td class="num">0.0%</td>
+          <td class="num">358.40</td>
+          <td class="num">6,809.60</td>
+          <td class="num">12%</td>
+          <td class="num">817.15</td>
+          <td class="num"><strong>7,626.75</strong></td>
+        </tr>
+        <tr>
+          <td class="center">3</td>
+          <td>VOLINI SPRAY 60G</td>
+          <td>Sun</td>
+          <td>60G</td>
+          <td>30049099</td>
+          <td>VL6091</td>
+          <td>02/2028</td>
+          <td class="num">20</td>
+          <td class="num">0</td>
+          <td class="num">210.00</td>
+          <td class="num">150.00</td>
+          <td class="num">135.00</td>
+          <td class="num">2,700.00</td>
+          <td class="num">0.0%</td>
+          <td class="num">2.0%</td>
+          <td class="num">54.00</td>
+          <td class="num">2,646.00</td>
+          <td class="num">18%</td>
+          <td class="num">476.28</td>
+          <td class="num"><strong>3,122.28</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer-grid">
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th class="ledger-th">Credit / Outstanding Ledger</th>
+              <th class="ledger-th num">Amount (₹)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Previous Opening Balance</td><td class="num">14,500.00</td></tr>
+            <tr><td>Less: Payments Received</td><td class="num">5,000.00</td></tr>
+            <tr><td>Current Invoice Amount</td><td class="num">13,120.00</td></tr>
+            <tr><td><strong>Total Net Outstanding</strong></td><td class="num"><strong>22,620.00</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <table>
+          <thead>
+            <tr>
+              <th class="ledger-th">IGST Slab</th>
+              <th class="ledger-th num">Taxable</th>
+              <th class="ledger-th num">IGST</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>12%</td><td class="num">₹8,926.40</td><td class="num">₹1,071.17</td></tr>
+            <tr><td>18%</td><td class="num">₹2,646.00</td><td class="num">₹476.28</td></tr>
+          </tbody>
+        </table>
+        <div style="font-size: 9px; color: #4a5a66;">
+          <strong>Bank Details:</strong> [UNVERIFIED] | <strong>IFSC:</strong> [UNVERIFIED]
+        </div>
+      </div>
+
+      <div>
+        <table>
+          <tr><td>Gross Amount</td><td class="num">₹12,028.00</td></tr>
+          <tr><td>Total Discount</td><td class="num">₹455.60</td></tr>
+          <tr><td>Taxable Value</td><td class="num">₹11,572.40</td></tr>
+          <tr><td>Total IGST</td><td class="num">₹1,547.45</td></tr>
+          <tr><td>Round Off</td><td class="num">₹0.15</td></tr>
+          <tr class="grand-row"><td>Net Invoice Total</td><td class="num">₹13,120.00</td></tr>
+        </table>
+        <div style="text-align: right; margin-top: 14px; font-size: 9px;">
+          For <strong>SHAARADA PHARMACY</strong> — Authorized Signatory
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
