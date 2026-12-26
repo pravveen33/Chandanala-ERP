@@ -14,6 +14,8 @@ public sealed class ProcurementDbContext : DbContext, IProcurementDbContext
     public DbSet<SupplierChangeRequest> SupplierChangeRequests => Set<SupplierChangeRequest>();
     public DbSet<Purchase> Purchases => Set<Purchase>();
     public DbSet<PurchaseItem> PurchaseItems => Set<PurchaseItem>();
+    public DbSet<PurchaseReturn> PurchaseReturns => Set<PurchaseReturn>();
+    public DbSet<PurchaseReturnItem> PurchaseReturnItems => Set<PurchaseReturnItem>();
     public void SetOriginalRowVersion(Supplier entity, uint rowVersion)
     {
         Entry(entity).Property(e => e.RowVersion).OriginalValue = rowVersion;
