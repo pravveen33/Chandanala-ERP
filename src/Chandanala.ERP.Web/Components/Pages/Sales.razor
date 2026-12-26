@@ -7,6 +7,7 @@
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Compliance.Dispensing
+@using Chandanala.ERP.Application.Compliance.Registers
 @using Chandanala.ERP.Domain.Administration.Entities
 @using Chandanala.ERP.Domain.Compliance.Enums
 @using Chandanala.ERP.Domain.Compliance.Security
@@ -15,6 +16,7 @@
 @inject IOperationsDbContext OperationsDb
 @inject ICoreDbContext CoreDb
 @inject IDispensingValidationService DispensingValidator
+@inject IStatutoryRegisterWriter StatutoryRegisterWriter
 @inject Microsoft.JSInterop.IJSRuntime JS
 
 <h3 class="mb-4">Sales / Billing</h3>
@@ -24,6 +26,14 @@
     <div class="alert @(message.Contains("Successfully") ? "alert-success" : "alert-danger") alert-dismissible fade show">
         @message
         <button type="button" class="btn-close" @onclick="() => message = string.Empty"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(complianceWarning))
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        <strong>Statutory Register Warning:</strong> @complianceWarning
+        <button type="button" class="btn-close" @onclick="() => complianceWarning = string.Empty"></button>
     </div>
 }
 
@@ -202,6 +212,10 @@
                                 <input class="form-check-input" type="checkbox" id="duplicateCopyCheck" @bind="isDuplicateCopyRetained" />
                                 <label class="form-check-label" for="duplicateCopyCheck">Duplicate Copy Retained (Schedule X)</label>
                             </div>
+                        </div>
+                        <div class="col-12 mt-2">
+                            <label class="form-label">Duplicate Copy Reference (Schedule X)</label>
+                            <input class="form-control" @bind="duplicateCopyReference" placeholder="required for Schedule X dispensing (e.g. file/scan reference)" />
                         </div>
                     </div>
 
@@ -402,9 +416,11 @@
     private bool hasActiveStoreLicence = true;
     private bool hasPharmacistApproval = false;
     private bool isDuplicateCopyRetained = false;
+    private string duplicateCopyReference = string.Empty;
     private Dictionary<Guid, MedicineSchedule> schedulesById = new();
 
     private string message = string.Empty;
+    private string complianceWarning = string.Empty;
     private bool isCheckingOut = false;
     private bool isLoadingSales = true;
     private InvoicePreviewModel? previewInvoice;
@@ -614,6 +630,7 @@
     {
         isCheckingOut = true;
         message = string.Empty;
+        complianceWarning = string.Empty;
 
         try
         {
@@ -763,6 +780,63 @@
                     remarks: $"Invoice {sale.InvoiceNumber} ({line.Quantity} {UnitLabel(line)})"));
             }
             await OperationsDb.SaveChangesAsync();
+
+            var dispensedAtUtc = DateTimeOffset.UtcNow;
+            var pharmacistId = prescriptionContext?.VerifiedByPharmacistId is { } verifiedId && verifiedId != Guid.Empty
+                ? verifiedId
+                : Guid.NewGuid();
+            var complianceFailures = new List<string>();
+            for (var i = 0; i < cart.Count; i++)
+            {
+                var line = cart[i];
+                var validationLine = validationLines[i];
+                if (!StatutoryRegisterTrigger.RequiresEntry(validationLine.ScheduleType, validationLine.ControlledSubstanceType))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var registerRequest = new RecordDispenseComplianceRequest(
+                        SaleId: sale.Id,
+                        InvoiceNumber: sale.InvoiceNumber,
+                        PrescriptionId: prescriptionContext?.PrescriptionId ?? Guid.NewGuid(),
+                        PrescriptionNumber: string.IsNullOrWhiteSpace(prescriptionReference)
+                            ? sale.InvoiceNumber
+                            : prescriptionReference.Trim(),
+                        PatientName: customerName.Trim(),
+                        PatientAddress: null,
+                        PrescriberName: string.IsNullOrWhiteSpace(doctorName) ? "Not Specified" : doctorName.Trim(),
+                        PrescriberRegistrationNumber: null,
+                        MedicineId: line.MedicineId,
+                        MedicineNameSnapshot: line.MedicineName,
+                        BatchId: line.BatchId,
+                        BatchNumber: line.BatchNo,
+                        QuantityDispensed: line.BaseUnits,
+                        ScheduleType: validationLine.ScheduleType,
+                        ControlledSubstanceType: validationLine.ControlledSubstanceType,
+                        DuplicateCopyReference: string.IsNullOrWhiteSpace(duplicateCopyReference)
+                            ? null
+                            : duplicateCopyReference.Trim(),
+                        DuplicateCopySha256: null,
+                        DispensedByPharmacistId: pharmacistId,
+                        DispensedByPharmacistName: actorRole,
+                        DispensedAtUtc: dispensedAtUtc);
+
+                    await StatutoryRegisterWriter.RecordDispenseAsync(registerRequest);
+                }
+                catch (Exception regEx)
+                {
+                    complianceFailures.Add($"{line.MedicineName}: {regEx.Message}");
+                }
+            }
+
+            if (complianceFailures.Count > 0)
+            {
+                complianceWarning =
+                    $"Sale {sale.InvoiceNumber} was saved, but statutory register recording failed for: {string.Join("; ", complianceFailures)}. Reconcile immediately.";
+            }
+
             CoreDb.AuditLogs.Add(AuditLog.Create(
                 module: "Sales",
                 entityName: nameof(Sale),
@@ -779,6 +853,7 @@
             prescriptionReference = string.Empty;
             hasPharmacistApproval = false;
             isDuplicateCopyRetained = false;
+            duplicateCopyReference = string.Empty;
             paymentMode = "Cash";
 
             await LoadRecentSales();
