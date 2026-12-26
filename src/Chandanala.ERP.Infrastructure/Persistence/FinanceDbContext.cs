@@ -41,6 +41,14 @@ public sealed class FinanceDbContext : DbContext, IFinanceDbContext
 
     public DbSet<DebitNoteItem> DebitNoteItems => Set<DebitNoteItem>();
 
+    public DbSet<PaymentVoucher> PaymentVouchers => Set<PaymentVoucher>();
+
+    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+
+    public DbSet<ReceiptVoucher> ReceiptVouchers => Set<ReceiptVoucher>();
+
+    public DbSet<ReceiptAllocation> ReceiptAllocations => Set<ReceiptAllocation>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
