@@ -8,5 +8,7 @@ public interface IOperationsDbContext
     DbSet<StockTransaction> StockTransactions { get; }
     DbSet<Sale> Sales { get; }
     DbSet<SaleItem> SaleItems { get; }
+    DbSet<SalesReturn> SalesReturns { get; }
+    DbSet<SalesReturnItem> SalesReturnItems { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

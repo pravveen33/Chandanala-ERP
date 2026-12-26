@@ -9,6 +9,8 @@ public interface IProcurementDbContext
     DbSet<SupplierChangeRequest> SupplierChangeRequests { get; }
     DbSet<Purchase> Purchases { get; }
     DbSet<PurchaseItem> PurchaseItems { get; }
+    DbSet<PurchaseReturn> PurchaseReturns { get; }
+    DbSet<PurchaseReturnItem> PurchaseReturnItems { get; }
     void SetOriginalRowVersion(Supplier entity, uint rowVersion);
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
