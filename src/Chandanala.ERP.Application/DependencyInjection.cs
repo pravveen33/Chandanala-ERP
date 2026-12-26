@@ -4,6 +4,7 @@ using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Compliance.Dispensing;
 using Chandanala.ERP.Application.DocIntel.Mappers;
 using Chandanala.ERP.Application.DocIntel.Services;
+using Chandanala.ERP.Application.Finance.Ledgers;
 using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
 using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<SetUserActiveStateHandler>();
         services.AddScoped<IExpensePostingService, ExpensePostingService>();
         services.AddScoped<IFinanceReportService, FinanceReportService>();
+        services.AddScoped<IPartyLedgerService, PartyLedgerService>();
         // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
