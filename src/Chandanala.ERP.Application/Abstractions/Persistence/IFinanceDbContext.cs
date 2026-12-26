@@ -27,5 +27,9 @@ public interface IFinanceDbContext
 
     DbSet<CommitmentPayment> CommitmentPayments { get; }
 
+    DbSet<PaymentVoucher> PaymentVouchers { get; }
+
+    DbSet<ReceiptVoucher> ReceiptVouchers { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
