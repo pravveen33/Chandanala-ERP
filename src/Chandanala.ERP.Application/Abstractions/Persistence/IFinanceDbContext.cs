@@ -31,5 +31,9 @@ public interface IFinanceDbContext
 
     DbSet<ReceiptVoucher> ReceiptVouchers { get; }
 
+    DbSet<CreditNote> CreditNotes { get; }
+
+    DbSet<DebitNote> DebitNotes { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
