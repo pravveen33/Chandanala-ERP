@@ -1,6 +1,7 @@
 ﻿using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Common.Behaviors;
+using Chandanala.ERP.Application.Compliance.Dispensing;
 using Chandanala.ERP.Application.DocIntel.Mappers;
 using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Application.Finance.Services;
@@ -38,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IFinanceReportService, FinanceReportService>();
         // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
+        services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
