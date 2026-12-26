@@ -175,6 +175,128 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Procurement
                     b.ToTable("purchase_items", "procurement");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.PurchaseReturn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid?>("LinkedCreditNoteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginalInvoiceNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("OriginalPurchaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateOnly>("ReturnDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ReturnNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OriginalPurchaseId");
+
+                    b.HasIndex("ReturnNumber")
+                        .IsUnique();
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SupplierId");
+
+                    b.ToTable("purchase_returns", "procurement");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.PurchaseReturnItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BatchNumber")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<decimal>("GstAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("LineTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("MedicineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PurchaseReturnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<decimal>("UnitRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("MedicineId");
+
+                    b.HasIndex("PurchaseReturnId");
+
+                    b.ToTable("purchase_return_items", "procurement");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.Supplier", b =>
                 {
                     b.Property<Guid>("Id")
@@ -510,6 +632,15 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Procurement
                     b.Navigation("Purchase");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.PurchaseReturnItem", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Domain.Procurement.Entities.PurchaseReturn", null)
+                        .WithMany("Items")
+                        .HasForeignKey("PurchaseReturnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.SupplierChangeRequest", b =>
                 {
                     b.HasOne("Chandanala.ERP.Domain.Procurement.Entities.Supplier", "Supplier")
@@ -533,6 +664,11 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Procurement
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.Purchase", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Procurement.Entities.PurchaseReturn", b =>
                 {
                     b.Navigation("Items");
                 });
