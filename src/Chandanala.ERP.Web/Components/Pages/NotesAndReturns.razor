@@ -1,0 +1,649 @@
+@page "/finance/notes-and-returns"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Notes
+@using Chandanala.ERP.Application.Returns
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Domain.Procurement.Entities
+@using Microsoft.EntityFrameworkCore
+
+@inject IFinanceDbContext FinanceDb
+@inject IOperationsDbContext OperationsDb
+@inject IProcurementDbContext ProcurementDb
+@inject INotePostingService NotePostingService
+@inject IReturnOrchestrationService ReturnOrchestrationService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Notes &amp; Returns — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Credit Notes, Supplier Debit Notes &amp; Returns</h3>
+        <div class="text-muted small">
+            GL note posting (with separation of duties) and batch-tracked Sales / Purchase return orchestration
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <label class="form-label small fw-semibold mb-0">Current Operator (GL Poster):</label>
+        <input type="text" class="form-control form-control-sm" style="width: 190px;" @bind="currentOperator" />
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(successBanner))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successBanner = null"></button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == PageTab.CreditNotes ? "active" : "")"
+                @onclick="() => SelectTabAsync(PageTab.CreditNotes)">
+            Credit Notes (CN)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == PageTab.DebitNotes ? "active" : "")"
+                @onclick="() => SelectTabAsync(PageTab.DebitNotes)">
+            Supplier Debit Notes (DN)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == PageTab.Returns ? "active" : "")"
+                @onclick="() => SelectTabAsync(PageTab.Returns)">
+            Returns (Sales / Purchase)
+        </button>
+    </li>
+</ul>
+
+@if (activeTab == PageTab.CreditNotes)
+{
+    <div class="card shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Credit Notes (Customer &amp; Supplier)</span>
+            <select class="form-select form-select-sm" style="width: 190px;" @bind="noteStatusFilter" @bind:after="LoadNotesAsync">
+                <option value="All">All Statuses</option>
+                @foreach (var s in Enum.GetValues<NoteWorkflowStatus>())
+                {
+                    <option value="@s.ToString()">@s</option>
+                }
+            </select>
+        </div>
+        <div class="card-body p-0">
+            @if (isBusy)
+            {
+                <div class="p-4 text-muted">Loading credit notes...</div>
+            }
+            else if (creditNotes.Count == 0)
+            {
+                <div class="p-4 text-center text-muted">No credit notes match the selected filter.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>CN #</th>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Category</th>
+                                <th>Party</th>
+                                <th>Invoice Ref</th>
+                                <th class="text-end">Total</th>
+                                <th>Status</th>
+                                <th>GL Action / Linked JE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var cn in creditNotes)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@cn.CreditNoteNumber</td>
+                                    <td>@cn.NoteDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                    <td>@cn.CreditNoteType</td>
+                                    <td>
+                                        <span class="badge @(cn.DocumentCategory == NoteDocumentCategory.GstStatutory ? "bg-primary" : "bg-secondary")">
+                                            @cn.DocumentCategory
+                                        </span>
+                                    </td>
+                                    <td class="small">
+                                        @(cn.CustomerId.HasValue ? $"Customer: {cn.CustomerId}" : $"Supplier: {cn.SupplierId}")
+                                    </td>
+                                    <td>@(cn.ReferenceInvoiceNumber ?? "-")</td>
+                                    <td class="text-end">@cn.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td><span class="badge bg-info text-dark">@cn.Status</span></td>
+                                    <td>
+                                        @if (cn.LinkedJournalEntryId is not null)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border">JE: @cn.LinkedJournalEntryId</span>
+                                        }
+                                        else if (cn.Status == NoteWorkflowStatus.Approved)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-success"
+                                                    @onclick="() => PostCreditNoteToGlAsync(cn)">
+                                                Post to GL
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Requires Approved status</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (activeTab == PageTab.DebitNotes)
+{
+    <div class="alert alert-secondary mb-3" role="alert">
+        <strong>Supplier-Only Policy:</strong> Debit Notes apply strictly to suppliers (`SupplierId`). Customer/Sales Debit Notes are not permitted.
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="fw-semibold">Supplier Debit Notes</span>
+            <select class="form-select form-select-sm" style="width: 190px;" @bind="noteStatusFilter" @bind:after="LoadNotesAsync">
+                <option value="All">All Statuses</option>
+                @foreach (var s in Enum.GetValues<NoteWorkflowStatus>())
+                {
+                    <option value="@s.ToString()">@s</option>
+                }
+            </select>
+        </div>
+        <div class="card-body p-0">
+            @if (isBusy)
+            {
+                <div class="p-4 text-muted">Loading supplier debit notes...</div>
+            }
+            else if (debitNotes.Count == 0)
+            {
+                <div class="p-4 text-center text-muted">No supplier debit notes match the selected filter.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>DN #</th>
+                                <th>Date</th>
+                                <th>Category</th>
+                                <th>Supplier ID</th>
+                                <th>Invoice Ref</th>
+                                <th class="text-end">Total</th>
+                                <th>Status</th>
+                                <th>GL Action / Linked JE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var dn in debitNotes)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@dn.DebitNoteNumber</td>
+                                    <td>@dn.NoteDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        <span class="badge @(dn.DocumentCategory == NoteDocumentCategory.GstStatutory ? "bg-primary" : "bg-secondary")">
+                                            @dn.DocumentCategory
+                                        </span>
+                                    </td>
+                                    <td class="small">@dn.SupplierId</td>
+                                    <td>@(dn.ReferenceInvoiceNumber ?? "-")</td>
+                                    <td class="text-end">@dn.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td><span class="badge bg-info text-dark">@dn.Status</span></td>
+                                    <td>
+                                        @if (dn.LinkedJournalEntryId is not null)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border">JE: @dn.LinkedJournalEntryId</span>
+                                        }
+                                        else if (dn.Status == NoteWorkflowStatus.Approved)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-success"
+                                                    @onclick="() => PostDebitNoteToGlAsync(dn)">
+                                                Post to GL
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Requires Approved status</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-info mb-3" role="alert">
+        <strong>Two-Step Return &amp; GL Separation:</strong> Processing a return updates batch stock and creates an <strong>Approved CreditNote</strong>, but does <strong>not</strong> auto-post to the General Ledger. Post the resulting Credit Note separately under the <strong>Credit Notes (CN)</strong> tab.
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-light fw-semibold">Process Sales or Purchase Return</div>
+        <div class="card-body">
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Return Type *</label>
+                    <select class="form-select form-select-sm" @bind="returnKind" @bind:after="OnReturnKindChangedAsync">
+                        <option value="@ReturnKind.Sales">Sales Return (Customer)</option>
+                        <option value="@ReturnKind.Purchase">Purchase Return (Supplier)</option>
+                    </select>
+                </div>
+
+                @if (returnKind == ReturnKind.Sales)
+                {
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-semibold mb-1">Original Sale Invoice *</label>
+                        <select class="form-select form-select-sm" @bind="selectedSaleIdText" @bind:after="LoadOriginalLinesAsync">
+                            <option value="">-- Select Sale --</option>
+                            @foreach (var s in recentSales)
+                            {
+                                <option value="@s.Id">@s.InvoiceNumber (@s.SaleDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) · @s.CustomerName)</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Customer ID (UUID) *</label>
+                        <input type="text" class="form-control form-control-sm" placeholder="Customer UUID" @bind="returnCustomerIdText" />
+                    </div>
+                }
+                else
+                {
+                    <div class="col-12 col-md-9">
+                        <label class="form-label small fw-semibold mb-1">Original Purchase Invoice *</label>
+                        <select class="form-select form-select-sm" @bind="selectedPurchaseIdText" @bind:after="LoadOriginalLinesAsync">
+                            <option value="">-- Select Purchase --</option>
+                            @foreach (var p in recentPurchases)
+                            {
+                                <option value="@p.Id">@p.InvoiceNumber (@p.PurchaseDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) · @p.PurchaseNumber)</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Return Number *</label>
+                    <input type="text" class="form-control form-control-sm" @bind="returnNumber" />
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Return Date *</label>
+                    <input type="date" class="form-control form-control-sm" @bind="returnDate" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Document Category *</label>
+                    <select class="form-select form-select-sm" @bind="returnCategory">
+                        @foreach (var cat in Enum.GetValues<NoteDocumentCategory>())
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Human Approved By *</label>
+                    <input type="text" class="form-control form-control-sm" placeholder="Required human approver name" @bind="returnApprovedBy" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label small fw-semibold mb-1">Reason *</label>
+                    <input type="text" class="form-control form-control-sm" placeholder="Return reason" @bind="returnReason" />
+                </div>
+            </div>
+
+            @if (returnLines.Count > 0)
+            {
+                <div class="table-responsive mb-3">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Batch</th>
+                                <th class="text-end">Original Qty</th>
+                                <th class="text-end">Unit Rate</th>
+                                <th class="text-end">GST %</th>
+                                <th class="text-end" style="width: 140px;">Return Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var line in returnLines)
+                            {
+                                <tr>
+                                    <td>@line.BatchNumber</td>
+                                    <td class="text-end">@line.OriginalQuantity</td>
+                                    <td class="text-end">@line.UnitRate.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@line.GstPercentage.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td>
+                                        <input type="number"
+                                               min="0"
+                                               max="@line.OriginalQuantity"
+                                               step="1"
+                                               class="form-control form-control-sm text-end"
+                                               @bind="line.ReturnQuantity" />
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <button type="button"
+                    class="btn btn-sm text-white"
+                    style="background-color: #0B4F6C;"
+                    disabled="@isBusy"
+                    @onclick="ProcessReturnAsync">
+                Process Return &amp; Create Credit Note
+            </button>
+        </div>
+    </div>
+}
+
+@code {
+    private enum PageTab
+    {
+        CreditNotes,
+        DebitNotes,
+        Returns
+    }
+
+    private enum ReturnKind
+    {
+        Sales,
+        Purchase
+    }
+
+    private sealed class ReturnLineRow
+    {
+        public Guid MedicineId { get; init; }
+        public Guid BatchId { get; init; }
+        public string BatchNumber { get; init; } = string.Empty;
+        public int OriginalQuantity { get; init; }
+        public decimal UnitRate { get; init; }
+        public decimal GstPercentage { get; init; }
+        public int ReturnQuantity { get; set; }
+    }
+
+    private PageTab activeTab = PageTab.CreditNotes;
+    private string currentOperator = "finance-poster";
+    private string noteStatusFilter = "All";
+    private bool isBusy;
+    private string? errorBanner;
+    private string? successBanner;
+
+    private List<CreditNote> creditNotes = [];
+    private List<DebitNote> debitNotes = [];
+
+    private ReturnKind returnKind = ReturnKind.Sales;
+    private List<Sale> recentSales = [];
+    private List<Purchase> recentPurchases = [];
+    private string selectedSaleIdText = string.Empty;
+    private string selectedPurchaseIdText = string.Empty;
+    private string returnCustomerIdText = string.Empty;
+    private string returnNumber = string.Empty;
+    private DateOnly returnDate;
+    private NoteDocumentCategory returnCategory = NoteDocumentCategory.GstStatutory;
+    private string returnApprovedBy = string.Empty;
+    private string returnReason = string.Empty;
+    private List<ReturnLineRow> returnLines = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        returnDate = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        SuggestReturnNumber();
+        await LoadNotesAsync();
+        await LoadReturnSourcesAsync();
+    }
+
+    private void SuggestReturnNumber()
+    {
+        var prefix = returnKind == ReturnKind.Sales ? "SR" : "PR";
+        var datePart = TimeProvider.GetUtcNow().UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var shortPart = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        returnNumber = $"{prefix}-{datePart}-{shortPart}";
+    }
+
+    private async Task SelectTabAsync(PageTab tab)
+    {
+        if (activeTab == tab)
+            return;
+
+        activeTab = tab;
+        if (tab is PageTab.CreditNotes or PageTab.DebitNotes)
+        {
+            await LoadNotesAsync();
+        }
+    }
+
+    private async Task LoadNotesAsync()
+    {
+        isBusy = true;
+        try
+        {
+            NoteWorkflowStatus? parsed = Enum.TryParse<NoteWorkflowStatus>(noteStatusFilter, out var s) ? s : null;
+
+            if (activeTab == PageTab.CreditNotes)
+            {
+                var q = FinanceDb.CreditNotes.AsNoTracking();
+                if (parsed is not null)
+                    q = q.Where(n => n.Status == parsed.Value);
+
+                creditNotes = await q.OrderByDescending(n => n.NoteDate).ThenByDescending(n => n.CreditNoteNumber).ToListAsync();
+            }
+            else if (activeTab == PageTab.DebitNotes)
+            {
+                var q = FinanceDb.DebitNotes.AsNoTracking();
+                if (parsed is not null)
+                    q = q.Where(n => n.Status == parsed.Value);
+
+                debitNotes = await q.OrderByDescending(n => n.NoteDate).ThenByDescending(n => n.DebitNoteNumber).ToListAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task LoadReturnSourcesAsync()
+    {
+        recentSales = await OperationsDb.Sales.AsNoTracking().OrderByDescending(s => s.SaleDate).Take(50).ToListAsync();
+        recentPurchases = await ProcurementDb.Purchases.AsNoTracking().OrderByDescending(p => p.PurchaseDate).Take(50).ToListAsync();
+    }
+
+    private async Task OnReturnKindChangedAsync()
+    {
+        returnLines.Clear();
+        selectedSaleIdText = string.Empty;
+        selectedPurchaseIdText = string.Empty;
+        SuggestReturnNumber();
+        await Task.CompletedTask;
+    }
+
+    private async Task LoadOriginalLinesAsync()
+    {
+        returnLines.Clear();
+        errorBanner = null;
+
+        if (returnKind == ReturnKind.Sales && Guid.TryParse(selectedSaleIdText, out var saleId))
+        {
+            var items = await OperationsDb.SaleItems.AsNoTracking().Where(i => i.SaleId == saleId).ToListAsync();
+            returnLines = items.Select(i => new ReturnLineRow
+            {
+                MedicineId = i.MedicineId,
+                BatchId = i.BatchId,
+                BatchNumber = i.BatchNumber,
+                OriginalQuantity = i.Quantity,
+                UnitRate = i.UnitPrice,
+                GstPercentage = i.GstPercentage,
+                ReturnQuantity = 0
+            }).ToList();
+        }
+        else if (returnKind == ReturnKind.Purchase && Guid.TryParse(selectedPurchaseIdText, out var purchaseId))
+        {
+            var items = await ProcurementDb.PurchaseItems.AsNoTracking().Where(i => i.PurchaseId == purchaseId).ToListAsync();
+            var medicineIds = items.Select(i => i.MedicineId).Distinct().ToList();
+            var batches = await OperationsDb.Batches.AsNoTracking().Where(b => medicineIds.Contains(b.MedicineId)).ToListAsync();
+
+            foreach (var item in items)
+            {
+                var matchedBatch = batches.FirstOrDefault(b =>
+                    b.MedicineId == item.MedicineId &&
+                    string.Equals(b.BatchNumber, item.BatchNumber, StringComparison.OrdinalIgnoreCase));
+
+                if (matchedBatch is not null)
+                {
+                    returnLines.Add(new ReturnLineRow
+                    {
+                        MedicineId = item.MedicineId,
+                        BatchId = matchedBatch.Id,
+                        BatchNumber = item.BatchNumber,
+                        OriginalQuantity = item.Quantity + item.FreeQuantity,
+                        UnitRate = item.PurchaseRate,
+                        GstPercentage = item.GstPercentage,
+                        ReturnQuantity = 0
+                    });
+                }
+            }
+        }
+    }
+
+    private async Task PostCreditNoteToGlAsync(CreditNote cn)
+    {
+        errorBanner = null;
+        successBanner = null;
+        try
+        {
+            var res = await NotePostingService.PostCreditNoteAsync(new PostCreditNoteRequest(cn.Id, currentOperator));
+            successBanner = $"Posted Credit Note {res.NoteNumber} to Journal Entry {res.JournalEntryId}.";
+            await LoadNotesAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+    }
+
+    private async Task PostDebitNoteToGlAsync(DebitNote dn)
+    {
+        errorBanner = null;
+        successBanner = null;
+        try
+        {
+            var res = await NotePostingService.PostDebitNoteAsync(new PostDebitNoteRequest(dn.Id, currentOperator));
+            successBanner = $"Posted Supplier Debit Note {res.NoteNumber} to Journal Entry {res.JournalEntryId}.";
+            await LoadNotesAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+    }
+
+    private async Task ProcessReturnAsync()
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        try
+        {
+            var selectedLines = returnLines.Where(l => l.ReturnQuantity > 0).ToList();
+            if (selectedLines.Count == 0)
+                throw new InvalidOperationException("Enter a Return Qty greater than zero for at least one line.");
+
+            if (returnKind == ReturnKind.Sales)
+            {
+                if (!Guid.TryParse(selectedSaleIdText, out var saleId))
+                    throw new InvalidOperationException("Please select an original Sale.");
+                if (!Guid.TryParse(returnCustomerIdText, out var customerId))
+                    throw new InvalidOperationException("Please enter a valid Customer UUID.");
+
+                var inputs = selectedLines.Select(l =>
+                {
+                    var taxable = l.ReturnQuantity * l.UnitRate;
+                    var gst = Math.Round(taxable * (l.GstPercentage / 100m), 2, MidpointRounding.AwayFromZero);
+                    return new SalesReturnLineInput(l.MedicineId, l.BatchId, l.BatchNumber, l.ReturnQuantity, l.UnitRate, gst, taxable + gst);
+                }).ToList();
+
+                var result = await ReturnOrchestrationService.ProcessSalesReturnAsync(new ProcessSalesReturnRequest(
+                    returnNumber,
+                    saleId,
+                    customerId,
+                    returnDate,
+                    returnReason,
+                    returnApprovedBy,
+                    TimeProvider.GetUtcNow(),
+                    returnCategory,
+                    inputs));
+
+                successBanner = $"Processed Sales Return {result.ReturnNumber}; created Approved Credit Note {result.CreditNoteNumber} (not yet posted to GL).";
+            }
+            else
+            {
+                if (!Guid.TryParse(selectedPurchaseIdText, out var purchaseId))
+                    throw new InvalidOperationException("Please select an original Purchase.");
+
+                var inputs = selectedLines.Select(l =>
+                {
+                    var taxable = l.ReturnQuantity * l.UnitRate;
+                    var gst = Math.Round(taxable * (l.GstPercentage / 100m), 2, MidpointRounding.AwayFromZero);
+                    return new PurchaseReturnLineInput(l.MedicineId, l.BatchId, l.BatchNumber, l.ReturnQuantity, l.UnitRate, gst, taxable + gst);
+                }).ToList();
+
+                var result = await ReturnOrchestrationService.ProcessPurchaseReturnAsync(new ProcessPurchaseReturnRequest(
+                    returnNumber,
+                    purchaseId,
+                    returnDate,
+                    returnReason,
+                    returnApprovedBy,
+                    TimeProvider.GetUtcNow(),
+                    returnCategory,
+                    inputs));
+
+                successBanner = $"Processed Purchase Return {result.ReturnNumber}; created Approved Supplier Credit Note {result.CreditNoteNumber} (not yet posted to GL).";
+            }
+
+            returnLines.Clear();
+            returnReason = string.Empty;
+            returnApprovedBy = string.Empty;
+            SuggestReturnNumber();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+    }
+}
