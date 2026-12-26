@@ -18,6 +18,10 @@ public sealed class ComplianceDbContext : DbContext
 
     public DbSet<ComplianceAuditEvent> ComplianceAuditEvents => Set<ComplianceAuditEvent>();
 
+    public DbSet<ScheduleH1RegisterEntry> ScheduleH1RegisterEntries => Set<ScheduleH1RegisterEntry>();
+
+    public DbSet<ScheduleXRecordEntry> ScheduleXRecordEntries => Set<ScheduleXRecordEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
