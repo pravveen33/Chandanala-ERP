@@ -17,7 +17,7 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Core
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.9")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -184,6 +184,276 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Core
                         .IsUnique();
 
                     b.ToTable("UserRoles", (string)null);
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Core.ModuleToggle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApprovedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ChangedBy")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("DependsOnKeys")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTimeOffset>("EffectiveFromUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ModuleKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<string>("Tier")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModuleKey")
+                        .IsUnique();
+
+                    b.ToTable("module_toggles", "core");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000001"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Wholesale Operations",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D1_Wholesale",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000003"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Inventory & Batch Management",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D3_Inventory",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000004"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Commercial Operations",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D4_CommercialOps",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000005"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Regulatory Compliance",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D5_Compliance",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000006"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Interoperability",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D6_Interoperability",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000007"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Edge Sync & Recovery",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D7_EdgeSyncRecovery",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000008"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Identity, Audit & Security",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D8_IdentityAuditSecurity",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Foundational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000002"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Retail POS",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = true,
+                            ModuleKey = "D2_RetailPos",
+                            Reason = "D1-D9 baseline",
+                            RowVersion = 0u,
+                            Tier = "Operational",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000009"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "",
+                            DisplayName = "Optional AI Capabilities",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = false,
+                            ModuleKey = "D9_OptionalAI",
+                            Reason = "Fail-closed default",
+                            RowVersion = 0u,
+                            Tier = "Optional",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        },
+                        new
+                        {
+                            Id = new Guid("11111111-1111-1111-1111-000000000010"),
+                            ApprovedBy = "system",
+                            ChangedBy = "system",
+                            DependsOnKeys = "D9_OptionalAI",
+                            DisplayName = "Document Intelligence",
+                            EffectiveFromUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            IsEnabled = false,
+                            ModuleKey = "DocIntel",
+                            Reason = "Fail-closed default",
+                            RowVersion = 0u,
+                            Tier = "Optional",
+                            UpdatedAtUtc = new DateTimeOffset(new DateTime(2026, 8, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Version = 1
+                        });
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Core.ModuleToggleAuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApprovedBy")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<DateTimeOffset>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ChangedBy")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("ModuleKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("NewIsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OldIsEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangedAtUtc");
+
+                    b.HasIndex("ModuleKey");
+
+                    b.ToTable("module_toggle_audit_logs", "core");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Customers.Entities.Customer", b =>

@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.Compliance.Security;
 using Chandanala.ERP.Infrastructure.Persistence.Seeders;
 using Microsoft.EntityFrameworkCore;
@@ -32,6 +33,8 @@ public sealed class AdministrationSeederTests
         public DbSet<Role> Roles { get; } = new InMemoryDbSet<Role>();
         public DbSet<UserRole> UserRoles { get; } = new InMemoryDbSet<UserRole>();
         public DbSet<AuditLog> AuditLogs { get; } = new InMemoryDbSet<AuditLog>();
+        public DbSet<ModuleToggle> ModuleToggles { get; } = new InMemoryDbSet<ModuleToggle>();
+        public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; } = new InMemoryDbSet<ModuleToggleAuditLog>();
 
         public int SaveChangesCalls { get; private set; }
 
