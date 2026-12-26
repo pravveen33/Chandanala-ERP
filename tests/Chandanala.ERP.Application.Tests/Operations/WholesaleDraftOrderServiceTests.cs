@@ -184,6 +184,8 @@ public sealed class WholesaleDraftOrderServiceTests
         public DbSet<SaleItem> SaleItems { get; } = new InMemoryDbSet<SaleItem>();
         public DbSet<StockAdjustment> StockAdjustments { get; } = new InMemoryDbSet<StockAdjustment>();
         public DbSet<InvoiceSequence> InvoiceSequences { get; } = new InMemoryDbSet<InvoiceSequence>();
+        public DbSet<SalesReturn> SalesReturns { get; } = new InMemoryDbSet<SalesReturn>();
+        public DbSet<SalesReturnItem> SalesReturnItems { get; } = new InMemoryDbSet<SalesReturnItem>();
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
