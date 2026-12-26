@@ -1,4 +1,4 @@
-@page "/sales"
+﻿@page "/sales"
 @rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
@@ -48,12 +48,12 @@
                 @if (selectedMedicineId != Guid.Empty)
                 {
                     <div class="mb-3">
-                        <label class="form-label">Batch (earliest expiry selected by default — FEFO)</label>
+                        <label class="form-label">Batch (earliest expiry selected by default â€” FEFO)</label>
                         <select class="form-select" value="@selectedBatchId" @onchange="OnBatchChanged">
                             <option value="0">-- Select Batch --</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNumber — Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)) — MRP: ₹@b.Mrp.ToString("N2") — Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber â€” Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)) â€” MRP: â‚¹@b.Mrp.ToString("N2") â€” Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -87,7 +87,7 @@
                             <input type="number" step="0.01" class="form-control" @bind="lineGstPercent" />
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">Discount (₹)</label>
+                            <label class="form-label">Discount (â‚¹)</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineDiscount" />
                         </div>
                         <div class="col-12 mb-3">
@@ -136,7 +136,7 @@
                                         <td>@line.GstPercent.ToString("N1")</td>
                                         <td>@line.NetAmount.ToString("N2")</td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">✕</button>
+                                            <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveFromCart(line)">âœ•</button>
                                         </td>
                                     </tr>
                                 }
@@ -147,9 +147,9 @@
                     <div class="row justify-content-end">
                         <div class="col-md-5">
                             <table class="table table-sm mb-0">
-                                <tr><td>Subtotal (taxable value)</td><td class="text-end">₹@cartSubTotal.ToString("N2")</td></tr>
-                                <tr><td>GST</td><td class="text-end">₹@cartTax.ToString("N2")</td></tr>
-                                <tr class="fw-bold"><td>Total</td><td class="text-end">₹@cartNet.ToString("N2")</td></tr>
+                                <tr><td>Subtotal (taxable value)</td><td class="text-end">â‚¹@cartSubTotal.ToString("N2")</td></tr>
+                                <tr><td>GST</td><td class="text-end">â‚¹@cartTax.ToString("N2")</td></tr>
+                                <tr class="fw-bold"><td>Total</td><td class="text-end">â‚¹@cartNet.ToString("N2")</td></tr>
                             </table>
                         </div>
                     </div>
@@ -206,7 +206,7 @@
                     </div>
 
                     <button class="btn btn-success w-100 mt-2" disabled="@isCheckingOut" @onclick="CompleteSale">
-                        @(isCheckingOut ? "Processing..." : $"Complete Sale — ₹{cartNet:N2}")
+                        @(isCheckingOut ? "Processing..." : $"Complete Sale â€” â‚¹{cartNet:N2}")
                     </button>
                 }
 
@@ -241,7 +241,7 @@
                                 <td>@s.InvoiceNumber</td>
                                 <td>@s.SaleDate=DateTime.UtcNow.ToString("dd-MMM-yyyy HH:mm")</td>
                                 <td>@s.CustomerName</td>
-                                <td>₹@s.GrandTotal.ToString("N2")</td>
+                                <td>â‚¹@s.GrandTotal.ToString("N2")</td>
                                 <td>
                                     @if (s.Status == SaleStatus.Cancelled)
                                     {
@@ -253,6 +253,7 @@
                                     }
                                 </td>
                                 <td>
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenInvoicePreview(s)">Receipt</button>
                                     @if (s.Status == SaleStatus.Completed)
                                     {
                                         <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelSale(s)">Cancel</button>
@@ -266,6 +267,112 @@
         }
     </div>
 </div>
+
+@if (previewInvoice is not null)
+{
+    <div class="modal-backdrop fade show no-print"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" style="background-color: rgba(0, 0, 0, 0.35);">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+            <div class="modal-content">
+                <div class="modal-header no-print">
+                    <h5 class="modal-title">Invoice Preview â€” @previewInvoice.InvoiceNumber</h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="CloseInvoicePreview"></button>
+                </div>
+                <div class="modal-body" id="printable-invoice">
+                    <div class="border-bottom pb-2 mb-3 text-center">
+                        <h4 class="mb-0 fw-bold">CHANDANALA PHARMACY</h4>
+                        <small class="text-muted">Retail Tax Invoice / Cash Memo</small>
+                    </div>
+
+                    @if (previewInvoice.IsCancelled)
+                    {
+                        <div class="alert alert-danger text-center fw-bold py-1 mb-3">
+                            CANCELLED INVOICE
+                        </div>
+                    }
+
+                    <div class="row small mb-3">
+                        <div class="col-6">
+                            <div><strong>Invoice #:</strong> @previewInvoice.InvoiceNumber</div>
+                            <div><strong>Date:</strong> @previewInvoice.DateDisplay</div>
+                            <div><strong>Payment:</strong> @previewInvoice.PaymentMode</div>
+                        </div>
+                        <div class="col-6 text-end">
+                            @if (!string.IsNullOrWhiteSpace(previewInvoice.CustomerName))
+                            {
+                                <div><strong>Customer:</strong> @previewInvoice.CustomerName</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(previewInvoice.CustomerPhone))
+                            {
+                                <div><strong>Phone:</strong> @previewInvoice.CustomerPhone</div>
+                            }
+                        </div>
+                    </div>
+
+                    <table class="table table-bordered table-sm align-middle small mb-3">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Medicine</th>
+                                <th>Batch</th>
+                                <th>Exp</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">MRP</th>
+                                <th class="text-end">Rate</th>
+                                <th class="text-end">GST %</th>
+                                <th class="text-end">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in previewInvoice.Items)
+                            {
+                                <tr>
+                                    <td>@item.MedicineName</td>
+                                    <td>@item.BatchNumber</td>
+                                    <td>@item.ExpiryDisplay</td>
+                                    <td class="text-end">@item.QuantityDisplay</td>
+                                    <td class="text-end">â‚¹@item.Mrp.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@item.Rate.ToString("N2")</td>
+                                    <td class="text-end">@item.GstPercent.ToString("N1")%</td>
+                                    <td class="text-end">â‚¹@item.LineTotal.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <div class="row justify-content-end small">
+                        <div class="col-sm-6 col-md-5">
+                            <table class="table table-sm mb-0">
+                                <tr>
+                                    <td>Subtotal (Taxable)</td>
+                                    <td class="text-end">â‚¹@previewInvoice.Subtotal.ToString("N2")</td>
+                                </tr>
+                                @if (previewInvoice.DiscountAmount > 0m)
+                                {
+                                    <tr>
+                                        <td>Discount</td>
+                                        <td class="text-end">-â‚¹@previewInvoice.DiscountAmount.ToString("N2")</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td>Total GST</td>
+                                    <td class="text-end">â‚¹@previewInvoice.GstAmount.ToString("N2")</td>
+                                </tr>
+                                <tr class="fw-bold border-top">
+                                    <td>Grand Total</td>
+                                    <td class="text-end">â‚¹@previewInvoice.GrandTotal.ToString("N2")</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer no-print">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CloseInvoicePreview">Close</button>
+                    <button type="button" class="btn btn-primary" @onclick="PrintInvoice">Print</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
 
 @code {
     private List<Medicine> medicines = new();
@@ -300,6 +407,7 @@
     private string message = string.Empty;
     private bool isCheckingOut = false;
     private bool isLoadingSales = true;
+    private InvoicePreviewModel? previewInvoice;
 
     private decimal cartSubTotal => cart.Sum(l => l.Amount);
     private decimal cartTax => cart.Sum(l => l.GstAmount);
@@ -367,7 +475,7 @@
             .OrderBy(b => b.ExpiryDate) // FEFO
             .ToListAsync();
 
-        // Default to the earliest-expiry batch, matching FEFO — user can override.
+        // Default to the earliest-expiry batch, matching FEFO â€” user can override.
         var defaultBatch = availableBatches.FirstOrDefault();
         selectedBatchId = defaultBatch?.Id ?? Guid.Empty;
         if (defaultBatch is not null)
@@ -674,6 +782,7 @@
             paymentMode = "Cash";
 
             await LoadRecentSales();
+            await OpenInvoicePreview(sale);
         }
         catch (Exception ex)
         {
@@ -739,8 +848,9 @@
                 action: AuditActions.Update,
                 details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
             await CoreDb.SaveChangesAsync();
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully — stock restored.";
+            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
             await LoadRecentSales();
+            await OpenInvoicePreview(sale);
         }
         catch (Exception ex)
         {
@@ -764,6 +874,122 @@
     private static string UnitLabel(CartLine line) =>
         line.IsLooseUnit ? "tab(s)" : (line.UnitsPerStrip > 1 ? "strip(s)" : "unit(s)");
 
+    private async Task OpenInvoicePreview(Sale sale)
+    {
+        var items = await OperationsDb.SaleItems.AsNoTracking()
+            .Where(si => si.SaleId == sale.Id)
+            .ToListAsync();
+
+        var batchIds = items.Select(i => i.BatchId).Distinct().ToList();
+        var batchExpiries = await OperationsDb.Batches.AsNoTracking()
+            .Where(b => batchIds.Contains(b.Id))
+            .ToDictionaryAsync(b => b.Id, b => b.ExpiryDate);
+
+        var saleOutTransactions = await OperationsDb.StockTransactions.AsNoTracking()
+            .Where(t => t.ReferenceType == nameof(Sale)
+                && t.ReferenceId == sale.Id
+                && t.TransactionType == StockTransactionType.SaleOut)
+            .ToListAsync();
+
+        var previewItems = new List<InvoicePreviewItem>();
+        foreach (var item in items)
+        {
+            var medicineName = medicines.FirstOrDefault(m => m.Id == item.MedicineId)?.BrandName ?? item.MedicineId.ToString();
+            var expiryDisplay = batchExpiries.TryGetValue(item.BatchId, out var expiry)
+                ? expiry.ToString("MM/yyyy")
+                : "-";
+
+            var matchingTx = saleOutTransactions.FirstOrDefault(t =>
+                t.BatchId == item.BatchId && t.MedicineId == item.MedicineId);
+            if (matchingTx is not null)
+            {
+                saleOutTransactions.Remove(matchingTx);
+            }
+
+            var quantityDisplay = ExtractQuantityDisplay(matchingTx?.Remarks, item.Quantity);
+            previewItems.Add(new InvoicePreviewItem
+            {
+                MedicineName = medicineName,
+                BatchNumber = item.BatchNumber,
+                ExpiryDisplay = expiryDisplay,
+                QuantityDisplay = quantityDisplay,
+                Mrp = item.Mrp,
+                Rate = item.UnitPrice,
+                GstPercent = item.GstPercentage,
+                LineTotal = item.LineTotal
+            });
+        }
+
+        previewInvoice = new InvoicePreviewModel
+        {
+            InvoiceNumber = sale.InvoiceNumber,
+            DateDisplay = sale.CreatedUtc != default
+                ? sale.CreatedUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")
+                : sale.SaleDate.ToString("dd-MMM-yyyy"),
+            PaymentMode = sale.PaymentMode,
+            CustomerName = sale.CustomerName,
+            CustomerPhone = sale.CustomerPhone,
+            Subtotal = sale.Subtotal,
+            DiscountAmount = sale.DiscountAmount,
+            GstAmount = sale.GstAmount,
+            GrandTotal = sale.GrandTotal,
+            IsCancelled = sale.Status == SaleStatus.Cancelled,
+            Items = previewItems
+        };
+    }
+
+    private static string ExtractQuantityDisplay(string? remarks, int fallbackQuantity)
+    {
+        if (!string.IsNullOrWhiteSpace(remarks))
+        {
+            var openParen = remarks.LastIndexOf('(');
+            var closeParen = remarks.LastIndexOf(')');
+            if (openParen >= 0 && closeParen > openParen + 1)
+            {
+                return remarks.Substring(openParen + 1, closeParen - openParen - 1).Trim();
+            }
+        }
+
+        return fallbackQuantity.ToString();
+    }
+
+    private async Task PrintInvoice()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+    private void CloseInvoicePreview()
+    {
+        previewInvoice = null;
+    }
+
+    private sealed class InvoicePreviewModel
+    {
+        public string InvoiceNumber { get; set; } = string.Empty;
+        public string DateDisplay { get; set; } = string.Empty;
+        public string PaymentMode { get; set; } = string.Empty;
+        public string? CustomerName { get; set; }
+        public string? CustomerPhone { get; set; }
+        public decimal Subtotal { get; set; }
+        public decimal DiscountAmount { get; set; }
+        public decimal GstAmount { get; set; }
+        public decimal GrandTotal { get; set; }
+        public bool IsCancelled { get; set; }
+        public List<InvoicePreviewItem> Items { get; set; } = new();
+    }
+
+    private sealed class InvoicePreviewItem
+    {
+        public string MedicineName { get; set; } = string.Empty;
+        public string BatchNumber { get; set; } = string.Empty;
+        public string ExpiryDisplay { get; set; } = string.Empty;
+        public string QuantityDisplay { get; set; } = string.Empty;
+        public decimal Mrp { get; set; }
+        public decimal Rate { get; set; }
+        public decimal GstPercent { get; set; }
+        public decimal LineTotal { get; set; }
+    }
+
     private class CartLine
     {
         public Guid MedicineId { get; set; }
@@ -783,5 +1009,7 @@
         public decimal NetAmount { get; set; }
     }
 }
+
+
 
 
