@@ -3,6 +3,7 @@ using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Core;
+using Chandanala.ERP.Domain.Customers.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -132,6 +133,7 @@ public sealed class ModuleToggleServiceTests
 
     private sealed class FakeCoreDbContext : ICoreDbContext
     {
+        public DbSet<Customer> Customers { get; } = new InMemoryDbSet<Customer>();
         public DbSet<User> Users { get; } = new InMemoryDbSet<User>();
         public DbSet<Role> Roles { get; } = new InMemoryDbSet<Role>();
         public DbSet<UserRole> UserRoles { get; } = new InMemoryDbSet<UserRole>();
