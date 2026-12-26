@@ -1,0 +1,654 @@
+@page "/finance/settlement-vouchers"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Settlements
+@using Chandanala.ERP.Domain.Finance.Entities
+@using Chandanala.ERP.Domain.Finance.Enums
+@using Chandanala.ERP.Domain.Procurement.Entities
+@using Microsoft.EntityFrameworkCore
+
+@inject IFinanceDbContext FinanceDb
+@inject IProcurementDbContext ProcurementDb
+@inject ISettlementPostingService SettlementPostingService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Settlement Vouchers — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Settlement Vouchers</h3>
+        <div class="text-muted small">
+            Dual-stage approval and GL settlement for Supplier Payments (PAY) and Customer Receipts (REC)
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <label class="form-label small fw-semibold mb-0">Current Operator:</label>
+        <input type="text" class="form-control form-control-sm" style="width: 190px;" @bind="currentOperator" />
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(successBanner))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successBanner = null"></button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == VoucherTab.Payment ? "active" : "")"
+                @onclick="() => SelectTabAsync(VoucherTab.Payment)">
+            Supplier Payments (PAY)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == VoucherTab.Receipt ? "active" : "")"
+                @onclick="() => SelectTabAsync(VoucherTab.Receipt)">
+            Customer Receipts (REC)
+        </button>
+    </li>
+</ul>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-light fw-semibold">
+        Create Draft @(activeTab == VoucherTab.Payment ? "Payment Voucher (PAY)" : "Receipt Voucher (REC)")
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            @if (activeTab == VoucherTab.Payment)
+            {
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Supplier *</label>
+                    <select class="form-select form-select-sm" @bind="selectedSupplierId">
+                        <option value="">-- Select Supplier --</option>
+                        @foreach (var supplier in suppliers)
+                        {
+                            <option value="@supplier.Id">@supplier.SupplierName (@supplier.SupplierCode)</option>
+                        }
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1">Customer ID (UUID) *</label>
+                    <input type="text" class="form-control form-control-sm" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" @bind="customerIdInput" />
+                </div>
+            }
+
+            <div class="col-12 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Voucher Number *</label>
+                <input type="text" class="form-control form-control-sm" @bind="voucherNumber" />
+            </div>
+
+            <div class="col-6 col-md-2">
+                <label class="form-label small fw-semibold mb-1">Date *</label>
+                <input type="date" class="form-control form-control-sm" @bind="voucherDate" />
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Payment Mode *</label>
+                <select class="form-select form-select-sm" @bind="paymentMode">
+                    @foreach (var mode in Enum.GetValues<PaymentMode>())
+                    {
+                        <option value="@mode">@mode</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Total Amount (INR) *</label>
+                <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" @bind="totalAmount" />
+            </div>
+
+            <div class="col-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">Reference Number</label>
+                <input type="text" class="form-control form-control-sm" placeholder="UTR / Cheque / Ref #" @bind="referenceNumber" />
+            </div>
+
+            <div class="col-12 col-md-6">
+                <label class="form-label small fw-semibold mb-1">Remarks</label>
+                <input type="text" class="form-control form-control-sm" placeholder="Optional narration or notes" @bind="remarks" />
+            </div>
+        </div>
+
+        <hr class="my-3" />
+
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small fw-semibold">Optional Allocations (Invoices / Notes / Advance)</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="AddDraftAllocation">
+                + Add Allocation Line
+            </button>
+        </div>
+
+        @if (draftAllocations.Count > 0)
+        {
+            <div class="table-responsive mb-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Target Type</th>
+                            <th>Target ID (UUID)</th>
+                            <th>Target Ref #</th>
+                            <th>Amount</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < draftAllocations.Count; i++)
+                        {
+                            var idx = i;
+                            var alloc = draftAllocations[idx];
+                            <tr>
+                                <td>
+                                    @if (activeTab == VoucherTab.Payment)
+                                    {
+                                        <select class="form-select form-select-sm" @bind="alloc.PaymentTargetType">
+                                            @foreach (var t in Enum.GetValues<PaymentAllocationTargetType>())
+                                            {
+                                                <option value="@t">@t</option>
+                                            }
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        <select class="form-select form-select-sm" @bind="alloc.ReceiptTargetType">
+                                            @foreach (var t in Enum.GetValues<ReceiptAllocationTargetType>())
+                                            {
+                                                <option value="@t">@t</option>
+                                            }
+                                        </select>
+                                    }
+                                </td>
+                                <td>
+                                    <input type="text" class="form-control form-control-sm" placeholder="Target UUID" @bind="alloc.TargetIdText" />
+                                </td>
+                                <td>
+                                    <input type="text" class="form-control form-control-sm" placeholder="Optional Ref #" @bind="alloc.TargetReferenceNumber" />
+                                </td>
+                                <td>
+                                    <input type="number" step="0.01" min="0.01" class="form-control form-control-sm" @bind="alloc.Amount" />
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => draftAllocations.RemoveAt(idx)">Remove</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <button type="button"
+                class="btn btn-sm text-white"
+                style="background-color: #0B4F6C;"
+                disabled="@isBusy"
+                @onclick="CreateDraftAsync">
+            Save Draft Voucher
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-semibold">
+            @(activeTab == VoucherTab.Payment ? "Payment Vouchers (PAY)" : "Receipt Vouchers (REC)")
+        </span>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <input type="text"
+                   class="form-control form-control-sm"
+                   style="width: 190px;"
+                   placeholder="GL Cash/Bank override (opt)"
+                   @bind="cashOrBankAccountOverride" />
+            <select class="form-select form-select-sm" style="width: 170px;" @bind="statusFilter" @bind:after="LoadVouchersAsync">
+                <option value="All">All Statuses</option>
+                @foreach (var s in Enum.GetValues<VoucherSettlementStatus>())
+                {
+                    <option value="@s.ToString()">@s</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="card-body p-0">
+        @if (isBusy)
+        {
+            <div class="p-4 text-muted">Loading vouchers...</div>
+        }
+        else if (activeTab == VoucherTab.Payment)
+        {
+            @if (paymentVouchers.Count == 0)
+            {
+                <div class="p-4 text-center text-muted">No payment vouchers match the selected status.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Voucher #</th>
+                                <th>Date</th>
+                                <th>Supplier</th>
+                                <th>Mode</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Allocated</th>
+                                <th class="text-end">Advance</th>
+                                <th>Status</th>
+                                <th>Actions / GL Ref</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in paymentVouchers)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@v.VoucherNumber</td>
+                                    <td>@v.PaymentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                    <td>@ResolveSupplierLabel(v.SupplierId)</td>
+                                    <td>@v.PaymentMode</td>
+                                    <td class="text-end">@v.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@v.AllocatedAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@v.UnallocatedAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td><span class="badge @GetStatusBadgeClass(v.Status)">@v.Status</span></td>
+                                    <td>
+                                        @if (v.Status == VoucherSettlementStatus.Draft)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => SubmitPaymentAsync(v)">Submit for Approval</button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => CancelPaymentAsync(v)">Cancel</button>
+                                            </div>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.PendingApproval)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-success" @onclick="() => ApprovePaymentAsync(v)">Approve</button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => CancelPaymentAsync(v)">Cancel</button>
+                                            </div>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.Approved)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" @onclick="() => SettlePaymentAsync(v)">Settle &amp; Post GL</button>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.Settled)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border">JE: @v.LinkedJournalEntryId</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Cancelled</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        else
+        {
+            @if (receiptVouchers.Count == 0)
+            {
+                <div class="p-4 text-center text-muted">No receipt vouchers match the selected status.</div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Voucher #</th>
+                                <th>Date</th>
+                                <th>Customer ID</th>
+                                <th>Mode</th>
+                                <th class="text-end">Total</th>
+                                <th class="text-end">Allocated</th>
+                                <th class="text-end">Advance</th>
+                                <th>Status</th>
+                                <th>Actions / GL Ref</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in receiptVouchers)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@v.VoucherNumber</td>
+                                    <td>@v.ReceiptDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                                    <td class="small">@v.CustomerId</td>
+                                    <td>@v.PaymentMode</td>
+                                    <td class="text-end">@v.TotalAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@v.AllocatedAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td class="text-end">@v.UnallocatedAmount.ToString("N2", CultureInfo.InvariantCulture)</td>
+                                    <td><span class="badge @GetStatusBadgeClass(v.Status)">@v.Status</span></td>
+                                    <td>
+                                        @if (v.Status == VoucherSettlementStatus.Draft)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => SubmitReceiptAsync(v)">Submit for Approval</button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => CancelReceiptAsync(v)">Cancel</button>
+                                            </div>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.PendingApproval)
+                                        {
+                                            <div class="d-flex gap-1">
+                                                <button type="button" class="btn btn-sm btn-outline-success" @onclick="() => ApproveReceiptAsync(v)">Approve</button>
+                                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => CancelReceiptAsync(v)">Cancel</button>
+                                            </div>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.Approved)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-success" @onclick="() => SettleReceiptAsync(v)">Settle &amp; Post GL</button>
+                                        }
+                                        else if (v.Status == VoucherSettlementStatus.Settled)
+                                        {
+                                            <span class="badge bg-success-subtle text-success border">JE: @v.LinkedJournalEntryId</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Cancelled</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    private enum VoucherTab
+    {
+        Payment,
+        Receipt
+    }
+
+    private sealed class DraftAllocationRow
+    {
+        public PaymentAllocationTargetType PaymentTargetType { get; set; } = PaymentAllocationTargetType.PurchaseInvoice;
+        public ReceiptAllocationTargetType ReceiptTargetType { get; set; } = ReceiptAllocationTargetType.SalesInvoice;
+        public string TargetIdText { get; set; } = string.Empty;
+        public string? TargetReferenceNumber { get; set; }
+        public decimal Amount { get; set; }
+    }
+
+    private VoucherTab activeTab = VoucherTab.Payment;
+    private string currentOperator = "finance-operator";
+    private string statusFilter = "All";
+    private string cashOrBankAccountOverride = string.Empty;
+    private bool isBusy;
+    private string? errorBanner;
+    private string? successBanner;
+
+    private string selectedSupplierId = string.Empty;
+    private string customerIdInput = string.Empty;
+    private string voucherNumber = string.Empty;
+    private DateOnly voucherDate;
+    private PaymentMode paymentMode = PaymentMode.BankTransfer;
+    private string referenceNumber = string.Empty;
+    private decimal totalAmount;
+    private string remarks = string.Empty;
+    private readonly List<DraftAllocationRow> draftAllocations = [];
+
+    private List<Supplier> suppliers = [];
+    private Dictionary<Guid, string> supplierLabels = [];
+    private List<PaymentVoucher> paymentVouchers = [];
+    private List<ReceiptVoucher> receiptVouchers = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        voucherDate = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        SuggestVoucherNumber();
+
+        suppliers = await ProcurementDb.Suppliers
+            .AsNoTracking()
+            .Where(s => s.IsActive && !s.IsDeleted)
+            .OrderBy(s => s.SupplierName)
+            .ToListAsync();
+
+        supplierLabels = suppliers.ToDictionary(s => s.Id, s => $"{s.SupplierName} ({s.SupplierCode})");
+        await LoadVouchersAsync();
+    }
+
+    private void SuggestVoucherNumber()
+    {
+        var prefix = activeTab == VoucherTab.Payment ? "PAY" : "REC";
+        var datePart = TimeProvider.GetUtcNow().UtcDateTime.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+        var shortPart = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+        voucherNumber = $"{prefix}-{datePart}-{shortPart}";
+    }
+
+    private async Task SelectTabAsync(VoucherTab tab)
+    {
+        if (activeTab == tab)
+            return;
+
+        activeTab = tab;
+        draftAllocations.Clear();
+        SuggestVoucherNumber();
+        await LoadVouchersAsync();
+    }
+
+    private void AddDraftAllocation() => draftAllocations.Add(new DraftAllocationRow());
+
+    private async Task LoadVouchersAsync()
+    {
+        isBusy = true;
+        try
+        {
+            VoucherSettlementStatus? parsedFilter = Enum.TryParse<VoucherSettlementStatus>(statusFilter, out var s)
+                ? s
+                : null;
+
+            if (activeTab == VoucherTab.Payment)
+            {
+                var query = FinanceDb.PaymentVouchers.AsQueryable();
+                if (parsedFilter is not null)
+                    query = query.Where(v => v.Status == parsedFilter.Value);
+
+                paymentVouchers = await query
+                    .OrderByDescending(v => v.PaymentDate)
+                    .ThenByDescending(v => v.VoucherNumber)
+                    .ToListAsync();
+            }
+            else
+            {
+                var query = FinanceDb.ReceiptVouchers.AsQueryable();
+                if (parsedFilter is not null)
+                    query = query.Where(v => v.Status == parsedFilter.Value);
+
+                receiptVouchers = await query
+                    .OrderByDescending(v => v.ReceiptDate)
+                    .ThenByDescending(v => v.VoucherNumber)
+                    .ToListAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task CreateDraftAsync()
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        try
+        {
+            if (activeTab == VoucherTab.Payment)
+            {
+                if (!Guid.TryParse(selectedSupplierId, out var supplierId))
+                    throw new InvalidOperationException("Please select a supplier.");
+
+                var voucher = PaymentVoucher.Create(
+                    voucherNumber,
+                    supplierId,
+                    voucherDate,
+                    paymentMode,
+                    totalAmount,
+                    referenceNumber,
+                    remarks);
+
+                foreach (var alloc in draftAllocations)
+                {
+                    if (!Guid.TryParse(alloc.TargetIdText, out var targetId))
+                        throw new InvalidOperationException("Each allocation line must have a valid Target UUID.");
+
+                    voucher.AddAllocation(alloc.PaymentTargetType, targetId, alloc.Amount, alloc.TargetReferenceNumber);
+                }
+
+                FinanceDb.PaymentVouchers.Add(voucher);
+                await FinanceDb.SaveChangesAsync();
+                successBanner = $"Saved Draft payment voucher {voucher.VoucherNumber}.";
+            }
+            else
+            {
+                if (!Guid.TryParse(customerIdInput, out var customerId))
+                    throw new InvalidOperationException("Please enter a valid Customer UUID.");
+
+                var voucher = ReceiptVoucher.Create(
+                    voucherNumber,
+                    customerId,
+                    voucherDate,
+                    paymentMode,
+                    totalAmount,
+                    referenceNumber,
+                    remarks);
+
+                foreach (var alloc in draftAllocations)
+                {
+                    if (!Guid.TryParse(alloc.TargetIdText, out var targetId))
+                        throw new InvalidOperationException("Each allocation line must have a valid Target UUID.");
+
+                    voucher.AddAllocation(alloc.ReceiptTargetType, targetId, alloc.Amount, alloc.TargetReferenceNumber);
+                }
+
+                FinanceDb.ReceiptVouchers.Add(voucher);
+                await FinanceDb.SaveChangesAsync();
+                successBanner = $"Saved Draft receipt voucher {voucher.VoucherNumber}.";
+            }
+
+            totalAmount = 0m;
+            referenceNumber = string.Empty;
+            remarks = string.Empty;
+            draftAllocations.Clear();
+            SuggestVoucherNumber();
+            await LoadVouchersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+    }
+
+    private async Task SubmitPaymentAsync(PaymentVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.SubmitForApproval();
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Submitted {v.VoucherNumber} for approval.";
+    });
+
+    private async Task ApprovePaymentAsync(PaymentVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.Approve(currentOperator, TimeProvider.GetUtcNow());
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Approved {v.VoucherNumber} as {v.ApprovedBy}.";
+    });
+
+    private async Task CancelPaymentAsync(PaymentVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.Cancel($"Cancelled by {currentOperator}");
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Cancelled {v.VoucherNumber}.";
+    });
+
+    private async Task SettlePaymentAsync(PaymentVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        var result = await SettlementPostingService.SettlePaymentVoucherAsync(new SettlePaymentVoucherRequest(
+            v.Id,
+            currentOperator,
+            TimeProvider.GetUtcNow(),
+            string.IsNullOrWhiteSpace(cashOrBankAccountOverride) ? null : cashOrBankAccountOverride));
+        successBanner = $"Settled {result.VoucherNumber} and posted Journal Entry {result.JournalEntryId}.";
+    });
+
+    private async Task SubmitReceiptAsync(ReceiptVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.SubmitForApproval();
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Submitted {v.VoucherNumber} for approval.";
+    });
+
+    private async Task ApproveReceiptAsync(ReceiptVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.Approve(currentOperator, TimeProvider.GetUtcNow());
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Approved {v.VoucherNumber} as {v.ApprovedBy}.";
+    });
+
+    private async Task CancelReceiptAsync(ReceiptVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        v.Cancel($"Cancelled by {currentOperator}");
+        await FinanceDb.SaveChangesAsync();
+        successBanner = $"Cancelled {v.VoucherNumber}.";
+    });
+
+    private async Task SettleReceiptAsync(ReceiptVoucher v) => await ExecuteActionAsync(async () =>
+    {
+        var result = await SettlementPostingService.SettleReceiptVoucherAsync(new SettleReceiptVoucherRequest(
+            v.Id,
+            currentOperator,
+            TimeProvider.GetUtcNow(),
+            string.IsNullOrWhiteSpace(cashOrBankAccountOverride) ? null : cashOrBankAccountOverride));
+        successBanner = $"Settled {result.VoucherNumber} and posted Journal Entry {result.JournalEntryId}.";
+    });
+
+    private async Task ExecuteActionAsync(Func<Task> action)
+    {
+        errorBanner = null;
+        successBanner = null;
+
+        try
+        {
+            await action();
+            await LoadVouchersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+    }
+
+    private string ResolveSupplierLabel(Guid supplierId)
+        => supplierLabels.TryGetValue(supplierId, out var label) ? label : supplierId.ToString();
+
+    private static string GetStatusBadgeClass(VoucherSettlementStatus status) => status switch
+    {
+        VoucherSettlementStatus.Draft => "bg-secondary",
+        VoucherSettlementStatus.PendingApproval => "bg-warning text-dark",
+        VoucherSettlementStatus.Approved => "bg-info text-dark",
+        VoucherSettlementStatus.Settled => "bg-success",
+        VoucherSettlementStatus.Cancelled => "bg-danger",
+        _ => "bg-secondary"
+    };
+}
