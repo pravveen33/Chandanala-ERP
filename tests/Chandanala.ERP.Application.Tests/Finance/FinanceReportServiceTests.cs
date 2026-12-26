@@ -306,6 +306,8 @@ public sealed class FinanceReportServiceTests
         public DbSet<CommitmentPayment> CommitmentPayments { get; } = new InMemoryDbSet<CommitmentPayment>();
         public DbSet<PaymentVoucher> PaymentVouchers { get; } = new InMemoryDbSet<PaymentVoucher>();
         public DbSet<ReceiptVoucher> ReceiptVouchers { get; } = new InMemoryDbSet<ReceiptVoucher>();
+        public DbSet<CreditNote> CreditNotes { get; } = new InMemoryDbSet<CreditNote>();
+        public DbSet<DebitNote> DebitNotes { get; } = new InMemoryDbSet<DebitNote>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
 

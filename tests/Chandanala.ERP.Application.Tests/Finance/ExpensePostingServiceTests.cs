@@ -290,6 +290,8 @@ public sealed class ExpensePostingServiceTests
         public DbSet<CommitmentPayment> CommitmentPayments { get; } = new InMemoryDbSet<CommitmentPayment>();
         public DbSet<PaymentVoucher> PaymentVouchers { get; } = new InMemoryDbSet<PaymentVoucher>();
         public DbSet<ReceiptVoucher> ReceiptVouchers { get; } = new InMemoryDbSet<ReceiptVoucher>();
+        public DbSet<CreditNote> CreditNotes { get; } = new InMemoryDbSet<CreditNote>();
+        public DbSet<DebitNote> DebitNotes { get; } = new InMemoryDbSet<DebitNote>();
 
         public int SaveChangesCalls { get; private set; }
 
