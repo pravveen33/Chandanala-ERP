@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shaarada Pharmacy — Retail A5 Invoice</title>
+  <style>
+    @page {
+      size: A5 portrait;
+      margin: 6mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      font-size: 10.5px;
+      color: #1c2833;
+      background: #eef2f5;
+    }
+
+    .sheet {
+      width: 136mm;
+      margin: 0 auto;
+      padding: 6mm;
+      background: #fff;
+      border-top: 4px solid #0B4F6C;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12);
+    }
+
+    @media print {
+      body { padding: 0; background: #fff; }
+      .sheet { width: 100%; padding: 0; box-shadow: none; }
+      .no-print { display: none !important; }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0B4F6C;
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+
+    .brand {
+      font-size: 16px;
+      font-weight: 800;
+      color: #0B4F6C;
+      letter-spacing: 0.3px;
+    }
+
+    .badge-title {
+      display: inline-block;
+      background: #1E7E5C;
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding: 6px;
+      background: #f4f8fa;
+      border-left: 3px solid #1E7E5C;
+      font-size: 9.5px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+    }
+
+    th {
+      background: #0B4F6C;
+      color: #fff;
+      font-size: 9px;
+      padding: 4px;
+      text-align: left;
+    }
+
+    td {
+      border-bottom: 1px solid #dce4e8;
+      padding: 4px;
+      font-size: 9.5px;
+      vertical-align: top;
+    }
+
+    .num { text-align: right; }
+    .center { text-align: center; }
+
+    .footer-grid {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      margin-top: 6px;
+    }
+
+    .totals {
+      width: 52%;
+      border: 1px solid #0B4F6C;
+    }
+
+    .totals td {
+      padding: 3px 6px;
+      border-bottom: 1px solid #e5ecef;
+    }
+
+    .totals tr.grand td {
+      background: #1E7E5C;
+      color: #fff;
+      font-weight: 700;
+      font-size: 11px;
+    }
+
+    .sign {
+      font-size: 9px;
+      color: #4a5a66;
+    }
+
+    .print-bar {
+      width: 136mm;
+      margin: 0 auto 8px auto;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar no-print">
+    <button type="button" onclick="window.print()">Print A5 Invoice</button>
+  </div>
+
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <div class="brand">SHAARADA PHARMACY</div>
+        <div style="font-size: 9px; color: #4a5a66;">
+          [UNVERIFIED] Full Street Address, Hanamkonda, Warangal, Telangana<br />
+          Phone: [UNVERIFIED] | Email: [UNVERIFIED]
+        </div>
+      </div>
+      <div style="text-align: right;">
+        <span class="badge-title">RETAIL TAX INVOICE</span>
+        <div style="font-size: 9px; margin-top: 4px;">
+          <strong>GSTIN:</strong> [UNVERIFIED]<br />
+          <strong>DL No(s):</strong> [UNVERIFIED]
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-grid">
+      <div>
+        <div><strong>Patient:</strong> Padma Kumari</div>
+        <div><strong>Mobile:</strong> [UNVERIFIED]</div>
+        <div><strong>Doctor:</strong> Dr. Ramesh Babu</div>
+      </div>
+      <div style="text-align: right;">
+        <div><strong>Invoice No:</strong> INV-20261224-0014</div>
+        <div><strong>Date:</strong> 24-Dec-2026 14:20</div>
+        <div><strong>Payment:</strong> Cash</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Medicine &amp; HSN</th>
+          <th>Batch / Exp</th>
+          <th class="num">Qty</th>
+          <th class="num">MRP</th>
+          <th class="num">Rate</th>
+          <th class="num">GST%</th>
+          <th class="num">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td><strong>TELMA 40 TAB</strong> (Glenmark)<br /><span style="font-size:8.5px;color:#5d6d7e;">HSN 30049099</span></td>
+          <td>TM408A<br /><span style="font-size:8.5px;">09/2027</span></td>
+          <td class="num">1 Strip (15)</td>
+          <td class="num">₹222.00</td>
+          <td class="num">₹198.21</td>
+          <td class="num">12%</td>
+          <td class="num"><strong>₹222.00</strong></td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td><strong>DOLO 650MG TAB</strong> (Micro)<br /><span style="font-size:8.5px;color:#5d6d7e;">HSN 30049099 (Single-tablet)</span></td>
+          <td>DL6504A<br /><span style="font-size:8.5px;">08/2028</span></td>
+          <td class="num">6 Tab(s)</td>
+          <td class="num">₹2.24</td>
+          <td class="num">₹2.00</td>
+          <td class="num">12%</td>
+          <td class="num"><strong>₹13.44</strong></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td><strong>ASCORIL LS SYRUP 100ML</strong><br /><span style="font-size:8.5px;color:#5d6d7e;">HSN 30049099</span></td>
+          <td>AS102B<br /><span style="font-size:8.5px;">04/2027</span></td>
+          <td class="num">1 Unit</td>
+          <td class="num">₹118.00</td>
+          <td class="num">₹105.36</td>
+          <td class="num">12%</td>
+          <td class="num"><strong>₹118.00</strong></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="footer-grid">
+      <div class="sign">
+        <div><strong>Pharmacist Reg No:</strong> [UNVERIFIED]</div>
+        <div style="margin-top: 16px;">Authorized Signatory (Shaarada Pharmacy)</div>
+        <div style="font-size: 8px; margin-top: 4px;">E. &amp; O.E. | Subject to Warangal Jurisdiction.</div>
+      </div>
+
+      <table class="totals">
+        <tr><td>Taxable Value</td><td class="num">₹315.57</td></tr>
+        <tr><td>CGST (6%)</td><td class="num">₹18.93</td></tr>
+        <tr><td>SGST (6%)</td><td class="num">₹18.93</td></tr>
+        <tr><td>Round Off</td><td class="num">₹0.57</td></tr>
+        <tr class="grand"><td>Grand Total</td><td class="num">₹354.00</td></tr>
+      </table>
+    </div>
+  </div>
+</body>
+</html>
