@@ -1,4 +1,5 @@
-﻿using Chandanala.ERP.Domain.Medicines.Entities;
+﻿using Chandanala.ERP.Domain.Compliance.Enums;
+using Chandanala.ERP.Domain.Medicines.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Chandanala.ERP.Infrastructure.Persistence.Configurations;
@@ -28,6 +29,25 @@ public sealed class MedicineConfiguration : IEntityTypeConfiguration<Medicine>
             .HasPrecision(5, 2);
         builder.Property(x => x.Remarks)
             .HasMaxLength(500);
+        builder.Property(x => x.ControlledDrugClassification)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .HasDefaultValue(ControlledSubstanceType.None)
+            .IsRequired();
+        builder.Property(x => x.PharmacistValidationRequired)
+            .HasDefaultValue(false)
+            .IsRequired();
+        builder.Property(x => x.ApplicableLicenceRequirements)
+            .HasMaxLength(200);
+        builder.Property(x => x.DispensingRestrictions)
+            .HasMaxLength(500);
+        builder.Property(x => x.RegulatoryReference)
+            .HasMaxLength(200);
+        builder.Property(x => x.ClassificationVerificationStatus)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .HasDefaultValue(RuleApprovalStatus.Draft)
+            .IsRequired();
         builder.HasMany(x => x.Batches)
             .WithOne()
             .HasForeignKey(x => x.MedicineId);

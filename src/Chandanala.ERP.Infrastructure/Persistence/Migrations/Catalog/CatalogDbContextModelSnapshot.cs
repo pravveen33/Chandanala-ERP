@@ -184,6 +184,10 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ApplicableLicenceRequirements")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Barcode")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -197,11 +201,32 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("ClassificationEffectiveDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ClassificationVerificationStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Draft");
+
+                    b.Property<string>("ControlledDrugClassification")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("None");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("DispensingRestrictions")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("DosageFormId")
                         .HasColumnType("uuid");
@@ -254,8 +279,17 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<Guid>("PackTypeId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("PharmacistValidationRequired")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid?>("RackId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("RegulatoryReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<string>("Remarks")
                         .HasMaxLength(500)
