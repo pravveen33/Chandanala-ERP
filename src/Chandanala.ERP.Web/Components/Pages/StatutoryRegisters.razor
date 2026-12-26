@@ -1,0 +1,269 @@
+@page "/compliance/statutory-registers"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Compliance.Registers
+
+@inject IStatutoryRegisterQueryService RegisterQueryService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Statutory Registers — Shaarada Pharmacy</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: #0B4F6C;">Statutory Dispensing Registers</h3>
+        <div class="text-muted small">
+            Read-only compliance inspection and CSV export (Schedule H1 &amp; Schedule X)
+        </div>
+    </div>
+    <a class="btn btn-sm btn-outline-primary"
+       href="@BuildCsvDataUri()"
+       download="@GetCsvFileName()">
+        Export CSV
+    </a>
+</div>
+
+<div class="alert alert-info mb-4" role="alert">
+    <strong>Append-Only &amp; Database-Protected:</strong> Statutory register entries are immutable under the Drugs and Cosmetics Rules, 1945. Edits and deletions are prohibited at both the application and database trigger layers.
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorBanner))
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        @errorBanner
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorBanner = null"></button>
+    </div>
+}
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == RegisterTab.ScheduleH1 ? "active" : "")"
+                @onclick="() => SelectTabAsync(RegisterTab.ScheduleH1)">
+            Schedule H1 Register (3-year retention)
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button"
+                class="nav-link @(activeTab == RegisterTab.ScheduleX ? "active" : "")"
+                @onclick="() => SelectTabAsync(RegisterTab.ScheduleX)">
+            Schedule X Records (2-year retention)
+        </button>
+    </li>
+</ul>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">From Date</label>
+                <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+            </div>
+            <div class="col-12 col-sm-6 col-md-3">
+                <label class="form-label small fw-semibold mb-1">To Date</label>
+                <input type="date" class="form-control form-control-sm" @bind="toDate" />
+            </div>
+            <div class="col-12 col-sm-8 col-md-4">
+                <label class="form-label small fw-semibold mb-1">Search</label>
+                <input type="text"
+                       class="form-control form-control-sm"
+                       placeholder="Entry #, Invoice #, Rx #, Patient, Doctor, Medicine, Batch..."
+                       @bind="searchTerm" />
+            </div>
+            <div class="col-12 col-sm-4 col-md-2">
+                <button type="button"
+                        class="btn btn-sm text-white w-100"
+                        style="background-color: #0B4F6C;"
+                        disabled="@isLoading"
+                        @onclick="LoadEntriesAsync">
+                    @(isLoading ? "Loading..." : "Apply Filter")
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">Loading statutory register entries...</div>
+}
+else if (activeTab == RegisterTab.ScheduleH1)
+{
+    @if (h1Rows.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5 text-muted">
+                No Schedule H1 register entries match the selected filter.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded">
+            <table class="table table-sm table-hover align-middle mb-0 bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th>Entry #</th>
+                        <th>Dispensed (UTC)</th>
+                        <th>Invoice #</th>
+                        <th>Rx #</th>
+                        <th>Patient</th>
+                        <th>Prescriber</th>
+                        <th>Medicine</th>
+                        <th>Batch</th>
+                        <th class="text-end">Qty</th>
+                        <th>Pharmacist</th>
+                        <th>Retain Until</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in h1Rows)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@row.EntryNumber</td>
+                            <td>@row.RecordedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td>@row.InvoiceNumber</td>
+                            <td>@row.PrescriptionNumber</td>
+                            <td>@row.PatientName</td>
+                            <td>@row.PrescriberName</td>
+                            <td>@row.MedicineNameSnapshot</td>
+                            <td>@row.BatchNumber</td>
+                            <td class="text-end">@row.QuantityDispensed.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td>@row.DispensedByPharmacistName</td>
+                            <td>@row.RetentionUntilDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+else
+{
+    @if (xRows.Count == 0)
+    {
+        <div class="card shadow-sm border-0">
+            <div class="card-body text-center py-5 text-muted">
+                No Schedule X record entries match the selected filter.
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded">
+            <table class="table table-sm table-hover align-middle mb-0 bg-white">
+                <thead class="table-light">
+                    <tr>
+                        <th>Entry #</th>
+                        <th>Dispensed (UTC)</th>
+                        <th>Invoice #</th>
+                        <th>Rx #</th>
+                        <th>Patient</th>
+                        <th>Prescriber</th>
+                        <th>Medicine</th>
+                        <th>Batch</th>
+                        <th class="text-end">Qty</th>
+                        <th>Duplicate Copy Ref</th>
+                        <th>Pharmacist</th>
+                        <th>Retain Until</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var row in xRows)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@row.EntryNumber</td>
+                            <td>@row.RecordedAtUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                            <td>@row.InvoiceNumber</td>
+                            <td>@row.PrescriptionNumber</td>
+                            <td>@row.PatientName</td>
+                            <td>@row.PrescriberName</td>
+                            <td>@row.MedicineNameSnapshot</td>
+                            <td>@row.BatchNumber</td>
+                            <td class="text-end">@row.QuantityDispensed.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td>@row.DuplicateCopyReference</td>
+                            <td>@row.DispensedByPharmacistName</td>
+                            <td>@row.RetentionUntilDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@code {
+    private enum RegisterTab
+    {
+        ScheduleH1,
+        ScheduleX
+    }
+
+    private RegisterTab activeTab = RegisterTab.ScheduleH1;
+    private DateOnly? fromDate;
+    private DateOnly? toDate;
+    private string? searchTerm;
+    private bool isLoading;
+    private string? errorBanner;
+
+    private IReadOnlyList<ScheduleH1RegisterRow> h1Rows = [];
+    private IReadOnlyList<ScheduleXRecordRow> xRows = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        fromDate = today.AddDays(-30);
+        toDate = today;
+        await LoadEntriesAsync();
+    }
+
+    private async Task SelectTabAsync(RegisterTab tab)
+    {
+        if (activeTab == tab)
+            return;
+
+        activeTab = tab;
+        await LoadEntriesAsync();
+    }
+
+    private async Task LoadEntriesAsync()
+    {
+        errorBanner = null;
+        isLoading = true;
+
+        try
+        {
+            var filter = new StatutoryRegisterFilter(fromDate, toDate, searchTerm);
+            if (activeTab == RegisterTab.ScheduleH1)
+            {
+                h1Rows = await RegisterQueryService.GetScheduleH1EntriesAsync(filter);
+            }
+            else
+            {
+                xRows = await RegisterQueryService.GetScheduleXEntriesAsync(filter);
+            }
+        }
+        catch (Exception ex)
+        {
+            errorBanner = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string BuildCsvDataUri()
+    {
+        var csv = activeTab == RegisterTab.ScheduleH1
+            ? RegisterQueryService.ExportScheduleH1Csv(h1Rows)
+            : RegisterQueryService.ExportScheduleXCsv(xRows);
+
+        return $"data:text/csv;charset=utf-8,{Uri.EscapeDataString(csv)}";
+    }
+
+    private string GetCsvFileName()
+        => activeTab == RegisterTab.ScheduleH1
+            ? $"schedule-h1-register-{DateTime.UtcNow:yyyyMMdd}.csv"
+            : $"schedule-x-records-{DateTime.UtcNow:yyyyMMdd}.csv";
+}

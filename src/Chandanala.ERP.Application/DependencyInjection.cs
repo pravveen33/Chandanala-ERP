@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();
+        services.AddScoped<IStatutoryRegisterQueryService, StatutoryRegisterQueryService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
