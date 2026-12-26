@@ -1,6 +1,7 @@
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.AiFabric;
+using Chandanala.ERP.Application.Compliance;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Infrastructure.AiFabric;
 using Chandanala.ERP.Infrastructure.DocIntel;
@@ -64,6 +65,8 @@ builder.Services.AddScoped<IDocIntelDbContext>(
     sp => sp.GetRequiredService<DocIntelDbContext>());
 builder.Services.AddScoped<IAiFabricDbContext>(
     sp => sp.GetRequiredService<AiFabricDbContext>());
+builder.Services.AddScoped<IComplianceDbContext>(
+    sp => sp.GetRequiredService<ComplianceDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddSingleton(TimeProvider.System);
