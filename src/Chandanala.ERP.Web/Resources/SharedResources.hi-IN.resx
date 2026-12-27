@@ -257,4 +257,36 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>इस महीने कोई पूर्ण बिक्री दर्ज नहीं है।</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>अज्ञात</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>डैशबोर्ड विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
+  <data name="Loan_SectionTitle" xml:space="preserve"><value>ऋण बहीखाता सारांश</value></data>
+  <data name="Loan_AddLoan" xml:space="preserve"><value>ऋण जोड़ें</value></data>
+  <data name="Loan_EditLoan" xml:space="preserve"><value>ऋण संपादित करें</value></data>
+  <data name="Loan_LoanType" xml:space="preserve"><value>ऋण प्रकार</value></data>
+  <data name="Loan_AllLoanTypes" xml:space="preserve"><value>सभी ऋण प्रकार</value></data>
+  <data name="Loan_Scope" xml:space="preserve"><value>दायरा</value></data>
+  <data name="Loan_ScopeBusiness" xml:space="preserve"><value>व्यवसाय</value></data>
+  <data name="Loan_ScopePersonal" xml:space="preserve"><value>व्यक्तिगत</value></data>
+  <data name="Loan_ActiveLoans" xml:space="preserve"><value>सक्रिय ऋण</value></data>
+  <data name="Loan_TotalOutstanding" xml:space="preserve"><value>कुल बकाया</value></data>
+  <data name="Loan_MonthlyEmiTotal" xml:space="preserve"><value>मासिक EMI कुल</value></data>
+  <data name="Loan_BusinessLoans" xml:space="preserve"><value>व्यवसाय ऋण</value></data>
+  <data name="Loan_PersonalLoans" xml:space="preserve"><value>व्यक्तिगत ऋण</value></data>
+  <data name="Loan_PersonalExcludedNote" xml:space="preserve"><value>व्यक्तिगत ऋण (पर्सनल, बाइक, कार, होम लोन) व्यावसायिक P&amp;L से बाहर रखे गए हैं।</value></data>
+  <data name="Loan_LenderName" xml:space="preserve"><value>ऋणदाता का नाम</value></data>
+  <data name="Loan_AccountRef" xml:space="preserve"><value>खाता / संदर्भ सं.</value></data>
+  <data name="Loan_SanctionedPrincipal" xml:space="preserve"><value>स्वीकृत मूलधन (₹)</value></data>
+  <data name="Loan_InterestRate" xml:space="preserve"><value>ब्याज दर (% वार्षिक)</value></data>
+  <data name="Loan_TenureMonths" xml:space="preserve"><value>अवधि (माह)</value></data>
+  <data name="Loan_EmiAmount" xml:space="preserve"><value>EMI राशि (₹)</value></data>
+  <data name="Loan_DueDay" xml:space="preserve"><value>देय दिन (1-31)</value></data>
+  <data name="Loan_OutstandingBalance" xml:space="preserve"><value>बकाया शेष (₹)</value></data>
+  <data name="Loan_StartDate" xml:space="preserve"><value>प्रारंभ तिथि</value></data>
+  <data name="Loan_MaturityDate" xml:space="preserve"><value>परिपक्वता तिथि</value></data>
+  <data name="Loan_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Loan_Remarks" xml:space="preserve"><value>टिप्पणी</value></data>
+  <data name="Loan_Save" xml:space="preserve"><value>ऋण सहेजें</value></data>
+  <data name="Loan_Cancel" xml:space="preserve"><value>रद्द करें</value></data>
+  <data name="Loan_Edit" xml:space="preserve"><value>संपादित करें</value></data>
+  <data name="Loan_LinkedAccount" xml:space="preserve"><value>संबंधित खाता</value></data>
+  <data name="Loan_SavedSuccess" xml:space="preserve"><value>ऋण सफलतापूर्वक सहेजा गया।</value></data>
+  <data name="Loan_SaveError" xml:space="preserve"><value>ऋण विवरण सहेजे नहीं जा सके। कृपया जानकारी जांचकर पुनः प्रयास करें।</value></data>
 </root>

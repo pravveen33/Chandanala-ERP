@@ -21,6 +21,9 @@ public sealed class FinancialCommitmentConfiguration : IEntityTypeConfiguration<
         builder.Property(x => x.Address).HasMaxLength(400);
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(x => x.Remarks).HasMaxLength(500);
+        builder.Property(x => x.LoanType).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.InterestRatePercent).HasPrecision(6, 3);
+        builder.Property(x => x.OutstandingBalance).HasPrecision(18, 2);
 
         builder.Property(x => x.TotalValue).HasPrecision(18, 2);
         builder.Property(x => x.InstalmentAmount).HasPrecision(18, 2);
