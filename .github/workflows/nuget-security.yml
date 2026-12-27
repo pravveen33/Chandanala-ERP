@@ -1,0 +1,73 @@
+name: NuGet Security & Lockfile Check
+
+on:
+  pull_request:
+    paths:
+      - '**/*.csproj'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
+      - '**/packages.lock.json'
+      - 'CHANDANALA-CORE.slnx'
+      - '.github/workflows/nuget-security.yml'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nuget-security:
+    name: Locked Restore & Vulnerability Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore with locked mode
+        run: dotnet restore CHANDANALA-CORE.slnx --locked-mode
+
+      - name: Scan NuGet vulnerabilities (including transitive)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet list CHANDANALA-CORE.slnx package --vulnerable --include-transitive --format json > nuget-vuln.json
+          python3 - <<'PY'
+          import json, sys
+
+          with open("nuget-vuln.json", encoding="utf-8") as f:
+              data = json.load(f)
+
+          high_or_crit = []
+          for proj in data.get("projects", []):
+              proj_path = proj.get("path", "")
+              for fw in proj.get("frameworks", []):
+                  fw_name = fw.get("framework", "")
+                  for section in ("topLevelPackages", "transitivePackages"):
+                      for pkg in fw.get(section, []):
+                          pkg_id = pkg.get("id", "")
+                          resolved = pkg.get("resolvedVersion", "")
+                          for adv in pkg.get("vulnerabilities", []):
+                              severity = adv.get("severity", "Unknown")
+                              url = adv.get("advisoryurl", "")
+                              msg = f"{proj_path} [{fw_name}] {pkg_id} {resolved} ({severity}) {url}"
+                              if severity in ("Critical", "High"):
+                                  print(f"::error::{msg}")
+                                  high_or_crit.append(msg)
+                              else:
+                                  print(f"::warning::{msg}")
+
+          if high_or_crit:
+              print(f"Found {len(high_or_crit)} Critical/High NuGet vulnerability finding(s).", file=sys.stderr)
+              sys.exit(1)
+
+          print("No Critical/High NuGet vulnerabilities found.")
+          PY
