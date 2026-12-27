@@ -257,4 +257,5 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>No completed sales recorded this month.</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>Unknown</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>Failed to load dashboard overview. Please try again or contact support.</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>Unable to load statutory register entries. Please try again or contact support.</value></data>
 </root>

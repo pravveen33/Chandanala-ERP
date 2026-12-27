@@ -257,4 +257,5 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>ఈ నెలలో పూర్తయిన అమ్మకాలు ఏవీ లేవు.</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>తెలియదు</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>డ్యాష్‌బోర్డ్ వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>చట్టబద్ధ రిజిస్టర్ వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
 </root>

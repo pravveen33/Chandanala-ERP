@@ -257,4 +257,5 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>इस महीने कोई पूर्ण बिक्री दर्ज नहीं है।</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>अज्ञात</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>डैशबोर्ड विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>वैधानिक रजिस्टर विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
 </root>

@@ -3,7 +3,8 @@
 @using Microsoft.JSInterop
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Inventory.Services
-@inject ICatalogDbContext CatalogDb
+@using Chandanala.ERP.Infrastructure.Persistence
+@inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -109,7 +110,8 @@
                 .Where(b => b.IsActive)
                 .ToListAsync();
 
-            var medicines = await CatalogDb.Medicines.AsNoTracking()
+            await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+            var medicines = await catalogDb.Medicines.AsNoTracking()
                 .Where(m => m.IsActive)
                 .Select(m => new { m.Id, m.ReorderLevel, m.MinimumStock })
                 .ToListAsync();

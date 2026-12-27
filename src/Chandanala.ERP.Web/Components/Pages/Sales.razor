@@ -1,4 +1,4 @@
-﻿@page "/sales"
+@page "/sales"
 @rendermode InteractiveServer
 
 @using Microsoft.EntityFrameworkCore
@@ -15,7 +15,8 @@
 @using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Web
 
-@inject ICatalogDbContext CatalogDb
+@using Chandanala.ERP.Infrastructure.Persistence
+@inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
 @inject ICoreDbContext CoreDb
 @inject IDispensingValidationService DispensingValidator
@@ -435,17 +436,19 @@
 
     protected override async Task OnInitializedAsync()
     {
-        medicines = await CatalogDb.Medicines.AsNoTracking()
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+
+        medicines = await catalogDb.Medicines.AsNoTracking()
             .Where(m => m.IsActive)
             .OrderBy(m => m.BrandName)
             .ToListAsync();
 
-        var packSizes = await CatalogDb.PackSizes.AsNoTracking().ToListAsync();
+        var packSizes = await catalogDb.PackSizes.AsNoTracking().ToListAsync();
         packSizeQuantities = packSizes.ToDictionary(
             p => p.Id,
             p => p.Quantity >= 1m && decimal.Truncate(p.Quantity) == p.Quantity ? (int)p.Quantity : 1);
 
-        var schedules = await CatalogDb.MedicineSchedules.AsNoTracking().ToListAsync();
+        var schedules = await catalogDb.MedicineSchedules.AsNoTracking().ToListAsync();
         schedulesById = schedules.ToDictionary(s => s.Id);
 
         await LoadRecentSales();
@@ -480,7 +483,8 @@
 
         if (medicine.PackSizeId is Guid packSizeId)
         {
-            var packQty = await CatalogDb.PackSizes.AsNoTracking()
+            await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+            var packQty = await catalogDb.PackSizes.AsNoTracking()
                 .Where(p => p.Id == packSizeId)
                 .Select(p => p.Quantity)
                 .FirstOrDefaultAsync();
