@@ -1,0 +1,197 @@
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Application.Core.ModuleToggles
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Web
+
+@inject NavigationManager Navigation
+@inject IModuleToggleService ModuleToggleService
+@inject IStringLocalizer<SharedResources> L
+
+@if (isOpen)
+{
+    <div class="ai-backdrop" @onclick="ClosePanel" aria-hidden="true"></div>
+
+    <section class="ai-panel shadow-lg"
+             role="dialog"
+             aria-modal="false"
+             aria-labelledby="ml-assistant-title"
+             tabindex="-1"
+             @onkeydown="OnPanelKeyDown">
+        <header class="ai-panel-header">
+            <div class="d-flex align-items-center gap-2">
+                <div class="ai-avatar ai-avatar-sm" aria-hidden="true">
+                    @if (!imageFailed)
+                    {
+                        <img src="/images/mr-lingamurthy.png" alt="@L["AiPharm_Title"]" @onerror="OnImageError" />
+                    }
+                    else
+                    {
+                        <span>ML</span>
+                    }
+                </div>
+                <div>
+                    <h2 id="ml-assistant-title" class="ai-title mb-0">@L["AiPharm_Title"]</h2>
+                    <div class="ai-subtitle">@L["AiPharm_Subtitle"]</div>
+                </div>
+            </div>
+            <button type="button"
+                    class="ai-close-btn"
+                    @onclick="ClosePanel"
+                    aria-label="@L["AiPharm_CloseAssistant"]"
+                    title="@L["AiPharm_CloseAssistant"]">
+                &times;
+            </button>
+        </header>
+
+        <div class="ai-context-row">
+            <span class="ai-context-badge">
+                @L["AiPharm_ContextLabel"]: <strong>@CurrentContextLabel</strong>
+            </span>
+            <span class="ai-status-pill @(isAiEnabled ? "is-active" : "is-disabled")">
+                <span class="ai-status-dot-inline"></span>
+                @(isAiEnabled ? L["AiPharm_StatusActive"] : L["AiPharm_StatusDisabled"])
+            </span>
+        </div>
+
+        <div class="ai-panel-body">
+            <div class="ai-governance-banner" role="note">
+                <div class="fw-semibold small mb-1">@L["AiPharm_GovernanceTitle"]</div>
+                <div class="small">@L["AiPharm_GovernanceNotice"]</div>
+            </div>
+
+            <div class="ai-info-card">
+                <p class="mb-0 small">
+                    @(isAiEnabled ? L["AiPharm_ComingSoonMessage"] : L["AiPharm_DisabledMessage"])
+                </p>
+            </div>
+        </div>
+
+        <footer class="ai-panel-footer">
+            <input type="text"
+                   class="form-control form-control-sm"
+                   placeholder="@L["AiPharm_InputPlaceholder"]"
+                   aria-label="@L["AiPharm_InputPlaceholder"]"
+                   disabled />
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    disabled
+                    title="@L["AiPharm_VoiceUnavailable"]"
+                    aria-label="@L["AiPharm_VoiceButton"]">
+                &#127908;
+            </button>
+            <button type="button"
+                    class="btn btn-sm text-white ai-send-btn"
+                    disabled
+                    aria-label="@L["AiPharm_SendButton"]">
+                @L["AiPharm_SendButton"]
+            </button>
+        </footer>
+    </section>
+}
+
+<button type="button"
+        class="ai-fab shadow"
+        @onclick="TogglePanel"
+        aria-label="@L["AiPharm_OpenAssistant"]"
+        aria-expanded="@isOpen"
+        title="@L["AiPharm_Title"]">
+    @if (!imageFailed)
+    {
+        <img src="/images/mr-lingamurthy.png" alt="@L["AiPharm_Title"]" @onerror="OnImageError" />
+    }
+    else
+    {
+        <span class="ai-fab-monogram" aria-hidden="true">ML</span>
+    }
+    <span class="ai-fab-indicator @(isAiEnabled ? "is-active" : "is-disabled")" aria-hidden="true"></span>
+</button>
+
+@code {
+    private bool isOpen;
+    private bool isAiEnabled;
+    private bool imageFailed;
+    private string currentRelativePath = string.Empty;
+
+    private string CurrentContextLabel
+    {
+        get
+        {
+            var path = currentRelativePath.Trim('/').ToLowerInvariant();
+            if (string.IsNullOrEmpty(path))
+                return L["AiPharm_CtxDashboard"];
+            if (path.StartsWith("medicines") || path.StartsWith("manufacturers"))
+                return L["AiPharm_CtxMedicines"];
+            if (path.StartsWith("stock") || path.StartsWith("reorder"))
+                return L["AiPharm_CtxInventory"];
+            if (path.StartsWith("sales"))
+                return L["AiPharm_CtxSales"];
+            if (path.StartsWith("purchases") || path.StartsWith("suppliers"))
+                return L["AiPharm_CtxPurchases"];
+            if (path.StartsWith("accounting") || path.StartsWith("finance"))
+                return L["AiPharm_CtxFinance"];
+            if (path.StartsWith("compliance"))
+                return L["AiPharm_CtxCompliance"];
+            if (path.StartsWith("settings") || path.StartsWith("users"))
+                return L["AiPharm_CtxSettings"];
+            return L["AiPharm_CtxGeneral"];
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        UpdateCurrentPath(Navigation.Uri);
+        Navigation.LocationChanged += OnLocationChanged;
+
+        try
+        {
+            isAiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+        }
+        catch
+        {
+            isAiEnabled = false;
+        }
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        UpdateCurrentPath(e.Location);
+        InvokeAsync(StateHasChanged);
+    }
+
+    private void UpdateCurrentPath(string uri)
+    {
+        var relative = Navigation.ToBaseRelativePath(uri);
+        var queryIdx = relative.IndexOfAny(['?', '#']);
+        currentRelativePath = queryIdx >= 0 ? relative[..queryIdx] : relative;
+    }
+
+    private void TogglePanel()
+    {
+        isOpen = !isOpen;
+    }
+
+    private void ClosePanel()
+    {
+        isOpen = false;
+    }
+
+    private void OnPanelKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ClosePanel();
+        }
+    }
+
+    private void OnImageError()
+    {
+        imageFailed = true;
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= OnLocationChanged;
+    }
+}

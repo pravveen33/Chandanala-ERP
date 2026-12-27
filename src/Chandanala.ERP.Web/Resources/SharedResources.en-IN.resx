@@ -289,4 +289,28 @@
   <data name="Loan_LinkedAccount" xml:space="preserve"><value>Linked Account</value></data>
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>Loan saved successfully.</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>Failed to save loan details. Please check the fields and try again.</value></data>
+  <data name="AiPharm_Title" xml:space="preserve"><value>Mr. Lingamurthy</value></data>
+  <data name="AiPharm_Subtitle" xml:space="preserve"><value>Shaarada Pharmacy · AI Pharmacist Assistant</value></data>
+  <data name="AiPharm_OpenAssistant" xml:space="preserve"><value>Open Mr. Lingamurthy AI Pharmacist Assistant</value></data>
+  <data name="AiPharm_CloseAssistant" xml:space="preserve"><value>Close assistant</value></data>
+  <data name="AiPharm_GovernanceTitle" xml:space="preserve"><value>Read-Only Guidance Only</value></data>
+  <data name="AiPharm_GovernanceNotice" xml:space="preserve"><value>Provides read-only information and recommendations only. Cannot authorize prescription dispensing, controlled-medicine sales, or financial transactions.</value></data>
+  <data name="AiPharm_ContextLabel" xml:space="preserve"><value>Current Page</value></data>
+  <data name="AiPharm_StatusActive" xml:space="preserve"><value>AI Enabled</value></data>
+  <data name="AiPharm_StatusDisabled" xml:space="preserve"><value>AI Disabled</value></data>
+  <data name="AiPharm_ComingSoonMessage" xml:space="preserve"><value>AI guidance is coming soon. Live responses are not yet connected — no simulated advice is shown.</value></data>
+  <data name="AiPharm_DisabledMessage" xml:space="preserve"><value>Optional AI (D9_OptionalAI) is currently disabled. Enable it under Settings → Feature Modules to prepare live guidance.</value></data>
+  <data name="AiPharm_InputPlaceholder" xml:space="preserve"><value>Ask about this screen (coming soon)...</value></data>
+  <data name="AiPharm_SendButton" xml:space="preserve"><value>Send</value></data>
+  <data name="AiPharm_VoiceButton" xml:space="preserve"><value>Voice input (en-IN / te-IN / hi-IN)</value></data>
+  <data name="AiPharm_VoiceUnavailable" xml:space="preserve"><value>Voice guidance service is not yet configured.</value></data>
+  <data name="AiPharm_CtxDashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="AiPharm_CtxMedicines" xml:space="preserve"><value>Medicines</value></data>
+  <data name="AiPharm_CtxInventory" xml:space="preserve"><value>Inventory</value></data>
+  <data name="AiPharm_CtxSales" xml:space="preserve"><value>Sales &amp; Billing</value></data>
+  <data name="AiPharm_CtxPurchases" xml:space="preserve"><value>Purchases</value></data>
+  <data name="AiPharm_CtxFinance" xml:space="preserve"><value>Finance &amp; Accounting</value></data>
+  <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>Compliance &amp; Registers</value></data>
+  <data name="AiPharm_CtxSettings" xml:space="preserve"><value>Settings &amp; Modules</value></data>
+  <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>Workspace</value></data>
 </root>
