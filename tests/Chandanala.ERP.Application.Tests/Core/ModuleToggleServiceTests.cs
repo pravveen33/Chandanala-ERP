@@ -115,6 +115,43 @@ public sealed class ModuleToggleServiceTests
             service.EnsureEnabledAsync("Unknown_Optional_Module"));
     }
 
+    [Fact]
+    public async Task IsEnabledAsync_RepeatedLookups_BatchLoadsOnceWithinTtlAndRefreshesAfterInvalidation()
+    {
+        var db = new FakeCoreDbContext();
+        foreach (var toggle in ModuleToggleCatalog.CreateDefaults())
+        {
+            db.ModuleToggles.Add(toggle);
+        }
+
+        var time = new MutableTimeProvider(FixedUtc);
+        var service = new ModuleToggleService(db, time, TimeSpan.FromSeconds(30));
+
+        // Multiple lookups across distinct keys should load the table exactly once.
+        Assert.True(await service.IsEnabledAsync(ModuleToggleCatalog.D1Wholesale));
+        Assert.True(await service.IsEnabledAsync(ModuleToggleCatalog.D2RetailPos));
+        Assert.False(await service.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI));
+        Assert.False(await service.IsEnabledAsync(ModuleToggleCatalog.DocIntel));
+        Assert.Equal(1, db.ModuleToggleEnumerationCount);
+
+        // Updating a toggle must immediately invalidate the cache so the next read reflects the new state.
+        await service.SetEnabledAsync(new SetModuleToggleRequest(
+            ModuleToggleCatalog.D9OptionalAI, true, "Enable AI", "ops-admin", "store-owner"));
+        var countAfterWrite = db.ModuleToggleEnumerationCount;
+
+        Assert.True(await service.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI));
+        Assert.Equal(countAfterWrite + 1, db.ModuleToggleEnumerationCount);
+
+        // Subsequent reads inside TTL reuse the refreshed snapshot.
+        Assert.True(await service.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI));
+        Assert.Equal(countAfterWrite + 1, db.ModuleToggleEnumerationCount);
+
+        // Advancing past TTL triggers a fresh snapshot load.
+        time.Advance(TimeSpan.FromSeconds(31));
+        Assert.True(await service.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI));
+        Assert.Equal(countAfterWrite + 2, db.ModuleToggleEnumerationCount);
+    }
+
     private static (FakeCoreDbContext Db, ModuleToggleService Service) CreateHarness()
     {
         var db = new FakeCoreDbContext();
@@ -131,14 +168,25 @@ public sealed class ModuleToggleServiceTests
         public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
+    private sealed class MutableTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        private DateTimeOffset _now = utcNow;
+        public void Advance(TimeSpan delta) => _now = _now.Add(delta);
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private sealed class FakeCoreDbContext : ICoreDbContext
     {
+        private readonly InMemoryDbSet<ModuleToggle> _moduleToggles = new();
+
+        public int ModuleToggleEnumerationCount => _moduleToggles.EnumerationCount;
+
         public DbSet<Customer> Customers { get; } = new InMemoryDbSet<Customer>();
         public DbSet<User> Users { get; } = new InMemoryDbSet<User>();
         public DbSet<Role> Roles { get; } = new InMemoryDbSet<Role>();
         public DbSet<UserRole> UserRoles { get; } = new InMemoryDbSet<UserRole>();
         public DbSet<AuditLog> AuditLogs { get; } = new InMemoryDbSet<AuditLog>();
-        public DbSet<ModuleToggle> ModuleToggles { get; } = new InMemoryDbSet<ModuleToggle>();
+        public DbSet<ModuleToggle> ModuleToggles => _moduleToggles;
         public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; } = new InMemoryDbSet<ModuleToggleAuditLog>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
@@ -149,6 +197,8 @@ public sealed class ModuleToggleServiceTests
     {
         private readonly List<TEntity> _data = [];
         private readonly IQueryable<TEntity> _queryable;
+
+        public int EnumerationCount { get; private set; }
 
         public InMemoryDbSet()
         {
@@ -169,7 +219,10 @@ public sealed class ModuleToggleServiceTests
         public Expression Expression => _queryable.Expression;
         public IQueryProvider Provider => new TestAsyncQueryProvider<TEntity>(_queryable.Provider);
         public override IAsyncEnumerator<TEntity> GetAsyncEnumerator(CancellationToken cancellationToken = default)
-            => new TestAsyncEnumerator<TEntity>(_data.GetEnumerator());
+        {
+            EnumerationCount++;
+            return new TestAsyncEnumerator<TEntity>(_data.GetEnumerator());
+        }
     }
 
     private sealed class TestAsyncQueryProvider<TEntity>(IQueryProvider inner) : IAsyncQueryProvider

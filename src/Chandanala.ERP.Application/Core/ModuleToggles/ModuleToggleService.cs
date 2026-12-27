@@ -6,13 +6,23 @@ namespace Chandanala.ERP.Application.Core.ModuleToggles;
 
 public sealed class ModuleToggleService : IModuleToggleService
 {
+    public static readonly TimeSpan DefaultCacheTtl = TimeSpan.FromSeconds(30);
+
     private readonly ICoreDbContext _coreDb;
     private readonly TimeProvider _timeProvider;
+    private readonly TimeSpan _cacheTtl;
+    private readonly SemaphoreSlim _cacheLock = new(1, 1);
+    private IReadOnlyDictionary<string, bool>? _cachedStates;
+    private DateTimeOffset _cacheExpiresAtUtc;
 
-    public ModuleToggleService(ICoreDbContext coreDb, TimeProvider timeProvider)
+    public ModuleToggleService(
+        ICoreDbContext coreDb,
+        TimeProvider timeProvider,
+        TimeSpan? cacheTtl = null)
     {
         _coreDb = coreDb ?? throw new ArgumentNullException(nameof(coreDb));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _cacheTtl = cacheTtl ?? DefaultCacheTtl;
     }
 
     public async Task<bool> IsEnabledAsync(string moduleKey, CancellationToken ct = default)
@@ -21,17 +31,54 @@ public sealed class ModuleToggleService : IModuleToggleService
             return false;
 
         var key = moduleKey.Trim();
-        var toggle = await _coreDb.ModuleToggles
-            .AsNoTracking()
-            .FirstOrDefaultAsync(t => t.ModuleKey == key, ct);
+        var states = await GetSnapshotAsync(ct);
 
-        if (toggle is not null)
+        if (states.TryGetValue(key, out var isEnabled))
         {
-            return toggle.Tier == ModuleToggleTier.Foundational || toggle.IsEnabled;
+            return isEnabled;
         }
 
         // Locked Foundational defaults stay enabled; unknown/missing Operational or Optional keys fail closed.
         return ModuleToggleCatalog.IsFoundational(key);
+    }
+
+    private async Task<IReadOnlyDictionary<string, bool>> GetSnapshotAsync(CancellationToken ct)
+    {
+        var now = _timeProvider.GetUtcNow();
+        if (_cachedStates is not null && now < _cacheExpiresAtUtc)
+            return _cachedStates;
+
+        await _cacheLock.WaitAsync(ct);
+        try
+        {
+            now = _timeProvider.GetUtcNow();
+            if (_cachedStates is not null && now < _cacheExpiresAtUtc)
+                return _cachedStates;
+
+            var allToggles = await _coreDb.ModuleToggles
+                .AsNoTracking()
+                .ToListAsync(ct);
+
+            var snapshot = new Dictionary<string, bool>(allToggles.Count, StringComparer.OrdinalIgnoreCase);
+            foreach (var toggle in allToggles)
+            {
+                snapshot[toggle.ModuleKey] = toggle.Tier == ModuleToggleTier.Foundational || toggle.IsEnabled;
+            }
+
+            _cachedStates = snapshot;
+            _cacheExpiresAtUtc = now.Add(_cacheTtl);
+            return snapshot;
+        }
+        finally
+        {
+            _cacheLock.Release();
+        }
+    }
+
+    private void InvalidateCache()
+    {
+        _cachedStates = null;
+        _cacheExpiresAtUtc = DateTimeOffset.MinValue;
     }
 
     public async Task EnsureEnabledAsync(string moduleKey, CancellationToken ct = default)
@@ -130,6 +177,7 @@ public sealed class ModuleToggleService : IModuleToggleService
 
         _coreDb.ModuleToggleAuditLogs.Add(auditLog);
         await _coreDb.SaveChangesAsync(ct);
+        InvalidateCache();
 
         return new ModuleToggleDto(
             target.Id,
