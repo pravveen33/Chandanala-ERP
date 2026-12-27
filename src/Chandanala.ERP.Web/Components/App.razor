@@ -1,4 +1,4 @@
-﻿@using System.Globalization
+@using System.Globalization
 @namespace Chandanala.ERP.Web.Components
 <!DOCTYPE html>
 <html lang="@CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
@@ -7,6 +7,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <script>
+        (function () {
+            try {
+                var m = localStorage.getItem('erp-theme') || 'system';
+                var r = m === 'system'
+                    ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+                    : (m === 'dark' ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', r);
+                document.documentElement.setAttribute('data-bs-theme', r);
+            } catch (e) {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+        })();
+    </script>
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -17,6 +31,7 @@
 </head>
 
 <body>
+    <script src="@Assets["js/theme.js"]"></script>
     <script src="@Assets["js/ui-preferences.js"]"></script>
     <script src="@Assets["js/quick-search.js"]"></script>
     <Routes />

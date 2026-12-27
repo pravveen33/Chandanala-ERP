@@ -314,4 +314,8 @@
   <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>Compliance &amp; Registers</value></data>
   <data name="AiPharm_CtxSettings" xml:space="preserve"><value>Settings &amp; Modules</value></data>
   <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>Workspace</value></data>
+  <data name="Theme_Label" xml:space="preserve"><value>Display Theme</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>Light</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>Dark</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>System</value></data>
 </root>
