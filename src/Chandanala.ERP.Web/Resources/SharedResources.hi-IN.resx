@@ -240,4 +240,21 @@
   <data name="Sup_ListTitle" xml:space="preserve"><value>आपूर्तिकर्ता सूची</value></data>
   <data name="Sup_SearchPlaceholder" xml:space="preserve"><value>कोड, नाम, मोबाइल, GSTIN खोजें...</value></data>
   <data name="Sup_Empty" xml:space="preserve"><value>कोई आपूर्तिकर्ता नहीं मिला।</value></data>
+  <data name="Dash_RecentPurchases" xml:space="preserve"><value>हाल के खरीद ऑर्डर</value></data>
+  <data name="Dash_ViewAll" xml:space="preserve"><value>सभी देखें</value></data>
+  <data name="Dash_NoPurchases" xml:space="preserve"><value>अभी कोई खरीद ऑर्डर दर्ज नहीं है।</value></data>
+  <data name="Dash_PoInvoice" xml:space="preserve"><value>PO / चालान</value></data>
+  <data name="Dash_Supplier" xml:space="preserve"><value>आपूर्तिकर्ता</value></data>
+  <data name="Dash_Date" xml:space="preserve"><value>तिथि</value></data>
+  <data name="Dash_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Dash_Amount" xml:space="preserve"><value>राशि</value></data>
+  <data name="Dash_BillingSummary" xml:space="preserve"><value>मासिक बिलिंग सारांश</value></data>
+  <data name="Dash_CompletedInvoices" xml:space="preserve"><value>पूर्ण चालान</value></data>
+  <data name="Dash_TaxableSubtotal" xml:space="preserve"><value>कर योग्य उप-योग</value></data>
+  <data name="Dash_Discounts" xml:space="preserve"><value>छूट</value></data>
+  <data name="Dash_TotalGst" xml:space="preserve"><value>कुल GST</value></data>
+  <data name="Dash_GrandTotal" xml:space="preserve"><value>कुल योग</value></data>
+  <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>इस महीने कोई पूर्ण बिक्री दर्ज नहीं है।</value></data>
+  <data name="Dash_UnknownSupplier" xml:space="preserve"><value>अज्ञात</value></data>
+  <data name="Dash_LoadError" xml:space="preserve"><value>डैशबोर्ड विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
 </root>
