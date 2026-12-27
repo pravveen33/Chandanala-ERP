@@ -289,6 +289,7 @@
   <data name="Loan_LinkedAccount" xml:space="preserve"><value>అనుబంధ ఖాతా</value></data>
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>రుణం విజయవంతంగా సేవ్ అయింది.</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>రుణం వివరాలు సేవ్ కాలేదు. దయచేసి వివరాలను సరిచూసుకోండి.</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>చట్టబద్ధ రిజిస్టర్ వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
   <data name="AiPharm_Title" xml:space="preserve"><value>శ్రీ లింగమూర్తి</value></data>
   <data name="AiPharm_Subtitle" xml:space="preserve"><value>శారద ఫార్మసీ · AI ఫార్మసిస్ట్ సహాయకుడు</value></data>
   <data name="AiPharm_OpenAssistant" xml:space="preserve"><value>శ్రీ లింగమూర్తి AI ఫార్మసిస్ట్ సహాయకుడిని తెరవండి</value></data>

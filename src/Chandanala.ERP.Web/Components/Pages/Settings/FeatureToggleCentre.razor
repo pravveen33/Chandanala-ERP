@@ -99,7 +99,7 @@ else
                             <tr>
                                 <td class="ps-3">
                                     <div class="fw-semibold">@item.DisplayName</div>
-                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@item.Version</div>
+                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@(item.Version)</div>
                                 </td>
                                 <td class="text-end pe-3" style="width: 180px;">
                                     <span class="badge text-white me-2" style="background-color: var(--status-locked, #475569);">LOCKED ON</span>
@@ -126,7 +126,7 @@ else
                             <tr>
                                 <td class="ps-3">
                                     <div class="fw-semibold">@item.DisplayName</div>
-                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@item.Version</div>
+                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@(item.Version)</div>
                                 </td>
                                 <td class="text-end pe-3" style="width: 220px;">
                                     <span class="badge @(item.IsEnabled ? "bg-success" : "bg-secondary") me-2">
@@ -167,7 +167,7 @@ else
                                             <span class="badge bg-light text-dark border ms-2">Requires @dep</span>
                                         }
                                     </div>
-                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@item.Version</div>
+                                    <div class="small text-muted"><code>@item.ModuleKey</code> · v@(item.Version)</div>
                                 </td>
                                 <td class="text-end pe-3" style="width: 220px;">
                                     <span class="badge @(item.IsEnabled ? "bg-success" : "bg-secondary") me-2">

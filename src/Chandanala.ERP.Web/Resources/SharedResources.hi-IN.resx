@@ -289,6 +289,7 @@
   <data name="Loan_LinkedAccount" xml:space="preserve"><value>संबंधित खाता</value></data>
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>ऋण सफलतापूर्वक सहेजा गया।</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>ऋण विवरण सहेजे नहीं जा सके। कृपया जानकारी जांचकर पुनः प्रयास करें।</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>वैधानिक रजिस्टर विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
   <data name="AiPharm_Title" xml:space="preserve"><value>श्री लिंगमूर्ति</value></data>
   <data name="AiPharm_Subtitle" xml:space="preserve"><value>शारदा फ़ार्मेसी · AI फ़ार्मासिस्ट सहायक</value></data>
   <data name="AiPharm_OpenAssistant" xml:space="preserve"><value>श्री लिंगमूर्ति AI फ़ार्मासिस्ट सहायक खोलें</value></data>
