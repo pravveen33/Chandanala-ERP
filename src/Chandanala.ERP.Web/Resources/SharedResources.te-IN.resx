@@ -314,6 +314,10 @@
   <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>కంప్లయన్స్ &amp; రిజిస్టర్లు</value></data>
   <data name="AiPharm_CtxSettings" xml:space="preserve"><value>సెట్టింగ్స్ &amp; మాడ్యూల్స్</value></data>
   <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>వర్క్‌స్పేస్</value></data>
+  <data name="Theme_Label" xml:space="preserve"><value>డిస్‌ప్లే థీమ్</value></data>
+  <data name="Theme_Light" xml:space="preserve"><value>లైట్</value></data>
+  <data name="Theme_Dark" xml:space="preserve"><value>డార్క్</value></data>
+  <data name="Theme_System" xml:space="preserve"><value>సిస్టమ్</value></data>
   <data name="PrintCfg_NavTitle" xml:space="preserve"><value>ప్రింట్ కాన్ఫిగరేషన్</value></data>
   <data name="PrintCfg_Title" xml:space="preserve"><value>కేంద్రీకృత ప్రింట్ కాన్ఫిగరేషన్</value></data>
   <data name="PrintCfg_Subtitle" xml:space="preserve"><value>సెట్టింగ్స్ · బిల్లింగ్ &amp; ఇన్‌వాయిస్ · పేపర్, మార్జిన్లు, ప్రింటర్లు</value></data>

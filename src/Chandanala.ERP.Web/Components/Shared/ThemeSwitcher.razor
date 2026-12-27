@@ -1,0 +1,66 @@
+@using Microsoft.Extensions.Localization
+@using Microsoft.JSInterop
+@using Chandanala.ERP.Web
+@inject IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
+
+<div class="btn-group btn-group-sm" role="group" aria-label="@L["Theme_Label"]">
+    <button type="button"
+            class="btn @(currentMode == "light" ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="@L["Theme_Light"]"
+            aria-pressed="@(currentMode == "light" ? "true" : "false")"
+            @onclick='() => SetThemeAsync("light")'>
+        @L["Theme_Light"]
+    </button>
+    <button type="button"
+            class="btn @(currentMode == "dark" ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="@L["Theme_Dark"]"
+            aria-pressed="@(currentMode == "dark" ? "true" : "false")"
+            @onclick='() => SetThemeAsync("dark")'>
+        @L["Theme_Dark"]
+    </button>
+    <button type="button"
+            class="btn @(currentMode == "system" ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="@L["Theme_System"]"
+            aria-pressed="@(currentMode == "system" ? "true" : "false")"
+            @onclick='() => SetThemeAsync("system")'>
+        @L["Theme_System"]
+    </button>
+</div>
+
+@code {
+    private string currentMode = "system";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var saved = await JS.InvokeAsync<string>("erpTheme.getTheme");
+            if (!string.IsNullOrWhiteSpace(saved))
+            {
+                currentMode = saved;
+                StateHasChanged();
+            }
+        }
+        catch (JSException)
+        {
+            // Ignore interop timing failures during prerender/disconnect.
+        }
+    }
+
+    private async Task SetThemeAsync(string mode)
+    {
+        currentMode = mode;
+        try
+        {
+            await JS.InvokeAsync<string>("erpTheme.setTheme", mode);
+        }
+        catch (JSException)
+        {
+            // Keep UI responsive if JS interop is temporarily unavailable.
+        }
+    }
+}
