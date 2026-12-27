@@ -7,6 +7,7 @@
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Administration.Entities
 @using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Web
@@ -104,7 +105,7 @@
                     <label class="form-label">@L["Inv_Batch"]</label>
                     <select class="form-select" @bind="adjustBatchId">
                         <option value="0">@L["Inv_SelectBatch"]</option>
-                        @foreach (var b in batches.OrderBy(x => x.ExpiryDate))
+                        @foreach (var b in FefoBatchSelector.OrderByFefo(batches))
                         {
                             <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)), Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
                         }
@@ -198,7 +199,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var b in FilteredBatches.OrderBy(x => x.ExpiryDate))
+                        @foreach (var b in FefoBatchSelector.OrderByFefo(FilteredBatches))
                         {
                             <tr class="@(IsExpired(b) ? "table-danger" : (IsNearExpiry(b) || IsLowStock(b)) ? "table-warning" : "")">
                                 <td>@MedicineName(b.MedicineId)</td>
@@ -511,8 +512,7 @@
         var medicine = medicines.FirstOrDefault(m => m.Id == batch.MedicineId);
         if (medicine is null) return false;
 
-        var threshold = medicine.ReorderLevel > 0 ? medicine.ReorderLevel : medicine.MinimumStock;
-        return threshold > 0 && batch.QuantityAvailable > 0 && batch.QuantityAvailable <= threshold;
+        return ReorderPointEvaluator.IsLowStock(batch.QuantityAvailable, medicine.ReorderLevel, medicine.MinimumStock);
     }
 
     private enum StockFilter
@@ -524,7 +524,7 @@
     }
 
     private static bool IsExpired(Batch batch) =>
-        batch.ExpiryDate < DateOnly.FromDateTime(DateTime.Today);
+        FefoBatchSelector.IsExpired(batch, DateOnly.FromDateTime(DateTime.Today));
     private static bool IsNearExpiry(Batch batch) =>
-        !IsExpired(batch) && batch.ExpiryDate <= DateOnly.FromDateTime(DateTime.Today.AddDays(90));
+        FefoBatchSelector.IsNearExpiry(batch, DateOnly.FromDateTime(DateTime.Today));
 }

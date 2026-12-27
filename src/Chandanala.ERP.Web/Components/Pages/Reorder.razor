@@ -3,6 +3,7 @@
 
 @using Microsoft.EntityFrameworkCore
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Domain.Procurement.Entities
 @using Microsoft.Extensions.Localization
@@ -205,21 +206,14 @@ else
             var rows = new List<ReorderRow>();
             foreach (var m in medicines)
             {
-                var threshold = m.ReorderLevel > 0 ? m.ReorderLevel : m.MinimumStock;
-                if (threshold <= 0)
-                {
-                    continue;
-                }
-
                 var available = stockByMedicine.TryGetValue(m.Id, out var qty) ? qty : 0;
-                if (available > threshold)
+                var evaluation = ReorderPointEvaluator.Evaluate(available, m.ReorderLevel, m.MinimumStock, m.MaximumStock);
+                if (!evaluation.NeedsReorder)
                 {
                     continue;
                 }
 
-                var suggestedQty = m.MaximumStock > available
-                    ? m.MaximumStock - available
-                    : Math.Max(0, threshold - available);
+                var suggestedQty = evaluation.SuggestedOrderQuantity;
 
                 var unitsPerStrip = m.PackSizeId.HasValue && packSizes.TryGetValue(m.PackSizeId.Value, out var packQty)
                     ? packQty
