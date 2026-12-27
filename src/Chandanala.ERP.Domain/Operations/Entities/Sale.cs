@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Common.Base;
+using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Operations.Entities;
 
 public static class SaleStatus
@@ -24,6 +24,7 @@ public sealed class Sale : AuditableEntity
     public string PaymentMode { get; private set; } = "Cash";
     public string Status { get; private set; } = SaleStatus.Completed;
     public string? Remarks { get; private set; }
+    public string? IdempotencyKey { get; private set; }
     public IReadOnlyCollection<SaleItem> Items => _items.AsReadOnly();
     public static Sale Create(
         string invoiceNumber,
@@ -37,10 +38,16 @@ public sealed class Sale : AuditableEntity
         string? customerName = null,
         string? customerPhone = null,
         string? doctorName = null,
-        string? remarks = null)
+        string? remarks = null,
+        string? idempotencyKey = null)
     {
         if (string.IsNullOrWhiteSpace(invoiceNumber))
             throw new ArgumentException("Invoice number is required.");
+
+        var normalizedIdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+        if (normalizedIdempotencyKey is { Length: > 64 })
+            throw new ArgumentException("Idempotency key cannot exceed 64 characters.", nameof(idempotencyKey));
+
         return new Sale
         {
             InvoiceNumber = invoiceNumber.Trim(),
@@ -55,7 +62,8 @@ public sealed class Sale : AuditableEntity
             GrandTotal = grandTotal,
             PaymentMode = string.IsNullOrWhiteSpace(paymentMode) ? "Cash" : paymentMode.Trim(),
             Status = SaleStatus.Completed,
-            Remarks = remarks?.Trim()
+            Remarks = remarks?.Trim(),
+            IdempotencyKey = normalizedIdempotencyKey
         };
     }
     public void AddItem(SaleItem item) => _items.Add(item);
