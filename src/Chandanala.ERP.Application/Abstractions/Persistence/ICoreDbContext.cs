@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Administration.Entities;
+using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.Customers.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,5 +13,7 @@ public interface ICoreDbContext
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<ModuleToggle> ModuleToggles { get; }
     DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; }
+    DbSet<PrintConfiguration> PrintConfigurations { get; }
+    DbSet<PrinterProfile> PrinterProfiles { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -318,4 +318,51 @@
   <data name="Theme_Light" xml:space="preserve"><value>లైట్</value></data>
   <data name="Theme_Dark" xml:space="preserve"><value>డార్క్</value></data>
   <data name="Theme_System" xml:space="preserve"><value>సిస్టమ్</value></data>
+  <data name="PrintCfg_NavTitle" xml:space="preserve"><value>ప్రింట్ కాన్ఫిగరేషన్</value></data>
+  <data name="PrintCfg_Title" xml:space="preserve"><value>కేంద్రీకృత ప్రింట్ కాన్ఫిగరేషన్</value></data>
+  <data name="PrintCfg_Subtitle" xml:space="preserve"><value>సెట్టింగ్స్ · బిల్లింగ్ &amp; ఇన్‌వాయిస్ · పేపర్, మార్జిన్లు, ప్రింటర్లు</value></data>
+  <data name="PrintCfg_DecoupledNote" xml:space="preserve"><value>బిల్లింగ్ మరియు ప్రింటింగ్ వేర్వేరుగా ఉంటాయి: ప్రింట్ విఫలమైతే అమ్మకం మళ్లీ నమోదు కాదు. రీప్రింట్‌లపై DUPLICATE / REPRINT వాటర్‌మార్క్ ఉంటుంది.</value></data>
+  <data name="PrintCfg_TabRetail" xml:space="preserve"><value>రిటైల్ ఇన్‌వాయిస్</value></data>
+  <data name="PrintCfg_TabWholesale" xml:space="preserve"><value>హోల్‌సేల్ ఇన్‌వాయిస్</value></data>
+  <data name="PrintCfg_TabPrinters" xml:space="preserve"><value>ప్రింటర్ నిర్వహణ</value></data>
+  <data name="PrintCfg_TabBarcodeLabel" xml:space="preserve"><value>బార్‌కోడ్ &amp; లేబుల్</value></data>
+  <data name="PrintCfg_Loading" xml:space="preserve"><value>ప్రింట్ సెట్టింగ్స్ లోడ్ అవుతున్నాయి...</value></data>
+  <data name="PrintCfg_PaperSize" xml:space="preserve"><value>పేపర్ పరిమాణం</value></data>
+  <data name="PrintCfg_Orientation" xml:space="preserve"><value>ఓరియంటేషన్</value></data>
+  <data name="PrintCfg_Copies" xml:space="preserve"><value>కాపీలు</value></data>
+  <data name="PrintCfg_FontScale" xml:space="preserve"><value>ఫాంట్ పరిమాణం</value></data>
+  <data name="PrintCfg_Watermark" xml:space="preserve"><value>డూప్లికేట్ వాటర్‌మార్క్</value></data>
+  <data name="PrintCfg_MarginTop" xml:space="preserve"><value>పై మార్జిన్ (mm)</value></data>
+  <data name="PrintCfg_MarginRight" xml:space="preserve"><value>కుడి మార్జిన్ (mm)</value></data>
+  <data name="PrintCfg_MarginBottom" xml:space="preserve"><value>కింది మార్జిన్ (mm)</value></data>
+  <data name="PrintCfg_MarginLeft" xml:space="preserve"><value>ఎడమ మార్జిన్ (mm)</value></data>
+  <data name="PrintCfg_ShowLogo" xml:space="preserve"><value>లోగో చూపండి</value></data>
+  <data name="PrintCfg_ShowAiIcon" xml:space="preserve"><value>AI ఫార్మసిస్ట్ ఐకాన్ చూపండి</value></data>
+  <data name="PrintCfg_ShowGst" xml:space="preserve"><value>GST వివరాలు చూపండి</value></data>
+  <data name="PrintCfg_ShowBarcode" xml:space="preserve"><value>బార్‌కోడ్ / QR చూపండి</value></data>
+  <data name="PrintCfg_PreviewBeforePrint" xml:space="preserve"><value>ప్రింట్‌కు ముందు ప్రివ్యూ</value></data>
+  <data name="PrintCfg_AutoPrint" xml:space="preserve"><value>ఆటో ప్రింట్</value></data>
+  <data name="PrintCfg_HeaderText" xml:space="preserve"><value>హెడర్ టెక్స్ట్</value></data>
+  <data name="PrintCfg_FooterText" xml:space="preserve"><value>ఫూటర్ టెక్స్ట్</value></data>
+  <data name="PrintCfg_Terms" xml:space="preserve"><value>నిబంధనలు</value></data>
+  <data name="PrintCfg_DefaultPrinter" xml:space="preserve"><value>డిఫాల్ట్ ప్రింటర్</value></data>
+  <data name="PrintCfg_Save" xml:space="preserve"><value>సెట్టింగ్స్ సేవ్ చేయండి</value></data>
+  <data name="PrintCfg_Saved" xml:space="preserve"><value>ప్రింట్ కాన్ఫిగరేషన్ సేవ్ అయింది.</value></data>
+  <data name="PrintCfg_PrintersTitle" xml:space="preserve"><value>నమోదైన ప్రింటర్లు</value></data>
+  <data name="PrintCfg_TestPrint" xml:space="preserve"><value>బ్రౌజర్ టెస్ట్ ప్రింట్</value></data>
+  <data name="PrintCfg_PrinterName" xml:space="preserve"><value>ప్రింటర్ పేరు</value></data>
+  <data name="PrintCfg_Category" xml:space="preserve"><value>వర్గం</value></data>
+  <data name="PrintCfg_LocationRole" xml:space="preserve"><value>స్థానం / పాత్ర</value></data>
+  <data name="PrintCfg_Connection" xml:space="preserve"><value>కనెక్షన్</value></data>
+  <data name="PrintCfg_Status" xml:space="preserve"><value>స్థితి</value></data>
+  <data name="PrintCfg_Actions" xml:space="preserve"><value>చర్యలు</value></data>
+  <data name="PrintCfg_AddPrinter" xml:space="preserve"><value>ప్రింటర్ జోడించండి</value></data>
+  <data name="PrintCfg_UpdatePrinter" xml:space="preserve"><value>ప్రింటర్ అప్‌డేట్ చేయండి</value></data>
+  <data name="PrintCfg_PrinterSaved" xml:space="preserve"><value>ప్రింటర్ ప్రొఫైల్ సేవ్ అయింది.</value></data>
+  <data name="PrintCfg_NoPrinters" xml:space="preserve"><value>ఇంకా ప్రింటర్లు నమోదు కాలేదు.</value></data>
+  <data name="PrintCfg_Enabled" xml:space="preserve"><value>సక్రియం</value></data>
+  <data name="PrintCfg_Disabled" xml:space="preserve"><value>నిలిపివేయబడింది</value></data>
+  <data name="PrintCfg_Edit" xml:space="preserve"><value>సవరించండి</value></data>
+  <data name="PrintCfg_Activate" xml:space="preserve"><value>సక్రియం చేయండి</value></data>
+  <data name="PrintCfg_Deactivate" xml:space="preserve"><value>నిలిపివేయండి</value></data>
 </root>

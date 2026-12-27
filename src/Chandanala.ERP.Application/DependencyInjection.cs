@@ -1,9 +1,10 @@
-﻿using Chandanala.ERP.Application.Administration.UserManagement;
+using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Compliance.Dispensing;
 using Chandanala.ERP.Application.Compliance.Registers;
 using Chandanala.ERP.Application.Core.ModuleToggles;
+using Chandanala.ERP.Application.Core.Printing;
 using Chandanala.ERP.Application.DocIntel.Mappers;
 using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Application.Finance.Ledgers;
@@ -53,6 +54,7 @@ public static class DependencyInjection
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();
         services.AddScoped<IStatutoryRegisterQueryService, StatutoryRegisterQueryService>();
         services.AddScoped<IModuleToggleService, ModuleToggleService>();
+        services.AddScoped<IPrintConfigurationService, PrintConfigurationService>();
         services.AddScoped<ExpenseProposalMapper>();
         services.AddScoped<CommitmentProposalMapper>();
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();

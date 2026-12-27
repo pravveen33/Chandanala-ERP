@@ -1,0 +1,500 @@
+@page "/settings/billing/print"
+@rendermode InteractiveServer
+
+@using Microsoft.Extensions.Localization
+@using Microsoft.JSInterop
+@using Chandanala.ERP.Application.Core.Printing
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Web
+
+@inject IPrintConfigurationService PrintConfigService
+@inject IStringLocalizer<SharedResources> L
+@inject IJSRuntime JS
+
+<PageTitle>@L["PrintCfg_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: var(--color-brand-primary);">@L["PrintCfg_Title"]</h3>
+        <div class="text-muted small">@L["PrintCfg_Subtitle"]</div>
+    </div>
+</div>
+
+<div class="alert alert-info py-2 small mb-3" role="note">
+    @L["PrintCfg_DecoupledNote"]
+</div>
+
+@if (!string.IsNullOrWhiteSpace(statusMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+        @statusMessage
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => statusMessage = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger py-2 small" role="alert">@errorMessage</div>
+}
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item">
+        <button type="button" class="nav-link @(activeTab == TabRetail ? "active" : "")" @onclick='() => SelectTabAsync(TabRetail)'>
+            @L["PrintCfg_TabRetail"]
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button" class="nav-link @(activeTab == TabWholesale ? "active" : "")" @onclick='() => SelectTabAsync(TabWholesale)'>
+            @L["PrintCfg_TabWholesale"]
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button" class="nav-link @(activeTab == TabPrinters ? "active" : "")" @onclick='() => SelectTabAsync(TabPrinters)'>
+            @L["PrintCfg_TabPrinters"]
+        </button>
+    </li>
+    <li class="nav-item">
+        <button type="button" class="nav-link @(activeTab == TabBarcodeLabel ? "active" : "")" @onclick='() => SelectTabAsync(TabBarcodeLabel)'>
+            @L["PrintCfg_TabBarcodeLabel"]
+        </button>
+    </li>
+</ul>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">@L["PrintCfg_Loading"]</div>
+}
+else if (activeTab == TabPrinters)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center py-2">
+            <strong>@L["PrintCfg_PrintersTitle"]</strong>
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="TestBrowserPrintAsync">
+                @L["PrintCfg_TestPrint"]
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-3">
+                    <label class="form-label small mb-1">@L["PrintCfg_PrinterName"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="printerForm.Name" maxlength="150" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">@L["PrintCfg_Category"]</label>
+                    <select class="form-select form-select-sm" @bind="printerForm.Category">
+                        @foreach (var cat in Enum.GetValues<PrinterCategory>())
+                        {
+                            <option value="@cat">@cat</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">@L["PrintCfg_LocationRole"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="printerForm.LocationRole" placeholder="Retail Counter 1" maxlength="100" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small mb-1">@L["PrintCfg_Connection"]</label>
+                    <select class="form-select form-select-sm" @bind="printerForm.ConnectionType">
+                        @foreach (var conn in Enum.GetValues<PrinterConnectionType>())
+                        {
+                            <option value="@conn">@conn</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-1">
+                    <label class="form-label small mb-1">@L["PrintCfg_PaperSize"]</label>
+                    <select class="form-select form-select-sm" @bind="printerForm.PaperSize">
+                        @foreach (var ps in Enum.GetValues<PaperSizeOption>())
+                        {
+                            <option value="@ps">@ps</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-grid">
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="SavePrinterAsync">
+                        @(printerForm.Id.HasValue ? L["PrintCfg_UpdatePrinter"] : L["PrintCfg_AddPrinter"])
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>@L["PrintCfg_PrinterName"]</th>
+                            <th>@L["PrintCfg_Category"]</th>
+                            <th>@L["PrintCfg_LocationRole"]</th>
+                            <th>@L["PrintCfg_Connection"]</th>
+                            <th>@L["PrintCfg_PaperSize"]</th>
+                            <th>@L["PrintCfg_Status"]</th>
+                            <th class="text-end">@L["PrintCfg_Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (printers.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-3">@L["PrintCfg_NoPrinters"]</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var p in printers)
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@p.Name @(p.IsDefault ? "★" : "")</td>
+                                    <td>@p.Category</td>
+                                    <td>@p.LocationRole</td>
+                                    <td>@p.ConnectionType</td>
+                                    <td>@p.PaperSize</td>
+                                    <td>
+                                        <span class="badge @(p.IsEnabled ? "bg-success" : "bg-secondary")">
+                                            @(p.IsEnabled ? L["PrintCfg_Enabled"] : L["PrintCfg_Disabled"])
+                                        </span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary me-1" @onclick="() => EditPrinter(p)">
+                                            @L["PrintCfg_Edit"]
+                                        </button>
+                                        <button type="button" class="btn btn-sm @(p.IsEnabled ? "btn-outline-danger" : "btn-outline-success")"
+                                                @onclick="() => TogglePrinterAsync(p)">
+                                            @(p.IsEnabled ? L["PrintCfg_Deactivate"] : L["PrintCfg_Activate"])
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-body">
+            @if (activeTab == TabBarcodeLabel)
+            {
+                <div class="btn-group btn-group-sm mb-3" role="group">
+                    <button type="button" class="btn @(selectedProfile == PrintProfileType.Barcode ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => LoadProfileAsync(PrintProfileType.Barcode)">
+                        Barcode
+                    </button>
+                    <button type="button" class="btn @(selectedProfile == PrintProfileType.Label ? "btn-primary" : "btn-outline-secondary")"
+                            @onclick="() => LoadProfileAsync(PrintProfileType.Label)">
+                        Label
+                    </button>
+                </div>
+            }
+
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_PaperSize"]</label>
+                    <select class="form-select form-select-sm" @bind="form.PaperSize">
+                        @foreach (var ps in Enum.GetValues<PaperSizeOption>())
+                        {
+                            <option value="@ps">@ps</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_Orientation"]</label>
+                    <select class="form-select form-select-sm" @bind="form.Orientation">
+                        @foreach (var o in Enum.GetValues<PaperOrientation>())
+                        {
+                            <option value="@o">@o</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_Copies"]</label>
+                    <input type="number" min="1" class="form-control form-control-sm" @bind="form.Copies" />
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_FontScale"]</label>
+                    <select class="form-select form-select-sm" @bind="form.FontScale">
+                        @foreach (var fs in Enum.GetValues<PrintFontScale>())
+                        {
+                            <option value="@fs">@fs</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_Watermark"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="form.DuplicateWatermarkText" maxlength="40" />
+                </div>
+
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">@L["PrintCfg_MarginTop"]</label>
+                    <input type="number" step="0.5" min="0" class="form-control form-control-sm" @bind="form.MarginTopMm" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">@L["PrintCfg_MarginRight"]</label>
+                    <input type="number" step="0.5" min="0" class="form-control form-control-sm" @bind="form.MarginRightMm" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">@L["PrintCfg_MarginBottom"]</label>
+                    <input type="number" step="0.5" min="0" class="form-control form-control-sm" @bind="form.MarginBottomMm" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small">@L["PrintCfg_MarginLeft"]</label>
+                    <input type="number" step="0.5" min="0" class="form-control form-control-sm" @bind="form.MarginLeftMm" />
+                </div>
+
+                <div class="col-12 d-flex flex-wrap gap-3 pt-1">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showLogo" @bind="form.ShowLogo" />
+                        <label class="form-check-label small" for="showLogo">@L["PrintCfg_ShowLogo"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showAiIcon" @bind="form.ShowAiPharmacistIcon" />
+                        <label class="form-check-label small" for="showAiIcon">@L["PrintCfg_ShowAiIcon"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showGst" @bind="form.ShowGstDetails" />
+                        <label class="form-check-label small" for="showGst">@L["PrintCfg_ShowGst"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="showBarcode" @bind="form.ShowBarcodeQr" />
+                        <label class="form-check-label small" for="showBarcode">@L["PrintCfg_ShowBarcode"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="previewPrint" @bind="form.PreviewBeforePrint" />
+                        <label class="form-check-label small" for="previewPrint">@L["PrintCfg_PreviewBeforePrint"]</label>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="autoPrint" @bind="form.AutoPrint" />
+                        <label class="form-check-label small" for="autoPrint">@L["PrintCfg_AutoPrint"]</label>
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_HeaderText"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="form.HeaderText" maxlength="200" />
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_FooterText"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="form.FooterText" maxlength="200" />
+                </div>
+                <div class="col-md-8">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_Terms"]</label>
+                    <input type="text" class="form-control form-control-sm" @bind="form.CustomTerms" maxlength="1000" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold">@L["PrintCfg_DefaultPrinter"]</label>
+                    <select class="form-select form-select-sm" @bind="form.DefaultPrinterProfileId">
+                        <option value="">--</option>
+                        @foreach (var p in printers.Where(x => x.IsEnabled))
+                        {
+                            <option value="@p.Id">@p.Name (@p.LocationRole)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="mt-3 d-flex gap-2">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="SaveProfileAsync">
+                    @L["PrintCfg_Save"]
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="TestBrowserPrintAsync">
+                    @L["PrintCfg_TestPrint"]
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private const string TabRetail = "retail";
+    private const string TabWholesale = "wholesale";
+    private const string TabPrinters = "printers";
+    private const string TabBarcodeLabel = "barcode";
+
+    private string activeTab = TabRetail;
+    private PrintProfileType selectedProfile = PrintProfileType.Retail;
+    private bool isLoading = true;
+    private string? statusMessage;
+    private string? errorMessage;
+
+    private List<PrinterProfile> printers = [];
+    private ProfileFormModel form = new();
+    private PrinterFormModel printerForm = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+        await LoadProfileAsync(PrintProfileType.Retail);
+        isLoading = false;
+    }
+
+    private async Task SelectTabAsync(string tab)
+    {
+        activeTab = tab;
+        statusMessage = null;
+        errorMessage = null;
+
+        if (tab == TabRetail)
+            await LoadProfileAsync(PrintProfileType.Retail);
+        else if (tab == TabWholesale)
+            await LoadProfileAsync(PrintProfileType.Wholesale);
+        else if (tab == TabBarcodeLabel)
+            await LoadProfileAsync(PrintProfileType.Barcode);
+        else
+            printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+    }
+
+    private async Task LoadProfileAsync(PrintProfileType profileType)
+    {
+        selectedProfile = profileType;
+        var cfg = await PrintConfigService.GetConfigurationAsync(profileType);
+        form = new ProfileFormModel
+        {
+            PaperSize = cfg.PaperSize,
+            Orientation = cfg.Orientation,
+            Copies = cfg.Copies,
+            MarginTopMm = cfg.MarginTopMm,
+            MarginRightMm = cfg.MarginRightMm,
+            MarginBottomMm = cfg.MarginBottomMm,
+            MarginLeftMm = cfg.MarginLeftMm,
+            FontScale = cfg.FontScale,
+            ShowLogo = cfg.ShowLogo,
+            ShowAiPharmacistIcon = cfg.ShowAiPharmacistIcon,
+            ShowGstDetails = cfg.ShowGstDetails,
+            ShowBarcodeQr = cfg.ShowBarcodeQr,
+            PreviewBeforePrint = cfg.PreviewBeforePrint,
+            AutoPrint = cfg.AutoPrint,
+            DuplicateWatermarkText = cfg.DuplicateWatermarkText,
+            HeaderText = cfg.HeaderText,
+            FooterText = cfg.FooterText,
+            CustomTerms = cfg.CustomTerms,
+            DefaultPrinterProfileId = cfg.DefaultPrinterProfileId
+        };
+    }
+
+    private async Task SaveProfileAsync()
+    {
+        statusMessage = null;
+        errorMessage = null;
+        try
+        {
+            await PrintConfigService.SaveConfigurationAsync(new PrintConfigurationInput(
+                selectedProfile,
+                form.PaperSize,
+                form.Orientation,
+                form.Copies,
+                form.MarginTopMm,
+                form.MarginRightMm,
+                form.MarginBottomMm,
+                form.MarginLeftMm,
+                form.FontScale,
+                form.ShowLogo,
+                form.ShowAiPharmacistIcon,
+                form.ShowGstDetails,
+                form.ShowBarcodeQr,
+                form.PreviewBeforePrint,
+                form.AutoPrint,
+                form.DuplicateWatermarkText,
+                form.HeaderText,
+                form.FooterText,
+                form.CustomTerms,
+                form.DefaultPrinterProfileId));
+
+            statusMessage = L["PrintCfg_Saved"];
+        }
+        catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private async Task SavePrinterAsync()
+    {
+        statusMessage = null;
+        errorMessage = null;
+        try
+        {
+            await PrintConfigService.SavePrinterAsync(new PrinterProfileInput(
+                printerForm.Id,
+                printerForm.Name,
+                printerForm.Category,
+                printerForm.LocationRole,
+                printerForm.ConnectionType,
+                printerForm.PaperSize,
+                printerForm.IsDefault,
+                printerForm.PrintQuality,
+                printerForm.IsEnabled));
+
+            printerForm = new PrinterFormModel();
+            printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+            statusMessage = L["PrintCfg_PrinterSaved"];
+        }
+        catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException)
+        {
+            errorMessage = ex.Message;
+        }
+    }
+
+    private void EditPrinter(PrinterProfile profile)
+    {
+        printerForm = new PrinterFormModel
+        {
+            Id = profile.Id,
+            Name = profile.Name,
+            Category = profile.Category,
+            LocationRole = profile.LocationRole,
+            ConnectionType = profile.ConnectionType,
+            PaperSize = profile.PaperSize,
+            IsDefault = profile.IsDefault,
+            PrintQuality = profile.PrintQuality,
+            IsEnabled = profile.IsEnabled
+        };
+    }
+
+    private async Task TogglePrinterAsync(PrinterProfile profile)
+    {
+        await PrintConfigService.SetPrinterEnabledAsync(profile.Id, !profile.IsEnabled);
+        printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+    }
+
+    private async Task TestBrowserPrintAsync()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+
+    private sealed class ProfileFormModel
+    {
+        public PaperSizeOption PaperSize { get; set; } = PaperSizeOption.Thermal80mm;
+        public PaperOrientation Orientation { get; set; } = PaperOrientation.Portrait;
+        public int Copies { get; set; } = 1;
+        public decimal MarginTopMm { get; set; } = 2m;
+        public decimal MarginRightMm { get; set; } = 2m;
+        public decimal MarginBottomMm { get; set; } = 2m;
+        public decimal MarginLeftMm { get; set; } = 2m;
+        public PrintFontScale FontScale { get; set; } = PrintFontScale.Normal;
+        public bool ShowLogo { get; set; } = true;
+        public bool ShowAiPharmacistIcon { get; set; }
+        public bool ShowGstDetails { get; set; } = true;
+        public bool ShowBarcodeQr { get; set; }
+        public bool PreviewBeforePrint { get; set; } = true;
+        public bool AutoPrint { get; set; }
+        public string DuplicateWatermarkText { get; set; } = "DUPLICATE";
+        public string? HeaderText { get; set; }
+        public string? FooterText { get; set; }
+        public string? CustomTerms { get; set; }
+        public Guid? DefaultPrinterProfileId { get; set; }
+    }
+
+    private sealed class PrinterFormModel
+    {
+        public Guid? Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public PrinterCategory Category { get; set; } = PrinterCategory.Thermal;
+        public string LocationRole { get; set; } = "Retail Counter 1";
+        public PrinterConnectionType ConnectionType { get; set; } = PrinterConnectionType.Browser;
+        public PaperSizeOption PaperSize { get; set; } = PaperSizeOption.Thermal80mm;
+        public bool IsDefault { get; set; }
+        public string PrintQuality { get; set; } = "Normal";
+        public bool IsEnabled { get; set; } = true;
+    }
+}

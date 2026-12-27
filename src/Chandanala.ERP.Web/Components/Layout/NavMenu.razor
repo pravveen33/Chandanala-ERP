@@ -1,4 +1,4 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 @using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Domain.Core
 @using Chandanala.ERP.Web.Components.Pages.Settings
@@ -169,6 +169,12 @@
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="settings/modules">
                 <span class="bi bi-sliders-nav-menu" aria-hidden="true"></span> @L["Nav_FeatureModules"]
+            </NavLink>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="settings/billing/print">
+                <span class="bi bi-printer-nav-menu" aria-hidden="true"></span> @L["PrintCfg_NavTitle"]
             </NavLink>
         </div>
 

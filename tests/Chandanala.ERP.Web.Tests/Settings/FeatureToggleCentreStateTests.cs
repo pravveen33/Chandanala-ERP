@@ -116,6 +116,8 @@ public sealed class FeatureToggleCentreStateTests
         public DbSet<AuditLog> AuditLogs { get; } = new InMemoryDbSet<AuditLog>();
         public DbSet<ModuleToggle> ModuleToggles { get; } = new InMemoryDbSet<ModuleToggle>();
         public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; } = new InMemoryDbSet<ModuleToggleAuditLog>();
+        public DbSet<PrintConfiguration> PrintConfigurations { get; } = new InMemoryDbSet<PrintConfiguration>();
+        public DbSet<PrinterProfile> PrinterProfiles { get; } = new InMemoryDbSet<PrinterProfile>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
