@@ -17,9 +17,16 @@
 
 @using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Operations.Sales
+@using Chandanala.ERP.Application.Compliance
+@using Chandanala.ERP.Domain.Compliance.Entities
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
 @inject IInvoiceNumberGenerator InvoiceNumberGenerator
+@inject IComplianceDbContext ComplianceDb
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IConfiguration Configuration
 @inject ICoreDbContext CoreDb
 @inject IDispensingValidationService DispensingValidator
 @inject IStatutoryRegisterWriter StatutoryRegisterWriter
@@ -199,22 +206,21 @@
                             <label class="form-label">@L["Sales_DoctorName"]</label>
                             <input class="form-control" @bind="doctorName" placeholder="@L["Sales_DoctorNamePlaceholder"]" />
                         </div>
-                        <div class="col-md-6 mb-2">
-                            <label class="form-label">@L["Sales_DispensingRole"]</label>
-                            <select class="form-select" @bind="actorRole">
-                                <option value="@PharmacyRoles.BillingOperator">@PharmacyRoles.BillingOperator</option>
-                                <option value="@PharmacyRoles.RegisteredPharmacist">@PharmacyRoles.RegisteredPharmacist</option>
-                            </select>
+                        <div class="col-12 mt-1">
+                            <div class="border rounded p-2 small bg-light-subtle d-flex flex-wrap gap-3 align-items-center">
+                                <span>
+                                    <strong>@L["Sales_DispensingRole"]:</strong>
+                                    @(string.IsNullOrWhiteSpace(currentActor.EffectiveRole) ? "Unauthenticated" : currentActor.EffectiveRole)
+                                </span>
+                                <span class="badge @(currentActor.CanApproveDispensing ? "bg-success" : "bg-secondary")">
+                                    @(currentActor.CanApproveDispensing ? L["Sales_PharmacistApproved"] : "No Approval Authority")
+                                </span>
+                                <span class="badge @(hasActiveStoreLicence ? "bg-success" : "bg-warning text-dark")">
+                                    @L["Sales_ActiveStoreLicence"]: @(hasActiveStoreLicence ? "Active" : "Not Configured")
+                                </span>
+                            </div>
                         </div>
-                        <div class="col-12 mt-1 d-flex flex-wrap gap-3">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="activeLicenceCheck" @bind="hasActiveStoreLicence" />
-                                <label class="form-check-label" for="activeLicenceCheck">@L["Sales_ActiveStoreLicence"]</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" id="pharmacistApprovalCheck" @bind="hasPharmacistApproval" />
-                                <label class="form-check-label" for="pharmacistApprovalCheck">@L["Sales_PharmacistApproved"]</label>
-                            </div>
+                        <div class="col-12 mt-2 d-flex flex-wrap gap-3">
                             <div class="form-check">
                                 <input class="form-check-input" type="checkbox" id="duplicateCopyCheck" @bind="isDuplicateCopyRetained" />
                                 <label class="form-check-label" for="duplicateCopyCheck">@L["Sales_DuplicateCopyRetained"]</label>
@@ -419,9 +425,8 @@
     private string doctorName = string.Empty;
     private string paymentMode = "Cash";
     private string prescriptionReference = string.Empty;
-    private string actorRole = PharmacyRoles.BillingOperator;
-    private bool hasActiveStoreLicence = true;
-    private bool hasPharmacistApproval = false;
+    private DispensingActorContext currentActor = DispensingActorContext.Unauthenticated;
+    private bool hasActiveStoreLicence = false;
     private bool isDuplicateCopyRetained = false;
     private string duplicateCopyReference = string.Empty;
     private Dictionary<Guid, MedicineSchedule> schedulesById = new();
@@ -439,6 +444,10 @@
 
     protected override async Task OnInitializedAsync()
     {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        currentActor = DispensingActorContext.FromPrincipal(authState.User);
+        hasActiveStoreLicence = Configuration.GetValue<bool>("Compliance:HasActiveStoreLicence", false);
+
         await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
 
         medicines = await catalogDb.Medicines.AsNoTracking()
@@ -708,32 +717,46 @@
                     AsOfDate: today);
             }).ToList();
 
-            DispensingPrescriptionContext? prescriptionContext = null;
-            if (!string.IsNullOrWhiteSpace(prescriptionReference) || !string.IsNullOrWhiteSpace(doctorName))
-            {
-                var qtyByMedicine = validationLines
-                    .GroupBy(l => l.MedicineId)
-                    .ToDictionary(g => g.Key, g => g.Sum(x => x.RequestedQuantity));
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            currentActor = DispensingActorContext.FromPrincipal(authState.User);
+            hasActiveStoreLicence = Configuration.GetValue<bool>("Compliance:HasActiveStoreLicence", false);
 
-                prescriptionContext = new DispensingPrescriptionContext(
-                    PrescriptionId: Guid.NewGuid(),
-                    Status: PrescriptionStatus.Verified,
-                    PrescriptionDate: today,
-                    ValidUntil: null,
-                    PrescriberName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName.Trim(),
-                    PrescriberRegistrationNumber: null,
-                    PatientName: customerName.Trim(),
-                    IsDuplicateCopyRetained: isDuplicateCopyRetained,
-                    VerifiedByPharmacistId: hasPharmacistApproval ? Guid.NewGuid() : null,
-                    LineRemainingQuantities: qtyByMedicine);
+            DispensingPrescriptionContext? prescriptionContext = null;
+            Prescription? persistedPrescription = null;
+            if (!string.IsNullOrWhiteSpace(prescriptionReference))
+            {
+                var rxNumber = prescriptionReference.Trim();
+                persistedPrescription = await ComplianceDb.Prescriptions
+                    .Include(p => p.Lines)
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(p => p.PrescriptionNumber == rxNumber);
+
+                if (persistedPrescription is not null)
+                {
+                    var remainingByMedicine = persistedPrescription.Lines
+                        .GroupBy(l => l.MedicineId)
+                        .ToDictionary(g => g.Key, g => g.Sum(x => x.RemainingQuantity));
+
+                    prescriptionContext = new DispensingPrescriptionContext(
+                        PrescriptionId: persistedPrescription.Id,
+                        Status: persistedPrescription.Status,
+                        PrescriptionDate: persistedPrescription.PrescriptionDate,
+                        ValidUntil: persistedPrescription.ValidUntil,
+                        PrescriberName: persistedPrescription.PrescriberName,
+                        PrescriberRegistrationNumber: persistedPrescription.PrescriberRegistrationNumber,
+                        PatientName: persistedPrescription.PatientName,
+                        IsDuplicateCopyRetained: persistedPrescription.IsDuplicateCopyRetained || isDuplicateCopyRetained,
+                        VerifiedByPharmacistId: persistedPrescription.VerifiedByPharmacistId ?? currentActor.VerifiedByPharmacistId,
+                        LineRemainingQuantities: remainingByMedicine);
+                }
             }
 
             var validationResult = DispensingValidator.Validate(new DispensingValidationRequest(
-                ActorRole: actorRole,
+                ActorRole: currentActor.EffectiveRole,
                 HasActiveStoreLicence: hasActiveStoreLicence,
                 CartLines: validationLines,
                 Prescription: prescriptionContext,
-                HasPharmacistApproval: hasPharmacistApproval));
+                HasPharmacistApproval: currentActor.CanApproveDispensing));
 
             if (!validationResult.IsAllowed)
             {
@@ -802,9 +825,12 @@
             await OperationsDb.SaveChangesAsync();
 
             var dispensedAtUtc = DateTimeOffset.UtcNow;
-            var pharmacistId = prescriptionContext?.VerifiedByPharmacistId is { } verifiedId && verifiedId != Guid.Empty
-                ? verifiedId
-                : Guid.NewGuid();
+            var pharmacistId = currentActor.VerifiedByPharmacistId
+                ?? prescriptionContext?.VerifiedByPharmacistId
+                ?? Guid.Empty;
+            var pharmacistDisplayName = string.IsNullOrWhiteSpace(currentActor.UserName)
+                ? currentActor.EffectiveRole
+                : currentActor.UserName;
             var complianceFailures = new List<string>();
             for (var i = 0; i < cart.Count; i++)
             {
@@ -820,14 +846,12 @@
                     var registerRequest = new RecordDispenseComplianceRequest(
                         SaleId: sale.Id,
                         InvoiceNumber: sale.InvoiceNumber,
-                        PrescriptionId: prescriptionContext?.PrescriptionId ?? Guid.NewGuid(),
-                        PrescriptionNumber: string.IsNullOrWhiteSpace(prescriptionReference)
-                            ? sale.InvoiceNumber
-                            : prescriptionReference.Trim(),
-                        PatientName: customerName.Trim(),
+                        PrescriptionId: prescriptionContext!.PrescriptionId,
+                        PrescriptionNumber: persistedPrescription!.PrescriptionNumber,
+                        PatientName: persistedPrescription.PatientName,
                         PatientAddress: null,
-                        PrescriberName: string.IsNullOrWhiteSpace(doctorName) ? "Not Specified" : doctorName.Trim(),
-                        PrescriberRegistrationNumber: null,
+                        PrescriberName: persistedPrescription.PrescriberName,
+                        PrescriberRegistrationNumber: persistedPrescription.PrescriberRegistrationNumber,
                         MedicineId: line.MedicineId,
                         MedicineNameSnapshot: line.MedicineName,
                         BatchId: line.BatchId,
@@ -840,7 +864,7 @@
                             : duplicateCopyReference.Trim(),
                         DuplicateCopySha256: null,
                         DispensedByPharmacistId: pharmacistId,
-                        DispensedByPharmacistName: actorRole,
+                        DispensedByPharmacistName: pharmacistDisplayName,
                         DispensedAtUtc: dispensedAtUtc);
 
                     await StatutoryRegisterWriter.RecordDispenseAsync(registerRequest);
@@ -871,7 +895,6 @@
             customerMobile = string.Empty;
             doctorName = string.Empty;
             prescriptionReference = string.Empty;
-            hasPharmacistApproval = false;
             isDuplicateCopyRetained = false;
             duplicateCopyReference = string.Empty;
             paymentMode = "Cash";
