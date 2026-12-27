@@ -1,5 +1,43 @@
+:root {
+    /* Brand & Status Colors (active ERP values; UX-1.0 target refs in comments) */
+    --color-brand-primary: #0B4F6C;   /* UX-1.0 target: #0A5FFF / #0F8F6A */
+    --color-status-success: #1E7E5C;  /* UX-1.0 target: #0F8F6A */
+    --color-status-warning: #B45309;  /* UX-1.0 accent ref: #D4AF37 */
+    --color-status-danger: #B91C1C;
+
+    /* Surfaces */
+    --color-surface-page: #FFFFFF;
+    --color-surface-muted: #F7F7F7;   /* UX-1.0 soft tint target: #EAFBF5 */
+    --color-border-subtle: #D6D5D5;
+
+    /* Spacing Scale (px / rem equivalents) */
+    --space-1: 0.25rem;   /* 4px */
+    --space-2: 0.5rem;    /* 8px */
+    --space-3: 0.75rem;   /* 12px */
+    --space-4: 1rem;      /* 16px */
+    --space-6: 1.5rem;    /* 24px */
+    --space-8: 2rem;      /* 32px */
+    --space-12: 3rem;     /* 48px */
+    --space-16: 4rem;     /* 64px */
+
+    /* Border Radius Scale */
+    --radius-sm: 0.5rem;  /* 8px */
+    --radius-md: 0.75rem; /* 12px */
+    --radius-lg: 1rem;    /* 16px */
+    --radius-xl: 1.5rem;  /* 24px */
+}
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }
 
 a, .btn-link {
