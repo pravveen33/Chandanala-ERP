@@ -1,4 +1,7 @@
+using System.Globalization;
 using Chandanala.ERP.Infrastructure;
+using Chandanala.ERP.Web.Localization;
+using Microsoft.AspNetCore.Localization;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Compliance;
@@ -94,6 +97,7 @@ builder.Services.AddScoped<IMedicineKnowledgeRepository, MedicineKnowledgeReposi
 // ======================================================
 // Razor Components
 // ======================================================
+builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 var app = builder.Build();
@@ -126,8 +130,45 @@ else
 {
     app.UseDeveloperExceptionPage();
 }
+var supportedCultures = CulturePolicy.SupportedCultures
+    .Select(c => new CultureInfo(c))
+    .ToArray();
+var localizationOptions = new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(CulturePolicy.DefaultCulture),
+    SupportedCultures = supportedCultures,
+    SupportedUICultures = supportedCultures
+};
+localizationOptions.RequestCultureProviders.Insert(0, new CookieRequestCultureProvider());
+app.UseRequestLocalization(localizationOptions);
 app.UseHttpsRedirection();
 app.UseAntiforgery();
+app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext httpContext) =>
+{
+    if (!CulturePolicy.IsSupportedCulture(culture))
+    {
+        return Results.BadRequest("Unsupported culture.");
+    }
+
+    if (!CulturePolicy.IsSafeLocalRedirect(redirectUri))
+    {
+        return Results.BadRequest("Invalid redirectUri.");
+    }
+
+    var resolvedCulture = CulturePolicy.ResolveSupportedCulture(culture);
+    httpContext.Response.Cookies.Append(
+        CookieRequestCultureProvider.DefaultCookieName,
+        CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(resolvedCulture)),
+        new CookieOptions
+        {
+            HttpOnly = false,
+            SameSite = SameSiteMode.Lax,
+            Expires = DateTimeOffset.UtcNow.AddYears(1),
+            IsEssential = true
+        });
+
+    return Results.LocalRedirect(redirectUri!);
+});
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
 
 app.MapStaticAssets();

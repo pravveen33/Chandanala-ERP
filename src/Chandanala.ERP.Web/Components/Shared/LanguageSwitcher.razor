@@ -1,0 +1,37 @@
+@using System.Globalization
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
+@using Chandanala.ERP.Web.Localization
+@inject NavigationManager Navigation
+@inject IStringLocalizer<SharedResources> L
+
+<div class="d-flex align-items-center gap-1" role="group" aria-label="@L["Lang_Label"]">
+    @foreach (var option in Options)
+    {
+        var isActive = string.Equals(CurrentCulture, option.Code, StringComparison.OrdinalIgnoreCase);
+        var href = $"/culture/set?culture={Uri.EscapeDataString(option.Code)}&redirectUri={Uri.EscapeDataString(GetLocalRedirectUri())}";
+        <a href="@href"
+           class="btn btn-sm @(isActive ? "btn-primary" : "btn-outline-secondary")"
+           aria-current="@(isActive ? "true" : null)">
+            @option.Label
+        </a>
+    }
+</div>
+
+@code {
+    private static readonly (string Code, string Label)[] Options =
+    [
+        ("en-IN", "EN"),
+        ("te-IN", "తెలుగు"),
+        ("hi-IN", "हिंदी")
+    ];
+
+    private string CurrentCulture => CulturePolicy.ResolveSupportedCulture(CultureInfo.CurrentUICulture.Name);
+
+    private string GetLocalRedirectUri()
+    {
+        var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var localPath = string.IsNullOrEmpty(relative) ? "/" : "/" + relative;
+        return CulturePolicy.SanitizeRedirectUri(localPath);
+    }
+}

@@ -25,6 +25,9 @@
     --radius-md: 0.75rem; /* 12px */
     --radius-lg: 1rem;    /* 16px */
     --radius-xl: 1.5rem;  /* 24px */
+
+    /* Typography (with Telugu & Devanagari script fallbacks) */
+    --font-family-base: "Segoe UI", "Noto Sans", "Noto Sans Telugu", "Nirmala UI", "Gautami", "Noto Sans Devanagari", system-ui, sans-serif;
 }
 
 /* User Preference Overrides (strictly client-side visual only; never alters RBAC) */
@@ -58,7 +61,12 @@ body.density-compact .card-body {
 }
 
 html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-family: var(--font-family-base);
+    line-height: 1.5;
+}
+
+:lang(te), :lang(hi) {
+    line-height: 1.65;
 }
 
 @media (prefers-reduced-motion: reduce) {
