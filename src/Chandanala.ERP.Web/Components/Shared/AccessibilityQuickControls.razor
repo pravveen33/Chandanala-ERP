@@ -1,0 +1,77 @@
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+
+<div class="d-flex align-items-center gap-1" role="group" aria-label="Accessibility and display preferences">
+    <button type="button"
+            class="btn btn-sm @(state.ElderlyMode ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="Toggle Elderly Mode"
+            aria-pressed="@state.ElderlyMode.ToString().ToLowerInvariant()"
+            @onclick="ToggleElderlyAsync">
+        Elderly
+    </button>
+    <button type="button"
+            class="btn btn-sm @(state.HighContrast ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="Toggle High Contrast Mode"
+            aria-pressed="@state.HighContrast.ToString().ToLowerInvariant()"
+            @onclick="ToggleHighContrastAsync">
+        Contrast
+    </button>
+    <button type="button"
+            class="btn btn-sm @(state.IsCompact ? "btn-primary" : "btn-outline-secondary")"
+            aria-label="Toggle Compact or Comfortable Display Density"
+            aria-pressed="@state.IsCompact.ToString().ToLowerInvariant()"
+            @onclick="ToggleDensityAsync">
+        @(state.IsCompact ? "Compact" : "Comfortable")
+    </button>
+</div>
+
+@code {
+    private readonly UiPreferencesState state = new();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            var saved = await JS.InvokeAsync<UiPreferencesDto>("chandanalaUiPrefs.getPrefs");
+            state.Load(saved);
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+            // Ignore interop timing failures during prerender/disconnect.
+        }
+    }
+
+    private async Task ToggleElderlyAsync()
+    {
+        state.ToggleElderlyMode();
+        await PersistAsync();
+    }
+
+    private async Task ToggleHighContrastAsync()
+    {
+        state.ToggleHighContrast();
+        await PersistAsync();
+    }
+
+    private async Task ToggleDensityAsync()
+    {
+        state.ToggleDensity();
+        await PersistAsync();
+    }
+
+    private async Task PersistAsync()
+    {
+        try
+        {
+            await JS.InvokeAsync<UiPreferencesDto>("chandanalaUiPrefs.savePrefs", state.ToDto());
+        }
+        catch (JSException)
+        {
+            // Keep UI responsive if JS interop is temporarily unavailable.
+        }
+    }
+}

@@ -6,8 +6,9 @@
     </div>
 
     <main>
-        <div class="top-row px-4">
+        <div class="top-row px-4 d-flex justify-content-between align-items-center gap-2" role="banner" aria-label="Workspace header">
             <span class="text-muted small">Shaarada Pharmacy · Chandanala ERP</span>
+            <Chandanala.ERP.Web.Components.Shared.AccessibilityQuickControls />
         </div>
 
         <article class="content px-4">
@@ -19,5 +20,5 @@
 <div id="blazor-error-ui">
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
-    <span class="dismiss">✕</span>
+    <span class="dismiss" role="button" tabindex="0" aria-label="Dismiss error notification">✕</span>
 </div>
