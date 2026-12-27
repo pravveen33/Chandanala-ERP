@@ -31,4 +31,69 @@
   <data name="Mode_HighContrast" xml:space="preserve"><value>Contrast</value></data>
   <data name="Mode_Compact" xml:space="preserve"><value>Compact</value></data>
   <data name="Mode_Comfortable" xml:space="preserve"><value>Comfortable</value></data>
+  <data name="Sales_Title" xml:space="preserve"><value>Sales / Billing</value></data>
+  <data name="Sales_AddItem" xml:space="preserve"><value>Add Item</value></data>
+  <data name="Sales_Medicine" xml:space="preserve"><value>Medicine</value></data>
+  <data name="Sales_SelectMedicine" xml:space="preserve"><value>-- Select Medicine --</value></data>
+  <data name="Sales_Batch" xml:space="preserve"><value>Batch</value></data>
+  <data name="Sales_BatchFefoLabel" xml:space="preserve"><value>Batch (earliest expiry selected by default — FEFO)</value></data>
+  <data name="Sales_SelectBatch" xml:space="preserve"><value>-- Select Batch --</value></data>
+  <data name="Sales_NoAvailableBatches" xml:space="preserve"><value>No available (non-expired, in-stock) batches for this medicine.</value></data>
+  <data name="Sales_UnitMode" xml:space="preserve"><value>Unit Mode</value></data>
+  <data name="Sales_PackStrip" xml:space="preserve"><value>Pack/Strip</value></data>
+  <data name="Sales_LooseUnit" xml:space="preserve"><value>Loose Unit</value></data>
+  <data name="Sales_Qty" xml:space="preserve"><value>Quantity</value></data>
+  <data name="Sales_QtyShort" xml:space="preserve"><value>Qty</value></data>
+  <data name="Sales_RateInclusive" xml:space="preserve"><value>Rate (GST inclusive) *</value></data>
+  <data name="Sales_RatePreTax" xml:space="preserve"><value>Rate (pre-tax) *</value></data>
+  <data name="Sales_RateHint" xml:space="preserve"><value>Defaulted from Batch.SellingPrice / MRP. Adjust if needed.</value></data>
+  <data name="Sales_Price" xml:space="preserve"><value>Rate</value></data>
+  <data name="Sales_Gst" xml:space="preserve"><value>GST</value></data>
+  <data name="Sales_GstPercent" xml:space="preserve"><value>GST %</value></data>
+  <data name="Sales_Discount" xml:space="preserve"><value>Discount</value></data>
+  <data name="Sales_DiscountShort" xml:space="preserve"><value>Disc</value></data>
+  <data name="Sales_GstInclusive" xml:space="preserve"><value>GST Inclusive</value></data>
+  <data name="Sales_AddToCart" xml:space="preserve"><value>Add to Cart</value></data>
+  <data name="Sales_Cart" xml:space="preserve"><value>Cart</value></data>
+  <data name="Sales_EmptyCart" xml:space="preserve"><value>Cart is empty. Add items on the left.</value></data>
+  <data name="Sales_Net" xml:space="preserve"><value>Net</value></data>
+  <data name="Sales_SubtotalTaxable" xml:space="preserve"><value>Subtotal (taxable value)</value></data>
+  <data name="Sales_Total" xml:space="preserve"><value>Total</value></data>
+  <data name="Sales_GrandTotal" xml:space="preserve"><value>Grand Total</value></data>
+  <data name="Sales_Customer" xml:space="preserve"><value>Customer</value></data>
+  <data name="Sales_CustomerNameRequired" xml:space="preserve"><value>Customer Name *</value></data>
+  <data name="Sales_Mobile" xml:space="preserve"><value>Mobile</value></data>
+  <data name="Sales_PaymentMode" xml:space="preserve"><value>Payment Mode</value></data>
+  <data name="Sales_PaymentCash" xml:space="preserve"><value>Cash</value></data>
+  <data name="Sales_PaymentCard" xml:space="preserve"><value>Card</value></data>
+  <data name="Sales_PaymentUpi" xml:space="preserve"><value>UPI</value></data>
+  <data name="Sales_PaymentCredit" xml:space="preserve"><value>Credit</value></data>
+  <data name="Sales_PrescriptionRef" xml:space="preserve"><value>Prescription Reference</value></data>
+  <data name="Sales_PrescriptionRefPlaceholder" xml:space="preserve"><value>optional for OTC; required for Rx</value></data>
+  <data name="Sales_DoctorName" xml:space="preserve"><value>Doctor / Prescriber Name</value></data>
+  <data name="Sales_DoctorNamePlaceholder" xml:space="preserve"><value>required for Rx medicines</value></data>
+  <data name="Sales_DispensingRole" xml:space="preserve"><value>Dispensing Role</value></data>
+  <data name="Sales_ActiveStoreLicence" xml:space="preserve"><value>Active Store Licence</value></data>
+  <data name="Sales_PharmacistApproved" xml:space="preserve"><value>Pharmacist Approved</value></data>
+  <data name="Sales_DuplicateCopyRetained" xml:space="preserve"><value>Duplicate Copy Retained (Schedule X)</value></data>
+  <data name="Sales_DuplicateCopyRef" xml:space="preserve"><value>Duplicate Copy Reference (Schedule X)</value></data>
+  <data name="Sales_DuplicateCopyRefPlaceholder" xml:space="preserve"><value>required for Schedule X dispensing (e.g. file/scan reference)</value></data>
+  <data name="Sales_SaveBill" xml:space="preserve"><value>Complete Sale</value></data>
+  <data name="Sales_Processing" xml:space="preserve"><value>Processing...</value></data>
+  <data name="Sales_RemoveItem" xml:space="preserve"><value>Remove item from cart</value></data>
+  <data name="Sales_RecentInvoices" xml:space="preserve"><value>Recent Invoices</value></data>
+  <data name="Sales_NoInvoices" xml:space="preserve"><value>No invoices yet.</value></data>
+  <data name="Sales_InvoiceNumber" xml:space="preserve"><value>Invoice #</value></data>
+  <data name="Sales_Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Sales_Amount" xml:space="preserve"><value>Amount</value></data>
+  <data name="Sales_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Sales_StatusCancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="Sales_StatusCompleted" xml:space="preserve"><value>Completed</value></data>
+  <data name="Sales_Receipt" xml:space="preserve"><value>Receipt</value></data>
+  <data name="Sales_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Sales_InvoicePreview" xml:space="preserve"><value>Invoice Preview</value></data>
+  <data name="Sales_Expiry" xml:space="preserve"><value>Exp</value></data>
+  <data name="Sales_PrintInvoice" xml:space="preserve"><value>Print</value></data>
+  <data name="Sales_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Sales_StatutoryWarning" xml:space="preserve"><value>Statutory Register Warning:</value></data>
 </root>
