@@ -1,13 +1,18 @@
 :root {
-    /* Brand & Status Colors (active ERP values; UX-1.0 target refs in comments) */
-    --color-brand-primary: #0B4F6C;   /* UX-1.0 target: #0A5FFF / #0F8F6A */
-    --color-status-success: #1E7E5C;  /* UX-1.0 target: #0F8F6A */
-    --color-status-warning: #B45309;  /* UX-1.0 accent ref: #D4AF37 */
-    --color-status-danger: #B91C1C;
+    /* UX-1.0 Calm Premium Healthcare Palette */
+    --brand-primary: #0F8F6A;       /* Primary green: main CTAs, active nav, healthy stock */
+    --brand-secondary: #0A5FFF;     /* Primary blue: links, info, focus ring, GST Statutory */
+    --surface-mint: #EAFBF5;        /* Soft mint: dashboard hero cards, calm highlights */
+    --accent-gold: #D4AF37;         /* Trust gold: 40+ Years badge & heritage accents only */
+    --surface-bg: #F4F7F6;          /* App background canvas */
+    --surface-card: #FFFFFF;        /* Cards, tables, modals */
 
-    /* Surfaces */
-    --color-surface-page: #FFFFFF;
-    --color-surface-muted: #F7F7F7;   /* UX-1.0 soft tint target: #EAFBF5 */
+    /* Current Repo Structural & Semantic Status Tokens */
+    --brand-primary-dark: #0B4F6C;  /* ERP deep teal: headers, sidebar, table headers */
+    --status-success: #1E7E5C;      /* Success / posted / approved */
+    --status-warning: #B45309;      /* Warnings, expiring batches, low OCR confidence */
+    --status-danger: #B91C1C;       /* Errors, Schedule H1/X alerts, blocked actions */
+    --status-locked: #475569;       /* Foundational D1/D3-D8 locks & read-only pills */
     --color-border-subtle: #D6D5D5;
 
     /* Spacing Scale (px / rem equivalents) */
@@ -25,6 +30,20 @@
     --radius-md: 0.75rem; /* 12px */
     --radius-lg: 1rem;    /* 16px */
     --radius-xl: 1.5rem;  /* 24px */
+}
+
+/* User Preference Overrides (strictly client-side visual only; never alters RBAC) */
+body.mode-elderly {
+    --font-size-base: 19px;
+    --touch-target-min: 56px;
+    --surface-bg: #FFFFFF;
+}
+
+body.mode-high-contrast {
+    --brand-primary: #065F46;
+    --brand-primary-dark: #002B3D;
+    --status-danger: #7F1D1D;
+    --status-warning: #78350F;
 }
 
 html, body {
