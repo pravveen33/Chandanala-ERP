@@ -47,6 +47,94 @@ public sealed class FinancialCommitment : AuditableEntity
 
     public string? Remarks { get; private set; }
 
+    public LoanType? LoanType { get; private set; }
+
+    public decimal? InterestRatePercent { get; private set; }
+
+    public int? DueDayOfMonth { get; private set; }
+
+    public decimal? OutstandingBalance { get; private set; }
+
+    public void ConfigureLoanTerms(
+        LoanType loanType,
+        decimal? interestRatePercent,
+        int? dueDayOfMonth,
+        decimal? outstandingBalance)
+    {
+        ValidateLoanTerms(interestRatePercent, dueDayOfMonth, outstandingBalance);
+
+        CommitmentType = CommitmentType.Loan;
+        LoanType = loanType;
+        InterestRatePercent = interestRatePercent;
+        DueDayOfMonth = dueDayOfMonth;
+        OutstandingBalance = outstandingBalance;
+    }
+
+    public void UpdateLoan(
+        LoanType loanType,
+        OwnershipScope ownershipScope,
+        string lenderName,
+        string? referenceNumber,
+        decimal sanctionedPrincipal,
+        decimal? interestRatePercent,
+        int? tenureMonths,
+        decimal emiAmount,
+        int? dueDayOfMonth,
+        decimal? outstandingBalance,
+        DateOnly startDate,
+        DateOnly? maturityDate,
+        CommitmentStatus status,
+        string? remarks = null)
+    {
+        if (string.IsNullOrWhiteSpace(lenderName))
+            throw new ArgumentException("Lender name is required.", nameof(lenderName));
+
+        if (sanctionedPrincipal < 0m)
+            throw new ArgumentOutOfRangeException(nameof(sanctionedPrincipal), "Sanctioned principal cannot be negative.");
+
+        if (emiAmount < 0m)
+            throw new ArgumentOutOfRangeException(nameof(emiAmount), "EMI amount cannot be negative.");
+
+        if (tenureMonths is < 1)
+            throw new ArgumentOutOfRangeException(nameof(tenureMonths), "Tenure must be at least 1 month.");
+
+        if (maturityDate.HasValue && maturityDate.Value < startDate)
+            throw new ArgumentException("Maturity date cannot be earlier than start date.", nameof(maturityDate));
+
+        ValidateLoanTerms(interestRatePercent, dueDayOfMonth, outstandingBalance);
+
+        CommitmentType = CommitmentType.Loan;
+        LoanType = loanType;
+        OwnershipScope = ownershipScope;
+        Name = lenderName.Trim();
+        ReferenceNumber = string.IsNullOrWhiteSpace(referenceNumber) ? null : referenceNumber.Trim();
+        TotalValue = sanctionedPrincipal;
+        InterestRatePercent = interestRatePercent;
+        TotalInstalments = tenureMonths;
+        InstalmentAmount = emiAmount;
+        DueDayOfMonth = dueDayOfMonth;
+        OutstandingBalance = outstandingBalance;
+        StartDate = startDate;
+        MaturityDate = maturityDate;
+        Status = status;
+        Remarks = string.IsNullOrWhiteSpace(remarks) ? null : remarks.Trim();
+    }
+
+    private static void ValidateLoanTerms(
+        decimal? interestRatePercent,
+        int? dueDayOfMonth,
+        decimal? outstandingBalance)
+    {
+        if (interestRatePercent is < 0m or > 100m)
+            throw new ArgumentOutOfRangeException(nameof(interestRatePercent), "Interest rate must be between 0 and 100.");
+
+        if (dueDayOfMonth is < 1 or > 31)
+            throw new ArgumentOutOfRangeException(nameof(dueDayOfMonth), "Due day of month must be between 1 and 31.");
+
+        if (outstandingBalance is < 0m)
+            throw new ArgumentOutOfRangeException(nameof(outstandingBalance), "Outstanding balance cannot be negative.");
+    }
+
     public static FinancialCommitment Create(
         string commitmentCode,
         CommitmentType commitmentType,

@@ -16,7 +16,21 @@ public enum CommitmentType
     VehicleMaintenance = 14,
     Petrol = 15,
     LabourTax = 16,
-    TradeLicenseFee = 17
+    TradeLicenseFee = 17,
+    Loan = 18
+}
+
+public enum LoanType
+{
+    BusinessLoan = 1,
+    Overdraft = 2,
+    PersonalLoan = 3,
+    BikeLoan = 4,
+    CarLoan = 5,
+    HousingLoan = 6,
+    GoldLoan = 7,
+    EquipmentLoan = 8,
+    Other = 9
 }
 
 public enum OwnershipScope
@@ -31,7 +45,8 @@ public enum CommitmentStatus
     Matured = 2,
     Settled = 3,
     Closed = 4,
-    Cancelled = 5
+    Cancelled = 5,
+    Paused = 6
 }
 
 public enum InstalmentStatus
