@@ -134,6 +134,7 @@ else
                                     </span>
                                     <button type="button"
                                             class="btn btn-sm @(item.IsEnabled ? "btn-outline-danger" : "btn-outline-success")"
+                                            aria-label="@($"{(item.IsEnabled ? "Disable" : "Enable")} {item.DisplayName}")"
                                             @onclick="() => state.BeginToggleChange(item, !item.IsEnabled)">
                                         @(item.IsEnabled ? "Disable" : "Enable")
                                     </button>
@@ -174,6 +175,7 @@ else
                                     </span>
                                     <button type="button"
                                             class="btn btn-sm @(item.IsEnabled ? "btn-outline-danger" : "btn-outline-success")"
+                                            aria-label="@($"{(item.IsEnabled ? "Disable" : "Enable")} {item.DisplayName}")"
                                             @onclick="() => state.BeginToggleChange(item, !item.IsEnabled)">
                                         @(item.IsEnabled ? "Disable" : "Enable")
                                     </button>

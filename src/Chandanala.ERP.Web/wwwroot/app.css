@@ -27,6 +27,36 @@
     --radius-xl: 1.5rem;  /* 24px */
 }
 
+/* User Preference Overrides (strictly client-side visual only; never alters RBAC) */
+body.mode-elderly {
+    --font-size-base: 19px;
+    --touch-target-min: 56px;
+    font-size: var(--font-size-base);
+    background-color: #FFFFFF;
+}
+
+body.mode-elderly .btn,
+body.mode-elderly .form-control,
+body.mode-elderly .form-select {
+    min-height: var(--touch-target-min);
+    font-size: var(--font-size-base);
+}
+
+body.mode-high-contrast {
+    --color-brand-primary: #002B3D;
+    --color-status-success: #065F46;
+    --color-status-warning: #78350F;
+    --color-status-danger: #7F1D1D;
+}
+
+body.density-compact .table > :not(caption) > * > * {
+    padding: 0.2rem 0.4rem;
+}
+
+body.density-compact .card-body {
+    padding: 0.65rem 0.85rem;
+}
+
 html, body {
     font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
