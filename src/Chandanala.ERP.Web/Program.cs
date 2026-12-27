@@ -37,10 +37,13 @@ builder.WebHost.UseStaticWebAssets();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<CatalogDbContext>(options =>
+builder.Services.AddDbContextFactory<CatalogDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
-        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "catalog")));
+        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "catalog")),
+    ServiceLifetime.Scoped);
+builder.Services.AddScoped<CatalogDbContext>(
+    sp => sp.GetRequiredService<IDbContextFactory<CatalogDbContext>>().CreateDbContext());
 builder.Services.AddDbContext<CoreDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -154,6 +157,7 @@ using (var scope = app.Services.CreateScope())
     var procurementDbContext = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
     var operationsDbContext = scope.ServiceProvider.GetRequiredService<OperationsDbContext>();
     var financeDbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
+    var complianceDbContext = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
     // Apply EF Core migrations across isolated persistence boundaries
     await appDbContext.Database.MigrateAsync();
     await coreDbContext.Database.MigrateAsync();
@@ -161,6 +165,7 @@ using (var scope = app.Services.CreateScope())
     await procurementDbContext.Database.MigrateAsync();
     await operationsDbContext.Database.MigrateAsync();
     await financeDbContext.Database.MigrateAsync();
+    await complianceDbContext.Database.MigrateAsync();
     // Seed master data
     await MasterDataSeeder.SeedAsync(catalogDbContext);
 }

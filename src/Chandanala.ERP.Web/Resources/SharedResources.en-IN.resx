@@ -289,4 +289,5 @@
   <data name="Loan_LinkedAccount" xml:space="preserve"><value>Linked Account</value></data>
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>Loan saved successfully.</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>Failed to save loan details. Please check the fields and try again.</value></data>
+  <data name="Compliance_LoadError" xml:space="preserve"><value>Unable to load statutory register entries. Please try again or contact support.</value></data>
 </root>

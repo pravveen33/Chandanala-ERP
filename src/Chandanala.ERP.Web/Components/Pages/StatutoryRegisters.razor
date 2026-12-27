@@ -2,10 +2,14 @@
 @rendermode InteractiveServer
 
 @using System.Globalization
+@using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Application.Compliance.Registers
+@using Chandanala.ERP.Web
 
 @inject IStatutoryRegisterQueryService RegisterQueryService
 @inject TimeProvider TimeProvider
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<StatutoryRegisters> Logger
 
 <PageTitle>Statutory Registers — Shaarada Pharmacy</PageTitle>
 
@@ -245,7 +249,8 @@ else
         }
         catch (Exception ex)
         {
-            errorBanner = ex.Message;
+            Logger.LogError(ex, "Failed to load statutory register entries for tab {Tab}.", activeTab);
+            errorBanner = L["Compliance_LoadError"];
         }
         finally
         {
