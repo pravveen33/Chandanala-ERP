@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Domain.DocIntel.Enums;
 
@@ -14,7 +15,7 @@ public sealed class DocumentIngestionServiceTests
     {
         var db = new FakeDocIntelDbContext();
         var storage = new FakeDocumentStorageService();
-        var service = new DocumentIngestionService(db, storage, new FixedDocIntelTimeProvider(FixedNow));
+        var service = new DocumentIngestionService(db, storage, new AlwaysEnabledModuleToggleService(), new FixedDocIntelTimeProvider(FixedNow));
 
         var bytes = Encoding.UTF8.GetBytes("sample-invoice-pdf-bytes");
         var expectedHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
@@ -41,7 +42,7 @@ public sealed class DocumentIngestionServiceTests
     {
         var db = new FakeDocIntelDbContext();
         var storage = new FakeDocumentStorageService();
-        var service = new DocumentIngestionService(db, storage, new FixedDocIntelTimeProvider(FixedNow));
+        var service = new DocumentIngestionService(db, storage, new AlwaysEnabledModuleToggleService(), new FixedDocIntelTimeProvider(FixedNow));
 
         var bytes = Encoding.UTF8.GetBytes("identical-bill-bytes");
 
@@ -68,5 +69,13 @@ public sealed class DocumentIngestionServiceTests
         Assert.Equal(1, storage.SaveCalls);
         Assert.Equal(1, db.SaveChangesCalls);
         Assert.Single(db.Documents);
+    }
+
+    private sealed class AlwaysEnabledModuleToggleService : IModuleToggleService
+    {
+        public Task<bool> IsEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.FromResult(true);
+        public Task EnsureEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<ModuleToggleDto> SetEnabledAsync(SetModuleToggleRequest request, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 }

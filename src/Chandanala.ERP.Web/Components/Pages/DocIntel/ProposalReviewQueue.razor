@@ -2,12 +2,15 @@
 @rendermode InteractiveServer
 
 @using System.Globalization
+@using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Application.DocIntel
 @using Chandanala.ERP.Application.DocIntel.Services
+@using Chandanala.ERP.Domain.Core
 @using Chandanala.ERP.Domain.DocIntel.Enums
 
 @inject IDocIntelDbContext DocIntelDb
 @inject IDocumentProposalHandoffService HandoffService
+@inject IModuleToggleService ModuleToggleService
 @inject TimeProvider TimeProvider
 
 <PageTitle>DocIntel Proposal Review Queue — Shaarada Pharmacy</PageTitle>
@@ -44,6 +47,12 @@
 @if (isLoading)
 {
     <div class="text-muted py-4">Loading document proposals...</div>
+}
+else if (isModuleDisabled)
+{
+    <div class="alert alert-warning" role="alert">
+        <strong>Module Disabled:</strong> Document Intelligence requires both <code>@ModuleToggleCatalog.D9OptionalAI</code> and <code>@ModuleToggleCatalog.DocIntel</code> to be enabled. Review and handoff actions are blocked.
+    </div>
 }
 else
 {
@@ -379,6 +388,7 @@ else
     private readonly ProposalReviewQueueState state = new();
 
     private bool isLoading = true;
+    private bool isModuleDisabled;
     private bool isBusy;
     private string reviewerName = string.Empty;
     private Guid? rejectingProposalId;
@@ -389,6 +399,16 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        var aiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+        var docIntelEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
+
+        if (!aiEnabled || !docIntelEnabled)
+        {
+            isModuleDisabled = true;
+            isLoading = false;
+            return;
+        }
+
         await LoadQueueAsync();
     }
 

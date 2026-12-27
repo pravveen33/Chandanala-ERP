@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.AiFabric;
+using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Domain.AiFabric.Entities;
 using Chandanala.ERP.Domain.AiFabric.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ public sealed class TokenBudgetGuardTests
             alertThresholdPct: 80,
             actionOnExceed: AiBudgetAction.Block));
 
-        var guard = new TokenBudgetGuard(db, new FixedAiTimeProvider(FixedNow));
+        var guard = new TokenBudgetGuard(db, new AlwaysEnabledModuleToggleService(), new FixedAiTimeProvider(FixedNow));
 
         var decision = await guard.EvaluateAsync(new TokenBudgetRequest(
             "tenant-1", "user-1", "DocIntel", EstimatedTokens: 2_000, EstimatedCostUsd: 0.05m));
@@ -54,7 +55,7 @@ public sealed class TokenBudgetGuardTests
             retryAttempt: 0, estimatedCostUsd: 0.10m, estimatedCostInr: 8.5m, latencyMs: 120,
             AiCacheStatus.Miss, AiUsageStatus.Succeeded, FixedNow));
 
-        var guard = new TokenBudgetGuard(db, new FixedAiTimeProvider(FixedNow));
+        var guard = new TokenBudgetGuard(db, new AlwaysEnabledModuleToggleService(), new FixedAiTimeProvider(FixedNow));
 
         var decision = await guard.EvaluateAsync(new TokenBudgetRequest(
             "tenant-1", "user-1", "DocIntel", EstimatedTokens: 1_500, EstimatedCostUsd: 0.02m));
@@ -83,7 +84,7 @@ public sealed class TokenBudgetGuardTests
             retryAttempt: 0, estimatedCostUsd: 0.10m, estimatedCostInr: 8.5m, latencyMs: 120,
             AiCacheStatus.Miss, AiUsageStatus.Succeeded, FixedNow));
 
-        var guard = new TokenBudgetGuard(db, new FixedAiTimeProvider(FixedNow));
+        var guard = new TokenBudgetGuard(db, new AlwaysEnabledModuleToggleService(), new FixedAiTimeProvider(FixedNow));
 
         var decision = await guard.EvaluateAsync(new TokenBudgetRequest(
             "tenant-1", "user-1", "DocIntel", EstimatedTokens: 1_000, EstimatedCostUsd: 0.01m));
@@ -106,7 +107,7 @@ public sealed class TokenBudgetGuardTests
             alertThresholdPct: 80,
             actionOnExceed: AiBudgetAction.Block));
 
-        var guard = new TokenBudgetGuard(db, new FixedAiTimeProvider(FixedNow));
+        var guard = new TokenBudgetGuard(db, new AlwaysEnabledModuleToggleService(), new FixedAiTimeProvider(FixedNow));
 
         var decision = await guard.EvaluateAsync(new TokenBudgetRequest(
             "tenant-1", "user-1", "DocIntel", EstimatedTokens: 500, EstimatedCostUsd: 0.01m, RetryAttempt: 2));
@@ -128,7 +129,7 @@ public sealed class TokenBudgetGuardTests
             alertThresholdPct: 80,
             actionOnExceed: AiBudgetAction.DowngradeModel));
 
-        var guard = new TokenBudgetGuard(db, new FixedAiTimeProvider(FixedNow));
+        var guard = new TokenBudgetGuard(db, new AlwaysEnabledModuleToggleService(), new FixedAiTimeProvider(FixedNow));
 
         var decision = await guard.EvaluateAsync(new TokenBudgetRequest(
             "tenant-1", "user-1", "DocIntel", EstimatedTokens: 2_500, EstimatedCostUsd: 0.05m));
@@ -137,6 +138,14 @@ public sealed class TokenBudgetGuardTests
         Assert.True(decision.DowngradeSuggested);
         Assert.True(decision.AlertTriggered);
         Assert.False(decision.Blocked);
+    }
+
+    private sealed class AlwaysEnabledModuleToggleService : IModuleToggleService
+    {
+        public Task<bool> IsEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.FromResult(true);
+        public Task EnsureEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<ModuleToggleDto> SetEnabledAsync(SetModuleToggleRequest request, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 
     private sealed class FixedAiTimeProvider(DateTimeOffset utcNow) : TimeProvider

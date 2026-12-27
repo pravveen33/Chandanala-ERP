@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.DocIntel.Models;
 using Chandanala.ERP.Application.DocIntel.Services;
@@ -122,7 +123,7 @@ public sealed class DocumentProposalHandoffServiceTests
         proposal.Approve("Dr. Rao", FixedNow);
         innerDocDb.DocumentProposals.Add(proposal);
 
-        var service = new DocumentProposalHandoffService(docDb, financeDb, new FixedTimeProvider(FixedNow));
+        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
 
         // First attempt: Finance save succeeds, DocIntel save fails
         await Assert.ThrowsAsync<IOException>(() =>
@@ -138,7 +139,7 @@ public sealed class DocumentProposalHandoffServiceTests
         persistedProposal.Approve("Dr. Rao", FixedNow);
         retryDocDb.DocumentProposals.Add(persistedProposal);
 
-        var retryService = new DocumentProposalHandoffService(retryDocDb, financeDb, new FixedTimeProvider(FixedNow));
+        var retryService = new DocumentProposalHandoffService(retryDocDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
 
         // Retry: reconciles proposal to Executed pointing to existing expense, without creating a duplicate
         var retryResult = await retryService.HandOffExpenseProposalAsync(persistedProposal.Id, "Cashier");
@@ -174,7 +175,7 @@ public sealed class DocumentProposalHandoffServiceTests
         var expenseAcct = ChartOfAccount.Create("5100", "Utilities & Rent", AccountType.Expense, NormalBalance.Debit);
         financeDb.ChartOfAccounts.Add(expenseAcct);
 
-        var service = new DocumentProposalHandoffService(docDb, financeDb, new FixedTimeProvider(FixedNow));
+        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
         return (docDb, financeDb, service);
     }
 
@@ -233,6 +234,14 @@ public sealed class DocumentProposalHandoffServiceTests
 
             return inner.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private sealed class AlwaysEnabledModuleToggleService : IModuleToggleService
+    {
+        public Task<bool> IsEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.FromResult(true);
+        public Task EnsureEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.CompletedTask;
+        public Task<ModuleToggleDto> SetEnabledAsync(SetModuleToggleRequest request, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
