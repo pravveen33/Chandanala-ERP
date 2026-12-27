@@ -1,12 +1,17 @@
-﻿@page "/"
+@page "/"
 
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Domain.Procurement.Entities
+@using Chandanala.ERP.Web
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
+@inject IProcurementDbContext ProcurementDb
+@inject IStringLocalizer<SharedResources> L
 @inject ILogger<Home> Logger
 
 <PageTitle>Home</PageTitle>
@@ -147,18 +152,120 @@
     </div>
 </div>
 
+<div class="row g-3 mt-1">
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>@L["Dash_RecentPurchases"]</strong>
+                <a href="/purchases" class="small text-decoration-none">@L["Dash_ViewAll"] &rarr;</a>
+            </div>
+            <div class="card-body p-0">
+                @if (recentPurchases.Count == 0)
+                {
+                    <p class="text-muted small p-3 mb-0">@L["Dash_NoPurchases"]</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>@L["Dash_PoInvoice"]</th>
+                                    <th>@L["Dash_Supplier"]</th>
+                                    <th>@L["Dash_Date"]</th>
+                                    <th>@L["Dash_Status"]</th>
+                                    <th class="text-end">@L["Dash_Amount"]</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var p in recentPurchases)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">@p.PurchaseNumber</div>
+                                            <small class="text-muted">@p.InvoiceNumber</small>
+                                        </td>
+                                        <td>@p.SupplierName</td>
+                                        <td>@p.PurchaseDate.ToString("dd-MMM-yyyy")</td>
+                                        <td>
+                                            <span class="badge @(p.Status == PurchaseStatus.Cancelled ? "bg-danger" : p.Status == PurchaseStatus.Deleted ? "bg-secondary" : "bg-success")">
+                                                @p.Status
+                                            </span>
+                                        </td>
+                                        <td class="text-end">&#8377;@p.GrandTotal.ToString("N2")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>@L["Dash_BillingSummary"] (@currentMonthLabel)</strong>
+                <a href="/sales-summary" class="small text-decoration-none">@L["Dash_ViewAll"] &rarr;</a>
+            </div>
+            <div class="card-body">
+                @if (monthInvoiceCount == 0)
+                {
+                    <p class="text-muted small mb-0">@L["Dash_NoSalesThisMonth"]</p>
+                }
+                else
+                {
+                    <table class="table table-sm mb-0">
+                        <tbody>
+                            <tr>
+                                <td>@L["Dash_CompletedInvoices"]</td>
+                                <td class="text-end fw-semibold">@monthInvoiceCount</td>
+                            </tr>
+                            <tr>
+                                <td>@L["Dash_TaxableSubtotal"]</td>
+                                <td class="text-end">&#8377;@monthSubtotal.ToString("N2")</td>
+                            </tr>
+                            <tr>
+                                <td>@L["Dash_Discounts"]</td>
+                                <td class="text-end">&#8377;@monthDiscount.ToString("N2")</td>
+                            </tr>
+                            <tr>
+                                <td>@L["Dash_TotalGst"]</td>
+                                <td class="text-end">&#8377;@monthGst.ToString("N2")</td>
+                            </tr>
+                            <tr class="fw-bold border-top">
+                                <td>@L["Dash_GrandTotal"]</td>
+                                <td class="text-end text-success">&#8377;@monthGrandTotal.ToString("N2")</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
 @code {
     private sealed record LowStockAlertRow(string MedicineName, int Available, int Threshold, int SuggestedQty);
     private sealed record ExpiryAlertRow(string MedicineName, string BatchNumber, DateOnly ExpiryDate, bool IsExpired);
+    private sealed record RecentPurchaseRow(string PurchaseNumber, string InvoiceNumber, string SupplierName, DateOnly PurchaseDate, string Status, decimal GrandTotal);
 
     private int activeMedicinesCount;
     private int lowStockCount;
     private int nearExpiryCount;
     private int expiredCount;
     private decimal todayRevenue;
+    private int monthInvoiceCount;
+    private decimal monthSubtotal;
+    private decimal monthDiscount;
+    private decimal monthGst;
+    private decimal monthGrandTotal;
+    private string currentMonthLabel = DateTime.Today.ToString("MMM yyyy");
     private string errorMessage = string.Empty;
     private List<LowStockAlertRow> topLowStock = [];
     private List<ExpiryAlertRow> topExpiryAlerts = [];
+    private List<RecentPurchaseRow> recentPurchases = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -222,11 +329,53 @@
             todayRevenue = await OperationsDb.Sales.AsNoTracking()
                 .Where(s => s.SaleDate == today && s.Status == SaleStatus.Completed)
                 .SumAsync(s => s.GrandTotal);
+
+            var monthStart = new DateOnly(today.Year, today.Month, 1);
+            var nextMonthStart = monthStart.AddMonths(1);
+            currentMonthLabel = today.ToString("MMM yyyy");
+
+            var monthSales = await OperationsDb.Sales.AsNoTracking()
+                .Where(s => s.SaleDate >= monthStart && s.SaleDate < nextMonthStart && s.Status == SaleStatus.Completed)
+                .Select(s => new { s.Subtotal, s.DiscountAmount, s.GstAmount, s.GrandTotal })
+                .ToListAsync();
+
+            monthInvoiceCount = monthSales.Count;
+            monthSubtotal = monthSales.Sum(s => s.Subtotal);
+            monthDiscount = monthSales.Sum(s => s.DiscountAmount);
+            monthGst = monthSales.Sum(s => s.GstAmount);
+            monthGrandTotal = monthSales.Sum(s => s.GrandTotal);
+
+            var rawPurchases = await ProcurementDb.Purchases.AsNoTracking()
+                .Include(p => p.Supplier)
+                .Where(p => p.Status != PurchaseStatus.Deleted)
+                .OrderByDescending(p => p.PurchaseDate)
+                .ThenByDescending(p => p.PurchaseNumber)
+                .Take(5)
+                .Select(p => new
+                {
+                    p.PurchaseNumber,
+                    p.InvoiceNumber,
+                    SupplierName = p.Supplier != null ? p.Supplier.SupplierName : null,
+                    p.PurchaseDate,
+                    p.Status,
+                    p.GrandTotal
+                })
+                .ToListAsync();
+
+            recentPurchases = rawPurchases
+                .Select(p => new RecentPurchaseRow(
+                    p.PurchaseNumber,
+                    p.InvoiceNumber,
+                    string.IsNullOrWhiteSpace(p.SupplierName) ? L["Dash_UnknownSupplier"].Value : p.SupplierName,
+                    p.PurchaseDate,
+                    p.Status,
+                    p.GrandTotal))
+                .ToList();
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Failed to load dashboard overview.");
-            errorMessage = "Failed to load dashboard overview. Please try again or contact support.";
+            errorMessage = L["Dash_LoadError"].Value;
         }
     }
 }

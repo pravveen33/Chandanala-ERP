@@ -240,4 +240,21 @@
   <data name="Sup_ListTitle" xml:space="preserve"><value>Supplier List</value></data>
   <data name="Sup_SearchPlaceholder" xml:space="preserve"><value>Search code, name, mobile, GSTIN...</value></data>
   <data name="Sup_Empty" xml:space="preserve"><value>No suppliers found.</value></data>
+  <data name="Dash_RecentPurchases" xml:space="preserve"><value>Recent Purchase Orders</value></data>
+  <data name="Dash_ViewAll" xml:space="preserve"><value>View All</value></data>
+  <data name="Dash_NoPurchases" xml:space="preserve"><value>No purchase orders recorded yet.</value></data>
+  <data name="Dash_PoInvoice" xml:space="preserve"><value>PO / Invoice</value></data>
+  <data name="Dash_Supplier" xml:space="preserve"><value>Supplier</value></data>
+  <data name="Dash_Date" xml:space="preserve"><value>Date</value></data>
+  <data name="Dash_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Dash_Amount" xml:space="preserve"><value>Amount</value></data>
+  <data name="Dash_BillingSummary" xml:space="preserve"><value>Monthly Billing Summary</value></data>
+  <data name="Dash_CompletedInvoices" xml:space="preserve"><value>Completed Invoices</value></data>
+  <data name="Dash_TaxableSubtotal" xml:space="preserve"><value>Taxable Subtotal</value></data>
+  <data name="Dash_Discounts" xml:space="preserve"><value>Discounts</value></data>
+  <data name="Dash_TotalGst" xml:space="preserve"><value>Total GST</value></data>
+  <data name="Dash_GrandTotal" xml:space="preserve"><value>Grand Total</value></data>
+  <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>No completed sales recorded this month.</value></data>
+  <data name="Dash_UnknownSupplier" xml:space="preserve"><value>Unknown</value></data>
+  <data name="Dash_LoadError" xml:space="preserve"><value>Failed to load dashboard overview. Please try again or contact support.</value></data>
 </root>
