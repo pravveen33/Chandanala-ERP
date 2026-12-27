@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel.Models;
 using Chandanala.ERP.Domain.Core;
@@ -17,17 +18,20 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
     private readonly IDocIntelDbContext _docIntelDb;
     private readonly IFinanceDbContext _financeDb;
     private readonly IModuleToggleService _moduleToggleService;
+    private readonly ICurrentUserService _currentUser;
     private readonly TimeProvider _timeProvider;
 
     public DocumentProposalHandoffService(
         IDocIntelDbContext docIntelDb,
         IFinanceDbContext financeDb,
         IModuleToggleService moduleToggleService,
+        ICurrentUserService currentUser,
         TimeProvider timeProvider)
     {
         _docIntelDb = docIntelDb ?? throw new ArgumentNullException(nameof(docIntelDb));
         _financeDb = financeDb ?? throw new ArgumentNullException(nameof(financeDb));
         _moduleToggleService = moduleToggleService ?? throw new ArgumentNullException(nameof(moduleToggleService));
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -42,8 +46,15 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
         if (proposalId == Guid.Empty)
             throw new ArgumentException("ProposalId is required.", nameof(proposalId));
 
-        if (string.IsNullOrWhiteSpace(handedOffBy))
-            throw new ArgumentException("Operator identity is required for handoff.", nameof(handedOffBy));
+        if (!_currentUser.IsAuthenticated)
+            throw new UnauthorizedAccessException("An authenticated user is required to hand off document proposals.");
+
+        var actor = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+            ? _currentUser.UserName.Trim()
+            : _currentUser.UserId?.Trim();
+
+        if (string.IsNullOrWhiteSpace(actor))
+            throw new UnauthorizedAccessException("Authenticated user identity is missing.");
 
         var proposal = await _docIntelDb.DocumentProposals
             .FirstOrDefaultAsync(p => p.Id == proposalId, ct)
@@ -64,6 +75,21 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
         {
             throw new InvalidOperationException(
                 $"Proposal must be Approved before handoff (current status: {proposal.Status}).");
+        }
+
+        if (!string.IsNullOrWhiteSpace(proposal.ReviewedBy))
+        {
+            var reviewer = proposal.ReviewedBy.Trim();
+            var matchesUserName = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+                && string.Equals(reviewer, _currentUser.UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+            var matchesUserId = !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                && string.Equals(reviewer, _currentUser.UserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            if (matchesUserName || matchesUserId || string.Equals(reviewer, actor, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Separation of duties violation: '{actor}' cannot both approve and hand off proposal '{proposal.Id}'.");
+            }
         }
 
         var idempotencyMarker = $"DocIntelProposal:{proposal.Id}";
@@ -155,7 +181,7 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
             sgstAmount: sgst,
             igstAmount: igst,
             totalAmount: totalAmount,
-            enteredBy: handedOffBy.Trim(),
+            enteredBy: actor,
             billNumber: billNumber,
             supplierGstin: payload.SupplierGstin?.NormalizedValue,
             attachmentPath: doc?.StoragePath,

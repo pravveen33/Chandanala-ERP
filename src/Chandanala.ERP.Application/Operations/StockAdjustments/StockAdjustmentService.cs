@@ -1,4 +1,5 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Domain.Operations.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -7,10 +8,14 @@ namespace Chandanala.ERP.Application.Operations.StockAdjustments;
 public sealed class StockAdjustmentService : IStockAdjustmentService
 {
     private readonly IOperationsDbContext _operationsDb;
+    private readonly ICurrentUserService _currentUser;
 
-    public StockAdjustmentService(IOperationsDbContext operationsDb)
+    public StockAdjustmentService(
+        IOperationsDbContext operationsDb,
+        ICurrentUserService currentUser)
     {
         _operationsDb = operationsDb ?? throw new ArgumentNullException(nameof(operationsDb));
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
     }
 
     public async Task<ExecuteStockAdjustmentResult> ExecuteAsync(
@@ -22,10 +27,15 @@ public sealed class StockAdjustmentService : IStockAdjustmentService
         if (request.StockAdjustmentId == Guid.Empty)
             throw new ArgumentException("StockAdjustmentId is required.", nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.ExecutedBy))
-            throw new ArgumentException("ExecutedBy is required.", nameof(request));
+        if (!_currentUser.IsAuthenticated)
+            throw new UnauthorizedAccessException("An authenticated user is required to execute stock adjustments.");
 
-        var executedBy = request.ExecutedBy.Trim();
+        var executedBy = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+            ? _currentUser.UserName.Trim()
+            : _currentUser.UserId?.Trim();
+
+        if (string.IsNullOrWhiteSpace(executedBy))
+            throw new UnauthorizedAccessException("Authenticated user identity is missing.");
 
         var adjustment = await _operationsDb.StockAdjustments
             .FirstOrDefaultAsync(a => a.Id == request.StockAdjustmentId, ct)
@@ -43,11 +53,19 @@ public sealed class StockAdjustmentService : IStockAdjustmentService
                 $"StockAdjustment '{adjustment.AdjustmentNumber}' must be Approved before execution (current status: {adjustment.Status}).");
         }
 
-        if (!string.IsNullOrWhiteSpace(adjustment.ApprovedBy)
-            && string.Equals(adjustment.ApprovedBy.Trim(), executedBy, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(adjustment.ApprovedBy))
         {
-            throw new InvalidOperationException(
-                $"Separation of duties violation: '{executedBy}' cannot both approve and execute StockAdjustment '{adjustment.AdjustmentNumber}'.");
+            var approver = adjustment.ApprovedBy.Trim();
+            var matchesUserName = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+                && string.Equals(approver, _currentUser.UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+            var matchesUserId = !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                && string.Equals(approver, _currentUser.UserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            if (matchesUserName || matchesUserId || string.Equals(approver, executedBy, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Separation of duties violation: '{executedBy}' cannot both approve and execute StockAdjustment '{adjustment.AdjustmentNumber}'.");
+            }
         }
 
         if (adjustment.Quantity <= 0m

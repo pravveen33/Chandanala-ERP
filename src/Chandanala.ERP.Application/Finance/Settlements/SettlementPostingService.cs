@@ -1,4 +1,5 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -13,11 +14,16 @@ public sealed class SettlementPostingService : ISettlementPostingService
     public const string DefaultBankAccountCode = "1020";
 
     private readonly IFinanceDbContext _financeDb;
+    private readonly ICurrentUserService _currentUser;
     private readonly TimeProvider _timeProvider;
 
-    public SettlementPostingService(IFinanceDbContext financeDb, TimeProvider timeProvider)
+    public SettlementPostingService(
+        IFinanceDbContext financeDb,
+        ICurrentUserService currentUser,
+        TimeProvider timeProvider)
     {
         _financeDb = financeDb ?? throw new ArgumentNullException(nameof(financeDb));
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -30,14 +36,13 @@ public sealed class SettlementPostingService : ISettlementPostingService
         if (request.VoucherId == Guid.Empty)
             throw new ArgumentException("VoucherId is required.", nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.SettledBy))
-            throw new ArgumentException("SettledBy is required.", nameof(request));
+        var actor = RequireAuthenticatedActor();
 
         var voucher = await _financeDb.PaymentVouchers
             .FirstOrDefaultAsync(v => v.Id == request.VoucherId, ct)
             ?? throw new InvalidOperationException($"Payment voucher '{request.VoucherId}' was not found.");
 
-        EnsureApprovedAndSeparated(voucher.Status, voucher.ApprovedBy, request.SettledBy, voucher.VoucherNumber);
+        EnsureApprovedAndSeparated(voucher.Status, voucher.ApprovedBy, actor, voucher.VoucherNumber);
 
         var period = await ResolveOpenPeriodAsync(voucher.PaymentDate, ct);
         var accountsByCode = await LoadActiveAccountsByCodeAsync(ct);
@@ -72,11 +77,11 @@ public sealed class SettlementPostingService : ISettlementPostingService
             creditAmount: voucher.TotalAmount,
             description: $"Settlement {voucher.VoucherNumber}");
 
-        journalEntry.Post(_timeProvider, request.SettledBy, period);
+        journalEntry.Post(_timeProvider, actor, period);
 
         _financeDb.JournalEntries.Add(journalEntry);
         _financeDb.JournalEntryLines.AddRange(journalEntry.Lines);
-        voucher.MarkSettled(request.SettledBy, journalEntry.Id, request.SettledAtUtc);
+        voucher.MarkSettled(actor, journalEntry.Id, request.SettledAtUtc);
 
         await _financeDb.SaveChangesAsync(ct);
 
@@ -98,14 +103,13 @@ public sealed class SettlementPostingService : ISettlementPostingService
         if (request.VoucherId == Guid.Empty)
             throw new ArgumentException("VoucherId is required.", nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.SettledBy))
-            throw new ArgumentException("SettledBy is required.", nameof(request));
+        var actor = RequireAuthenticatedActor();
 
         var voucher = await _financeDb.ReceiptVouchers
             .FirstOrDefaultAsync(v => v.Id == request.VoucherId, ct)
             ?? throw new InvalidOperationException($"Receipt voucher '{request.VoucherId}' was not found.");
 
-        EnsureApprovedAndSeparated(voucher.Status, voucher.ApprovedBy, request.SettledBy, voucher.VoucherNumber);
+        EnsureApprovedAndSeparated(voucher.Status, voucher.ApprovedBy, actor, voucher.VoucherNumber);
 
         var period = await ResolveOpenPeriodAsync(voucher.ReceiptDate, ct);
         var accountsByCode = await LoadActiveAccountsByCodeAsync(ct);
@@ -140,11 +144,11 @@ public sealed class SettlementPostingService : ISettlementPostingService
             partyId: voucher.CustomerId,
             description: $"Collection {voucher.VoucherNumber}");
 
-        journalEntry.Post(_timeProvider, request.SettledBy, period);
+        journalEntry.Post(_timeProvider, actor, period);
 
         _financeDb.JournalEntries.Add(journalEntry);
         _financeDb.JournalEntryLines.AddRange(journalEntry.Lines);
-        voucher.MarkSettled(request.SettledBy, journalEntry.Id, request.SettledAtUtc);
+        voucher.MarkSettled(actor, journalEntry.Id, request.SettledAtUtc);
 
         await _financeDb.SaveChangesAsync(ct);
 
@@ -157,7 +161,22 @@ public sealed class SettlementPostingService : ISettlementPostingService
             voucher.SettledAtUtc!.Value);
     }
 
-    private static void EnsureApprovedAndSeparated(
+    private string RequireAuthenticatedActor()
+    {
+        if (!_currentUser.IsAuthenticated)
+            throw new UnauthorizedAccessException("An authenticated user is required to settle vouchers.");
+
+        var actor = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+            ? _currentUser.UserName.Trim()
+            : _currentUser.UserId?.Trim();
+
+        if (string.IsNullOrWhiteSpace(actor))
+            throw new UnauthorizedAccessException("Authenticated user identity is missing.");
+
+        return actor;
+    }
+
+    private void EnsureApprovedAndSeparated(
         VoucherSettlementStatus status,
         string? approvedBy,
         string settledBy,
@@ -169,11 +188,19 @@ public sealed class SettlementPostingService : ISettlementPostingService
                 $"Voucher '{voucherNumber}' must be Approved before settlement (current status: {status}).");
         }
 
-        if (!string.IsNullOrWhiteSpace(approvedBy)
-            && string.Equals(approvedBy.Trim(), settledBy.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(approvedBy))
         {
-            throw new InvalidOperationException(
-                $"Separation of duties violation: '{settledBy.Trim()}' cannot both approve and settle voucher '{voucherNumber}'.");
+            var approver = approvedBy.Trim();
+            var matchesUserName = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+                && string.Equals(approver, _currentUser.UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+            var matchesUserId = !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                && string.Equals(approver, _currentUser.UserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            if (matchesUserName || matchesUserId || string.Equals(approver, settledBy.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Separation of duties violation: '{settledBy.Trim()}' cannot both approve and settle voucher '{voucherNumber}'.");
+            }
         }
     }
 
