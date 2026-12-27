@@ -314,4 +314,51 @@
   <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>अनुपालन व रजिस्टर</value></data>
   <data name="AiPharm_CtxSettings" xml:space="preserve"><value>सेटिंग्स व मॉड्यूल</value></data>
   <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>कार्यक्षेत्र</value></data>
+  <data name="PrintCfg_NavTitle" xml:space="preserve"><value>प्रिंट कॉन्फ़िगरेशन</value></data>
+  <data name="PrintCfg_Title" xml:space="preserve"><value>केंद्रीय प्रिंट कॉन्फ़िगरेशन</value></data>
+  <data name="PrintCfg_Subtitle" xml:space="preserve"><value>सेटिंग्स · बिलिंग व चालान · पेपर, मार्जिन, प्रिंटर व वॉटरमार्क</value></data>
+  <data name="PrintCfg_DecoupledNote" xml:space="preserve"><value>बिलिंग और प्रिंटिंग अलग-अलग हैं: प्रिंट विफल होने पर बिक्री दोबारा दर्ज नहीं होगी। रीप्रिंट पर DUPLICATE / REPRINT वॉटरमार्क लगेगा।</value></data>
+  <data name="PrintCfg_TabRetail" xml:space="preserve"><value>रिटेल चालान</value></data>
+  <data name="PrintCfg_TabWholesale" xml:space="preserve"><value>थोक चालान</value></data>
+  <data name="PrintCfg_TabPrinters" xml:space="preserve"><value>प्रिंटर प्रबंधन</value></data>
+  <data name="PrintCfg_TabBarcodeLabel" xml:space="preserve"><value>बारकोड व लेबल</value></data>
+  <data name="PrintCfg_Loading" xml:space="preserve"><value>प्रिंट सेटिंग्स लोड हो रही हैं...</value></data>
+  <data name="PrintCfg_PaperSize" xml:space="preserve"><value>पेपर आकार</value></data>
+  <data name="PrintCfg_Orientation" xml:space="preserve"><value>ओरिएंटेशन</value></data>
+  <data name="PrintCfg_Copies" xml:space="preserve"><value>प्रतियाँ</value></data>
+  <data name="PrintCfg_FontScale" xml:space="preserve"><value>फ़ॉन्ट आकार</value></data>
+  <data name="PrintCfg_Watermark" xml:space="preserve"><value>डुप्लिकेट वॉटरमार्क</value></data>
+  <data name="PrintCfg_MarginTop" xml:space="preserve"><value>ऊपरी मार्जिन (mm)</value></data>
+  <data name="PrintCfg_MarginRight" xml:space="preserve"><value>दायाँ मार्जिन (mm)</value></data>
+  <data name="PrintCfg_MarginBottom" xml:space="preserve"><value>निचला मार्जिन (mm)</value></data>
+  <data name="PrintCfg_MarginLeft" xml:space="preserve"><value>बायाँ मार्जिन (mm)</value></data>
+  <data name="PrintCfg_ShowLogo" xml:space="preserve"><value>लोगो दिखाएँ</value></data>
+  <data name="PrintCfg_ShowAiIcon" xml:space="preserve"><value>AI फ़ार्मासिस्ट आइकन दिखाएँ</value></data>
+  <data name="PrintCfg_ShowGst" xml:space="preserve"><value>GST विवरण दिखाएँ</value></data>
+  <data name="PrintCfg_ShowBarcode" xml:space="preserve"><value>बारकोड / QR दिखाएँ</value></data>
+  <data name="PrintCfg_PreviewBeforePrint" xml:space="preserve"><value>प्रिंट से पहले प्रीव्यू</value></data>
+  <data name="PrintCfg_AutoPrint" xml:space="preserve"><value>ऑटो प्रिंट</value></data>
+  <data name="PrintCfg_HeaderText" xml:space="preserve"><value>हेडर टेक्स्ट</value></data>
+  <data name="PrintCfg_FooterText" xml:space="preserve"><value>फ़ुटर टेक्स्ट</value></data>
+  <data name="PrintCfg_Terms" xml:space="preserve"><value>नियम व शर्तें</value></data>
+  <data name="PrintCfg_DefaultPrinter" xml:space="preserve"><value>डिफ़ॉल्ट प्रिंटर</value></data>
+  <data name="PrintCfg_Save" xml:space="preserve"><value>सेटिंग्स सहेजें</value></data>
+  <data name="PrintCfg_Saved" xml:space="preserve"><value>प्रिंट कॉन्फ़िगरेशन सहेजा गया।</value></data>
+  <data name="PrintCfg_PrintersTitle" xml:space="preserve"><value>पंजीकृत प्रिंटर</value></data>
+  <data name="PrintCfg_TestPrint" xml:space="preserve"><value>ब्राउज़र टेस्ट प्रिंट</value></data>
+  <data name="PrintCfg_PrinterName" xml:space="preserve"><value>प्रिंटर का नाम</value></data>
+  <data name="PrintCfg_Category" xml:space="preserve"><value>श्रेणी</value></data>
+  <data name="PrintCfg_LocationRole" xml:space="preserve"><value>स्थान / भूमिका</value></data>
+  <data name="PrintCfg_Connection" xml:space="preserve"><value>कनेक्शन</value></data>
+  <data name="PrintCfg_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="PrintCfg_Actions" xml:space="preserve"><value>क्रियाएँ</value></data>
+  <data name="PrintCfg_AddPrinter" xml:space="preserve"><value>प्रिंटर जोड़ें</value></data>
+  <data name="PrintCfg_UpdatePrinter" xml:space="preserve"><value>प्रिंटर अपडेट करें</value></data>
+  <data name="PrintCfg_PrinterSaved" xml:space="preserve"><value>प्रिंटर प्रोफ़ाइल सहेजा गया।</value></data>
+  <data name="PrintCfg_NoPrinters" xml:space="preserve"><value>अभी कोई प्रिंटर पंजीकृत नहीं है।</value></data>
+  <data name="PrintCfg_Enabled" xml:space="preserve"><value>सक्रिय</value></data>
+  <data name="PrintCfg_Disabled" xml:space="preserve"><value>निष्क्रिय</value></data>
+  <data name="PrintCfg_Edit" xml:space="preserve"><value>संपादित करें</value></data>
+  <data name="PrintCfg_Activate" xml:space="preserve"><value>सक्रिय करें</value></data>
+  <data name="PrintCfg_Deactivate" xml:space="preserve"><value>निष्क्रिय करें</value></data>
 </root>

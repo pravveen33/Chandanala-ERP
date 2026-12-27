@@ -314,4 +314,51 @@
   <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>Compliance &amp; Registers</value></data>
   <data name="AiPharm_CtxSettings" xml:space="preserve"><value>Settings &amp; Modules</value></data>
   <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>Workspace</value></data>
+  <data name="PrintCfg_NavTitle" xml:space="preserve"><value>Print Configuration</value></data>
+  <data name="PrintCfg_Title" xml:space="preserve"><value>Central Print Configuration</value></data>
+  <data name="PrintCfg_Subtitle" xml:space="preserve"><value>Settings · Billing &amp; Invoice · Paper, margins, printers &amp; watermarks</value></data>
+  <data name="PrintCfg_DecoupledNote" xml:space="preserve"><value>Billing and printing are strictly decoupled: a print failure will never re-execute a sale. Reprints automatically apply the configured DUPLICATE / REPRINT watermark.</value></data>
+  <data name="PrintCfg_TabRetail" xml:space="preserve"><value>Retail Invoice</value></data>
+  <data name="PrintCfg_TabWholesale" xml:space="preserve"><value>Wholesale Invoice</value></data>
+  <data name="PrintCfg_TabPrinters" xml:space="preserve"><value>Printer Management</value></data>
+  <data name="PrintCfg_TabBarcodeLabel" xml:space="preserve"><value>Barcode &amp; Label</value></data>
+  <data name="PrintCfg_Loading" xml:space="preserve"><value>Loading print settings...</value></data>
+  <data name="PrintCfg_PaperSize" xml:space="preserve"><value>Paper Size</value></data>
+  <data name="PrintCfg_Orientation" xml:space="preserve"><value>Orientation</value></data>
+  <data name="PrintCfg_Copies" xml:space="preserve"><value>Copies</value></data>
+  <data name="PrintCfg_FontScale" xml:space="preserve"><value>Font Scale</value></data>
+  <data name="PrintCfg_Watermark" xml:space="preserve"><value>Duplicate Watermark</value></data>
+  <data name="PrintCfg_MarginTop" xml:space="preserve"><value>Top Margin (mm)</value></data>
+  <data name="PrintCfg_MarginRight" xml:space="preserve"><value>Right Margin (mm)</value></data>
+  <data name="PrintCfg_MarginBottom" xml:space="preserve"><value>Bottom Margin (mm)</value></data>
+  <data name="PrintCfg_MarginLeft" xml:space="preserve"><value>Left Margin (mm)</value></data>
+  <data name="PrintCfg_ShowLogo" xml:space="preserve"><value>Show Logo</value></data>
+  <data name="PrintCfg_ShowAiIcon" xml:space="preserve"><value>Show AI Pharmacist Icon</value></data>
+  <data name="PrintCfg_ShowGst" xml:space="preserve"><value>Show GST Details</value></data>
+  <data name="PrintCfg_ShowBarcode" xml:space="preserve"><value>Show Barcode / QR</value></data>
+  <data name="PrintCfg_PreviewBeforePrint" xml:space="preserve"><value>Preview Before Print</value></data>
+  <data name="PrintCfg_AutoPrint" xml:space="preserve"><value>Auto Print</value></data>
+  <data name="PrintCfg_HeaderText" xml:space="preserve"><value>Header Text</value></data>
+  <data name="PrintCfg_FooterText" xml:space="preserve"><value>Footer Text</value></data>
+  <data name="PrintCfg_Terms" xml:space="preserve"><value>Custom Terms</value></data>
+  <data name="PrintCfg_DefaultPrinter" xml:space="preserve"><value>Default Printer</value></data>
+  <data name="PrintCfg_Save" xml:space="preserve"><value>Save Settings</value></data>
+  <data name="PrintCfg_Saved" xml:space="preserve"><value>Print configuration saved.</value></data>
+  <data name="PrintCfg_PrintersTitle" xml:space="preserve"><value>Registered Printers</value></data>
+  <data name="PrintCfg_TestPrint" xml:space="preserve"><value>Browser Test Print</value></data>
+  <data name="PrintCfg_PrinterName" xml:space="preserve"><value>Printer Name</value></data>
+  <data name="PrintCfg_Category" xml:space="preserve"><value>Category</value></data>
+  <data name="PrintCfg_LocationRole" xml:space="preserve"><value>Location / Role</value></data>
+  <data name="PrintCfg_Connection" xml:space="preserve"><value>Connection</value></data>
+  <data name="PrintCfg_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="PrintCfg_Actions" xml:space="preserve"><value>Actions</value></data>
+  <data name="PrintCfg_AddPrinter" xml:space="preserve"><value>Add Printer</value></data>
+  <data name="PrintCfg_UpdatePrinter" xml:space="preserve"><value>Update Printer</value></data>
+  <data name="PrintCfg_PrinterSaved" xml:space="preserve"><value>Printer profile saved.</value></data>
+  <data name="PrintCfg_NoPrinters" xml:space="preserve"><value>No printer profiles registered yet.</value></data>
+  <data name="PrintCfg_Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="PrintCfg_Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="PrintCfg_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="PrintCfg_Activate" xml:space="preserve"><value>Activate</value></data>
+  <data name="PrintCfg_Deactivate" xml:space="preserve"><value>Deactivate</value></data>
 </root>

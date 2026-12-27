@@ -37,6 +37,8 @@ public sealed class AdministrationSeederTests
         public DbSet<AuditLog> AuditLogs { get; } = new InMemoryDbSet<AuditLog>();
         public DbSet<ModuleToggle> ModuleToggles { get; } = new InMemoryDbSet<ModuleToggle>();
         public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; } = new InMemoryDbSet<ModuleToggleAuditLog>();
+        public DbSet<PrintConfiguration> PrintConfigurations { get; } = new InMemoryDbSet<PrintConfiguration>();
+        public DbSet<PrinterProfile> PrinterProfiles { get; } = new InMemoryDbSet<PrinterProfile>();
 
         public int SaveChangesCalls { get; private set; }
 
