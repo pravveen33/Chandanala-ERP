@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Compliance;
 using Chandanala.ERP.Application.DocIntel;
@@ -103,6 +104,8 @@ builder.Services.AddScoped<IMedicineKnowledgeRepository, MedicineKnowledgeReposi
 // ======================================================
 // Razor Components
 // ======================================================
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUserService, HttpContextCurrentUserService>();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);

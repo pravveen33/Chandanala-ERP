@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.Operations.StockAdjustments;
 using Chandanala.ERP.Domain.Operations.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +37,7 @@ public sealed class StockAdjustmentServiceTests
         db.Batches.Add(batch);
         db.StockAdjustments.Add(adjustment);
 
-        var service = new StockAdjustmentService(db);
+        var service = new StockAdjustmentService(db, new FakeCurrentUser("op-1", "warehouse-op"));
         var result = await service.ExecuteAsync(new ExecuteStockAdjustmentRequest(adjustment.Id, "warehouse-op"));
 
         Assert.Equal(38, batch.QuantityAvailable);
@@ -74,7 +75,7 @@ public sealed class StockAdjustmentServiceTests
         db.Batches.Add(batch);
         db.StockAdjustments.Add(adjustment);
 
-        var service = new StockAdjustmentService(db);
+        var service = new StockAdjustmentService(db, new FakeCurrentUser("op-1", "warehouse-op"));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ExecuteAsync(new ExecuteStockAdjustmentRequest(adjustment.Id, "warehouse-op")));
 
@@ -106,7 +107,7 @@ public sealed class StockAdjustmentServiceTests
         db.StockAdjustments.Add(alreadyExecuted);
         db.StockAdjustments.Add(sameActor);
 
-        var service = new StockAdjustmentService(db);
+        var service = new StockAdjustmentService(db, new FakeCurrentUser("alice-id", "alice"));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ExecuteAsync(new ExecuteStockAdjustmentRequest(alreadyExecuted.Id, "bob")));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -131,13 +132,33 @@ public sealed class StockAdjustmentServiceTests
         db.Batches.Add(batch);
         db.StockAdjustments.Add(adjustment);
 
-        var service = new StockAdjustmentService(db);
+        var service = new StockAdjustmentService(db, new FakeCurrentUser("op-1", "warehouse-op"));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.ExecuteAsync(new ExecuteStockAdjustmentRequest(adjustment.Id, "warehouse-op")));
 
         Assert.Equal(5, batch.QuantityAvailable);
         Assert.Null(adjustment.LinkedStockTransactionId);
         Assert.Empty(db.StockTransactions);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenUnauthenticated_ThrowsUnauthorizedAccessException()
+    {
+        var db = new FakeOperationsDbContext();
+        var service = new StockAdjustmentService(db, FakeCurrentUser.Anonymous);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.ExecuteAsync(new ExecuteStockAdjustmentRequest(Guid.NewGuid(), "spoofed-op")));
+    }
+
+    private sealed class FakeCurrentUser(string? userId, string? userName, bool isAuthenticated = true) : ICurrentUserService
+    {
+        public static FakeCurrentUser Anonymous => new(null, null, isAuthenticated: false);
+        public string? UserId => userId;
+        public string? UserName => userName;
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+        public bool IsAuthenticated => isAuthenticated;
+        public bool HasRole(string role) => false;
     }
 
     private sealed class FakeOperationsDbContext : IOperationsDbContext

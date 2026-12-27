@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.Finance.Notes;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
@@ -117,7 +118,7 @@ public sealed class NotePostingServiceTests
         var draftCn = CreditNote.Create("CN-DRAFT", CreditNoteType.SalesReturn, NoteDocumentCategory.InternalCommercial, NoteDate, 100m, "draft", customerId: Guid.NewGuid());
         var sameActorDn = DebitNote.Create("DN-SOD", Guid.NewGuid(), NoteDocumentCategory.InternalCommercial, NoteDate, 100m, "sod");
         sameActorDn.SubmitForApproval();
-        sameActorDn.Approve("Alice", FixedUtc.AddMinutes(-5));
+        sameActorDn.Approve("poster-1", FixedUtc.AddMinutes(-5));
 
         var alreadyPostedCn = CreditNote.Create("CN-POSTED", CreditNoteType.PurchaseReturn, NoteDocumentCategory.InternalCommercial, NoteDate, 100m, "posted", supplierId: Guid.NewGuid());
         alreadyPostedCn.SubmitForApproval();
@@ -162,7 +163,32 @@ public sealed class NotePostingServiceTests
         db.ChartOfAccounts.Add(outputGst);
         db.ChartOfAccounts.Add(inputGst);
 
-        return (db, ar, ap, salesReturn, purchaseReturn, outputGst, inputGst, new NotePostingService(db, new FixedTimeProvider(FixedUtc)));
+        return (db, ar, ap, salesReturn, purchaseReturn, outputGst, inputGst, new NotePostingService(db, new FakeCurrentUser("poster-id-1", "poster-1"), new FixedTimeProvider(FixedUtc)));
+    }
+
+    [Fact]
+    public async Task PostCreditNoteAsync_WhenUnauthenticated_ThrowsUnauthorizedAccessException()
+    {
+        var (db, _, _, _, _, _, _, _) = CreateHarness();
+        var note = CreditNote.Create("CN-UNAUTH", CreditNoteType.SalesReturn, NoteDocumentCategory.InternalCommercial, NoteDate, 100m, "unauth", customerId: Guid.NewGuid());
+        note.SubmitForApproval();
+        note.Approve("approver-1", FixedUtc.AddMinutes(-5));
+        db.CreditNotes.Add(note);
+
+        var unauthService = new NotePostingService(db, FakeCurrentUser.Anonymous, new FixedTimeProvider(FixedUtc));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            unauthService.PostCreditNoteAsync(new PostCreditNoteRequest(note.Id, "spoofed-poster")));
+    }
+
+    private sealed class FakeCurrentUser(string? userId, string? userName, bool isAuthenticated = true) : ICurrentUserService
+    {
+        public static FakeCurrentUser Anonymous => new(null, null, isAuthenticated: false);
+        public string? UserId => userId;
+        public string? UserName => userName;
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+        public bool IsAuthenticated => isAuthenticated;
+        public bool HasRole(string role) => false;
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider

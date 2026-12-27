@@ -1,5 +1,6 @@
 using System.Text;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel;
@@ -36,7 +37,7 @@ public sealed class ModuleToggleEnforcementTests
         bool docIntelEnabled)
     {
         var toggles = new FakeToggleService(aiEnabled, docIntelEnabled);
-        var handoff = new DocumentProposalHandoffService(new EmptyDocIntelDbContext(), new EmptyFinanceDbContext(), toggles, new FixedTime(FixedNow));
+        var handoff = new DocumentProposalHandoffService(new EmptyDocIntelDbContext(), new EmptyFinanceDbContext(), toggles, new TestCurrentUser(), new FixedTime(FixedNow));
         var ingestion = new DocumentIngestionService(new EmptyDocIntelDbContext(), new NoOpStorage(), toggles, new FixedTime(FixedNow));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -70,6 +71,15 @@ public sealed class ModuleToggleEnforcementTests
     private sealed class FixedTime(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class TestCurrentUser : ICurrentUserService
+    {
+        public string? UserId => "user-test-1";
+        public string? UserName => "test-operator";
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+        public bool IsAuthenticated => true;
+        public bool HasRole(string role) => false;
     }
 
     private sealed class FakeAiDbContext : IAiFabricDbContext

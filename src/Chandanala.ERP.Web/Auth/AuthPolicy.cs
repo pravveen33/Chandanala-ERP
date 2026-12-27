@@ -1,3 +1,4 @@
+using Chandanala.ERP.Domain.Compliance.Security;
 using Chandanala.ERP.Web.Localization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -32,6 +33,13 @@ public static class AuthPolicy
         options.FallbackPolicy = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
             .Build();
+
+        foreach (var role in PharmacyRoles.All)
+        {
+            options.AddPolicy(role.Name, policy =>
+                policy.RequireAuthenticatedUser()
+                    .RequireRole(role.Name));
+        }
     }
 
     public static string ResolveSafeReturnUrl(string? returnUrl)

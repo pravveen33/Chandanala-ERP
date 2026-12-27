@@ -1,4 +1,5 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -15,11 +16,16 @@ public sealed class NotePostingService : INotePostingService
     public const string DefaultInputGstAccountCode = "1301";
 
     private readonly IFinanceDbContext _financeDb;
+    private readonly ICurrentUserService _currentUser;
     private readonly TimeProvider _timeProvider;
 
-    public NotePostingService(IFinanceDbContext financeDb, TimeProvider timeProvider)
+    public NotePostingService(
+        IFinanceDbContext financeDb,
+        ICurrentUserService currentUser,
+        TimeProvider timeProvider)
     {
         _financeDb = financeDb ?? throw new ArgumentNullException(nameof(financeDb));
+        _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -32,8 +38,7 @@ public sealed class NotePostingService : INotePostingService
         if (request.CreditNoteId == Guid.Empty)
             throw new ArgumentException("CreditNoteId is required.", nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.PostedBy))
-            throw new ArgumentException("PostedBy is required.", nameof(request));
+        var actor = RequireAuthenticatedActor();
 
         var note = await _financeDb.CreditNotes
             .Include(n => n.Items)
@@ -44,7 +49,7 @@ public sealed class NotePostingService : INotePostingService
             note.Status,
             note.LinkedJournalEntryId,
             note.ApprovedBy,
-            request.PostedBy,
+            actor,
             note.CreditNoteNumber);
 
         var period = await ResolveOpenPeriodAsync(note.NoteDate, ct);
@@ -148,7 +153,7 @@ public sealed class NotePostingService : INotePostingService
                 $"Credit note '{note.CreditNoteNumber}' must specify either CustomerId or SupplierId.");
         }
 
-        journalEntry.Post(_timeProvider, request.PostedBy, period);
+        journalEntry.Post(_timeProvider, actor, period);
 
         _financeDb.JournalEntries.Add(journalEntry);
         _financeDb.JournalEntryLines.AddRange(journalEntry.Lines);
@@ -179,8 +184,7 @@ public sealed class NotePostingService : INotePostingService
         if (request.DebitNoteId == Guid.Empty)
             throw new ArgumentException("DebitNoteId is required.", nameof(request));
 
-        if (string.IsNullOrWhiteSpace(request.PostedBy))
-            throw new ArgumentException("PostedBy is required.", nameof(request));
+        var actor = RequireAuthenticatedActor();
 
         var note = await _financeDb.DebitNotes
             .Include(n => n.Items)
@@ -194,7 +198,7 @@ public sealed class NotePostingService : INotePostingService
             note.Status,
             note.LinkedJournalEntryId,
             note.ApprovedBy,
-            request.PostedBy,
+            actor,
             note.DebitNoteNumber);
 
         var period = await ResolveOpenPeriodAsync(note.NoteDate, ct);
@@ -255,7 +259,7 @@ public sealed class NotePostingService : INotePostingService
                 description: $"GST ITC adjustment {note.DebitNoteNumber}");
         }
 
-        journalEntry.Post(_timeProvider, request.PostedBy, period);
+        journalEntry.Post(_timeProvider, actor, period);
 
         _financeDb.JournalEntries.Add(journalEntry);
         _financeDb.JournalEntryLines.AddRange(journalEntry.Lines);
@@ -280,7 +284,22 @@ public sealed class NotePostingService : INotePostingService
         _ => $"[{category}]"
     };
 
-    private static void EnsureApprovedAndSeparated(
+    private string RequireAuthenticatedActor()
+    {
+        if (!_currentUser.IsAuthenticated)
+            throw new UnauthorizedAccessException("An authenticated user is required to post notes.");
+
+        var actor = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+            ? _currentUser.UserName.Trim()
+            : _currentUser.UserId?.Trim();
+
+        if (string.IsNullOrWhiteSpace(actor))
+            throw new UnauthorizedAccessException("Authenticated user identity is missing.");
+
+        return actor;
+    }
+
+    private void EnsureApprovedAndSeparated(
         NoteWorkflowStatus status,
         Guid? linkedJournalEntryId,
         string? approvedBy,
@@ -296,11 +315,19 @@ public sealed class NotePostingService : INotePostingService
                 $"Note '{noteNumber}' must be Approved before GL posting (current status: {status}).");
         }
 
-        if (!string.IsNullOrWhiteSpace(approvedBy)
-            && string.Equals(approvedBy.Trim(), postedBy.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(approvedBy))
         {
-            throw new InvalidOperationException(
-                $"Separation of duties violation: '{postedBy.Trim()}' cannot both approve and post note '{noteNumber}'.");
+            var approver = approvedBy.Trim();
+            var matchesUserName = !string.IsNullOrWhiteSpace(_currentUser.UserName)
+                && string.Equals(approver, _currentUser.UserName.Trim(), StringComparison.OrdinalIgnoreCase);
+            var matchesUserId = !string.IsNullOrWhiteSpace(_currentUser.UserId)
+                && string.Equals(approver, _currentUser.UserId.Trim(), StringComparison.OrdinalIgnoreCase);
+
+            if (matchesUserName || matchesUserId || string.Equals(approver, postedBy.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"Separation of duties violation: '{postedBy.Trim()}' cannot both approve and post note '{noteNumber}'.");
+            }
         }
     }
 

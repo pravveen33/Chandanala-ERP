@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.Finance.Settlements;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
@@ -109,11 +110,11 @@ public sealed class SettlementPostingServiceTests
     {
         var (db, _, _, _, _, service) = CreateHarness();
         var pay = PaymentVoucher.Create("PAY-2026-0003", Guid.NewGuid(), SettlementDate, PaymentMode.Cash, 700m);
-        pay.Approve("Alice.Manager", FixedUtc.AddMinutes(-5));
+        pay.Approve("treasury-operator", FixedUtc.AddMinutes(-5));
         db.PaymentVouchers.Add(pay);
 
         var rec = ReceiptVoucher.Create("REC-2026-0003", Guid.NewGuid(), SettlementDate, PaymentMode.Upi, 700m);
-        rec.Approve("Alice.Manager", FixedUtc.AddMinutes(-5));
+        rec.Approve("treasury-operator", FixedUtc.AddMinutes(-5));
         db.ReceiptVouchers.Add(rec);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
@@ -163,13 +164,23 @@ public sealed class SettlementPostingServiceTests
         if (includeBank)
             db.ChartOfAccounts.Add(bank);
 
-        var service = new SettlementPostingService(db, new FixedTimeProvider(FixedUtc));
+        var service = new SettlementPostingService(db, new FakeCurrentUser("treasury-id-1", "treasury-operator"), new FixedTimeProvider(FixedUtc));
         return (db, ar, ap, cash, bank, service);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class FakeCurrentUser(string? userId, string? userName, bool isAuthenticated = true) : ICurrentUserService
+    {
+        public static FakeCurrentUser Anonymous => new(null, null, isAuthenticated: false);
+        public string? UserId => userId;
+        public string? UserName => userName;
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+        public bool IsAuthenticated => isAuthenticated;
+        public bool HasRole(string role) => false;
     }
 
     private sealed class FakeFinanceDbContext : IFinanceDbContext

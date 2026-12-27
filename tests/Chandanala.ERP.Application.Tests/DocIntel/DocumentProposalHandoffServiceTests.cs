@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Security;
 using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.DocIntel.Models;
@@ -51,15 +52,22 @@ public sealed class DocumentProposalHandoffServiceTests
     }
 
     [Fact]
-    public async Task HandOffExpenseProposalAsync_RejectsBlankOperator()
+    public async Task HandOffExpenseProposalAsync_RejectsUnauthenticatedActor()
     {
-        var (docDb, financeDb, service) = CreateHarness();
+        var (docDb, financeDb, _) = CreateHarness();
         var proposal = DocumentProposal.Create(Guid.NewGuid(), Guid.NewGuid(), DocumentType.ExpenseBill, CreateExpensePayloadJson(), 0.92m);
         proposal.Approve("reviewer", FixedNow);
         docDb.DocumentProposals.Add(proposal);
 
-        await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.HandOffExpenseProposalAsync(proposal.Id, "   "));
+        var unauthService = new DocumentProposalHandoffService(
+            docDb,
+            financeDb,
+            new AlwaysEnabledModuleToggleService(),
+            FakeCurrentUser.Anonymous,
+            new FixedTimeProvider(FixedNow));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            unauthService.HandOffExpenseProposalAsync(proposal.Id, "spoofed-operator"));
 
         Assert.Empty(financeDb.ExpenseEntries);
         Assert.Empty(financeDb.JournalEntries);
@@ -123,7 +131,7 @@ public sealed class DocumentProposalHandoffServiceTests
         proposal.Approve("Dr. Rao", FixedNow);
         innerDocDb.DocumentProposals.Add(proposal);
 
-        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
+        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FakeCurrentUser("cashier-id", "Cashier"), new FixedTimeProvider(FixedNow));
 
         // First attempt: Finance save succeeds, DocIntel save fails
         await Assert.ThrowsAsync<IOException>(() =>
@@ -139,7 +147,7 @@ public sealed class DocumentProposalHandoffServiceTests
         persistedProposal.Approve("Dr. Rao", FixedNow);
         retryDocDb.DocumentProposals.Add(persistedProposal);
 
-        var retryService = new DocumentProposalHandoffService(retryDocDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
+        var retryService = new DocumentProposalHandoffService(retryDocDb, financeDb, new AlwaysEnabledModuleToggleService(), new FakeCurrentUser("cashier-id", "Cashier"), new FixedTimeProvider(FixedNow));
 
         // Retry: reconciles proposal to Executed pointing to existing expense, without creating a duplicate
         var retryResult = await retryService.HandOffExpenseProposalAsync(persistedProposal.Id, "Cashier");
@@ -175,7 +183,7 @@ public sealed class DocumentProposalHandoffServiceTests
         var expenseAcct = ChartOfAccount.Create("5100", "Utilities & Rent", AccountType.Expense, NormalBalance.Debit);
         financeDb.ChartOfAccounts.Add(expenseAcct);
 
-        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FixedTimeProvider(FixedNow));
+        var service = new DocumentProposalHandoffService(docDb, financeDb, new AlwaysEnabledModuleToggleService(), new FakeCurrentUser("cashier-id", "Cashier"), new FixedTimeProvider(FixedNow));
         return (docDb, financeDb, service);
     }
 
@@ -247,6 +255,16 @@ public sealed class DocumentProposalHandoffServiceTests
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class FakeCurrentUser(string? userId, string? userName, bool isAuthenticated = true) : ICurrentUserService
+    {
+        public static FakeCurrentUser Anonymous => new(null, null, isAuthenticated: false);
+        public string? UserId => userId;
+        public string? UserName => userName;
+        public IReadOnlyCollection<string> Roles => Array.Empty<string>();
+        public bool IsAuthenticated => isAuthenticated;
+        public bool HasRole(string role) => false;
     }
 
     private sealed class FakeFinanceDbContext : IFinanceDbContext

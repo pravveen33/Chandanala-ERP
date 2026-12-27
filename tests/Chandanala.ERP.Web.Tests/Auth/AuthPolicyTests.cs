@@ -1,3 +1,4 @@
+using Chandanala.ERP.Domain.Compliance.Security;
 using Chandanala.ERP.Web.Auth;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -36,6 +37,24 @@ public sealed class AuthPolicyTests
         Assert.Contains(
             options.FallbackPolicy!.Requirements,
             r => r is DenyAnonymousAuthorizationRequirement);
+    }
+
+    [Fact]
+    public void ConfigureAuthorizationOptions_RegistersNamedPoliciesForAllPharmacyRoles()
+    {
+        var options = new AuthorizationOptions();
+
+        AuthPolicy.ConfigureAuthorizationOptions(options);
+
+        foreach (var role in PharmacyRoles.All)
+        {
+            var policy = options.GetPolicy(role.Name);
+            Assert.NotNull(policy);
+            Assert.Contains(policy!.Requirements, r => r is DenyAnonymousAuthorizationRequirement);
+            Assert.Contains(
+                policy.Requirements,
+                r => r is RolesAuthorizationRequirement req && req.AllowedRoles.Contains(role.Name));
+        }
     }
 
     [Theory]
