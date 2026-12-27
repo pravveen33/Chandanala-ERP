@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.DocIntel.Models;
+using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.DocIntel.Enums;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
@@ -14,15 +16,18 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
 
     private readonly IDocIntelDbContext _docIntelDb;
     private readonly IFinanceDbContext _financeDb;
+    private readonly IModuleToggleService _moduleToggleService;
     private readonly TimeProvider _timeProvider;
 
     public DocumentProposalHandoffService(
         IDocIntelDbContext docIntelDb,
         IFinanceDbContext financeDb,
+        IModuleToggleService moduleToggleService,
         TimeProvider timeProvider)
     {
         _docIntelDb = docIntelDb ?? throw new ArgumentNullException(nameof(docIntelDb));
         _financeDb = financeDb ?? throw new ArgumentNullException(nameof(financeDb));
+        _moduleToggleService = moduleToggleService ?? throw new ArgumentNullException(nameof(moduleToggleService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
@@ -31,6 +36,9 @@ public sealed class DocumentProposalHandoffService : IDocumentProposalHandoffSer
         string handedOffBy,
         CancellationToken ct = default)
     {
+        await _moduleToggleService.EnsureEnabledAsync(ModuleToggleCatalog.D9OptionalAI, ct);
+        await _moduleToggleService.EnsureEnabledAsync(ModuleToggleCatalog.DocIntel, ct);
+
         if (proposalId == Guid.Empty)
             throw new ArgumentException("ProposalId is required.", nameof(proposalId));
 

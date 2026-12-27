@@ -1,5 +1,7 @@
+using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Domain.AiFabric.Entities;
 using Chandanala.ERP.Domain.AiFabric.Enums;
+using Chandanala.ERP.Domain.Core;
 using Microsoft.EntityFrameworkCore;
 
 namespace Chandanala.ERP.Application.AiFabric;
@@ -7,17 +9,23 @@ namespace Chandanala.ERP.Application.AiFabric;
 public sealed class TokenBudgetGuard : ITokenBudgetGuard
 {
     private readonly IAiFabricDbContext _aiFabricDb;
+    private readonly IModuleToggleService _moduleToggleService;
     private readonly TimeProvider _timeProvider;
 
-    public TokenBudgetGuard(IAiFabricDbContext aiFabricDb, TimeProvider timeProvider)
+    public TokenBudgetGuard(
+        IAiFabricDbContext aiFabricDb,
+        IModuleToggleService moduleToggleService,
+        TimeProvider timeProvider)
     {
         _aiFabricDb = aiFabricDb ?? throw new ArgumentNullException(nameof(aiFabricDb));
+        _moduleToggleService = moduleToggleService ?? throw new ArgumentNullException(nameof(moduleToggleService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
     public async Task<TokenBudgetDecision> EvaluateAsync(TokenBudgetRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await _moduleToggleService.EnsureEnabledAsync(ModuleToggleCatalog.D9OptionalAI, ct);
 
         var activePolicies = await _aiFabricDb.BudgetPolicies
             .AsNoTracking()

@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using Chandanala.ERP.Application.Core.ModuleToggles;
+using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.DocIntel.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,21 +10,26 @@ public sealed class DocumentIngestionService : IDocumentIngestionService
 {
     private readonly IDocIntelDbContext _docIntelDb;
     private readonly IDocumentStorageService _storageService;
+    private readonly IModuleToggleService _moduleToggleService;
     private readonly TimeProvider _timeProvider;
 
     public DocumentIngestionService(
         IDocIntelDbContext docIntelDb,
         IDocumentStorageService storageService,
+        IModuleToggleService moduleToggleService,
         TimeProvider timeProvider)
     {
         _docIntelDb = docIntelDb ?? throw new ArgumentNullException(nameof(docIntelDb));
         _storageService = storageService ?? throw new ArgumentNullException(nameof(storageService));
+        _moduleToggleService = moduleToggleService ?? throw new ArgumentNullException(nameof(moduleToggleService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
     }
 
     public async Task<DocumentIngestionResult> IngestAsync(DocumentIngestionRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await _moduleToggleService.EnsureEnabledAsync(ModuleToggleCatalog.D9OptionalAI, ct);
+        await _moduleToggleService.EnsureEnabledAsync(ModuleToggleCatalog.DocIntel, ct);
         ArgumentNullException.ThrowIfNull(request.Content);
 
         if (string.IsNullOrWhiteSpace(request.OriginalFileName))
