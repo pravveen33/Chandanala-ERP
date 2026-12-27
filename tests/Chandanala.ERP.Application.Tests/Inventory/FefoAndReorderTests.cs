@@ -1,4 +1,7 @@
+using Chandanala.ERP.Application.Compliance.Dispensing;
 using Chandanala.ERP.Application.Inventory.Services;
+using Chandanala.ERP.Domain.Compliance.Enums;
+using Chandanala.ERP.Domain.Compliance.Security;
 using Chandanala.ERP.Domain.Operations.Entities;
 
 namespace Chandanala.ERP.Application.Tests.Inventory;
@@ -136,5 +139,75 @@ public sealed class FefoAndReorderTests
         Assert.Equal(5, eval.ShortageQuantity);
         Assert.Equal(5, eval.SuggestedOrderQuantity);
         Assert.True(ReorderPointEvaluator.IsLowStock(5, 0, 10));
+    }
+
+    [Fact]
+    public void Batch_ReservedQuantityAndStatus_ControlEligibleQuantityAndRejectInvalidOps()
+    {
+        var batch = CreateBatch("B-RES", Today.AddDays(60), 20);
+
+        Assert.Equal(20, batch.EligibleQuantity);
+        batch.Reserve(8);
+        Assert.Equal(8, batch.ReservedQuantity);
+        Assert.Equal(12, batch.EligibleQuantity);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => batch.Reserve(0));
+        Assert.Throws<InvalidOperationException>(() => batch.Reserve(13));
+        Assert.Throws<ArgumentOutOfRangeException>(() => batch.ReleaseReservation(0));
+        Assert.Throws<InvalidOperationException>(() => batch.ReleaseReservation(9));
+
+        batch.ReleaseReservation(3);
+        Assert.Equal(5, batch.ReservedQuantity);
+        Assert.Equal(15, batch.EligibleQuantity);
+
+        var eval = ReorderPointEvaluator.Evaluate(batch.EligibleQuantity, reorderLevel: 16, minimumStock: 10, maximumStock: 50);
+        Assert.True(eval.NeedsReorder);
+        Assert.Equal(1, eval.ShortageQuantity);
+
+        batch.SetStatus(BatchStatus.Quarantined, "Visual damage");
+        Assert.Equal(0, batch.EligibleQuantity);
+        Assert.Throws<InvalidOperationException>(() => batch.Reserve(1));
+    }
+
+    [Fact]
+    public void FefoAndDispensingValidation_BlockQuarantinedRecalledAndBlockedBatches()
+    {
+        var active = CreateBatch("B-ACT", Today.AddDays(90), 10);
+        var quarantined = CreateBatch("B-QUAR", Today.AddDays(10), 10);
+        quarantined.SetStatus(BatchStatus.Quarantined, "Hold");
+        var recalled = CreateBatch("B-REC", Today.AddDays(20), 10);
+        recalled.SetStatus(BatchStatus.Recalled, "Manufacturer recall");
+        var blocked = CreateBatch("B-BLK", Today.AddDays(30), 10);
+        blocked.SetStatus(BatchStatus.Blocked, "QA hold");
+
+        var sellable = FefoBatchSelector.SelectSellableBatches([quarantined, recalled, blocked, active], Today);
+        Assert.Equal(["B-ACT"], sellable.Select(b => b.BatchNumber).ToArray());
+
+        var validator = new DispensingValidationService();
+        AssertBlocked(validator, BatchStatus.Quarantined, DispensingValidationService.FailureCodes.BatchQuarantined);
+        AssertBlocked(validator, BatchStatus.Recalled, DispensingValidationService.FailureCodes.BatchRecalled);
+        AssertBlocked(validator, BatchStatus.Blocked, DispensingValidationService.FailureCodes.BatchBlocked);
+    }
+
+    private static void AssertBlocked(DispensingValidationService validator, BatchStatus status, string expectedCode)
+    {
+        var result = validator.Validate(new DispensingValidationRequest(
+            ActorRole: PharmacyRoles.RegisteredPharmacist,
+            HasActiveStoreLicence: true,
+            CartLines:
+            [
+                new DispensingCartLine(
+                    Guid.NewGuid(), "Test Med", RegulatoryScheduleType.None, ControlledSubstanceType.None,
+                    RequiresPrescription: false, PharmacistValidationRequired: false,
+                    ClassificationVerificationStatus: RuleApprovalStatus.Verified,
+                    RequestedQuantity: 1, BatchAvailableQuantity: 10,
+                    BatchExpiryDate: Today.AddDays(60), AsOfDate: Today,
+                    BatchStatus: status)
+            ],
+            Prescription: null,
+            HasPharmacistApproval: true));
+
+        Assert.False(result.IsAllowed);
+        Assert.Contains(expectedCode, result.FailureCodes);
     }
 }

@@ -175,11 +175,13 @@ else
                     p => p.Id,
                     p => p.Quantity >= 1m && decimal.Truncate(p.Quantity) == p.Quantity ? (int)p.Quantity : 1);
 
-            var stockByMedicine = await OperationsDb.Batches.AsNoTracking()
+            var activeBatches = await OperationsDb.Batches.AsNoTracking()
                 .Where(b => b.IsActive && b.QuantityAvailable > 0 && b.ExpiryDate >= today)
+                .ToListAsync();
+
+            var stockByMedicine = activeBatches
                 .GroupBy(b => b.MedicineId)
-                .Select(g => new { MedicineId = g.Key, Available = g.Sum(b => b.QuantityAvailable) })
-                .ToDictionaryAsync(x => x.MedicineId, x => x.Available);
+                .ToDictionary(g => g.Key, g => g.Sum(b => b.EligibleQuantity));
 
             var suppliers = await ProcurementDb.Suppliers.AsNoTracking()
                 .Where(s => !s.IsDeleted)
