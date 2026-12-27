@@ -142,7 +142,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
-builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
+builder.Services.AddLocalization();
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 var app = builder.Build();
@@ -313,7 +313,7 @@ app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext ht
 }).AllowAnonymous().RequireRateLimiting("culture-set");
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).AllowAnonymous();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
 app.Run();

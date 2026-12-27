@@ -1,0 +1,15 @@
+@inherits LayoutComponentBase
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
+@inject IStringLocalizer<SharedResources> L
+
+<div class="min-vh-100 d-flex flex-column bg-light">
+    <header class="d-flex justify-content-between align-items-center px-4 py-3 border-bottom bg-white">
+        <span class="fw-semibold text-primary">@L["PharmacyName"] · @L["AppTitle"]</span>
+        <Chandanala.ERP.Web.Components.Shared.LanguageSwitcher />
+    </header>
+
+    <main class="flex-grow-1 d-flex align-items-center justify-content-center p-4">
+        @Body
+    </main>
+</div>
