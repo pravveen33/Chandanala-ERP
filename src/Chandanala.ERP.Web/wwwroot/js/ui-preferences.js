@@ -1,5 +1,5 @@
 (function () {
-    const STORAGE_KEY = "chandanala.ui.prefs.v1";
+    const PREFS_STORAGE_NAME = "chandanala.ui.prefs.v1";
     const DEFAULTS = {
         elderlyMode: false,
         highContrast: false,
@@ -16,7 +16,7 @@
 
     function getPrefs() {
         try {
-            const json = window.localStorage.getItem(STORAGE_KEY);
+            const json = window.localStorage.getItem(PREFS_STORAGE_NAME);
             if (!json) {
                 return { ...DEFAULTS };
             }
@@ -39,7 +39,7 @@
     function savePrefs(prefs) {
         const normalized = normalizePrefs(prefs);
         try {
-            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+            window.localStorage.setItem(PREFS_STORAGE_NAME, JSON.stringify(normalized));
         } catch {
             // Ignore storage errors (private mode / quota).
         }
@@ -48,7 +48,7 @@
     }
 
     window.chandanalaUiPrefs = {
-        storageKey: STORAGE_KEY,
+        storageKey: PREFS_STORAGE_NAME,
         getPrefs: getPrefs,
         savePrefs: savePrefs,
         applyPrefs: applyPrefs
