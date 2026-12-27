@@ -1,69 +1,43 @@
 ﻿@page "/login"
-@rendermode InteractiveServer
-@using Microsoft.AspNetCore.Identity
-@using Microsoft.EntityFrameworkCore
-@using Chandanala.ERP.Application.Abstractions.Persistence
-@inject ICoreDbContext CoreDb
-@inject NavigationManager Nav
+@attribute [AllowAnonymous]
+@using Microsoft.AspNetCore.Authorization
+@using Chandanala.ERP.Web.Auth
+
+<PageTitle>Login</PageTitle>
+
 <h3>Login</h3>
 <div class="card p-4" style="max-width:400px">
-    <div class="mb-3">
-        <label>Username</label>
-        <input class="form-control" @bind="Username" />
-    </div>
-    <div class="mb-3">
-        <label>Password</label>
-        <input type="password"
-               class="form-control"
-               @bind="Password" />
-    </div>
-    <button class="btn btn-primary" disabled="@isChecking" @onclick="DoLogin">
-        @(isChecking ? "Checking..." : "Login")
-    </button>
-    <br />
-    <br />
-    <span style="color:red">@Message</span>
+    @if (HasError)
+    {
+        <div class="alert alert-danger" role="alert">
+            Invalid username or password.
+        </div>
+    }
+
+    <form method="post" action="/auth/login">
+        <AntiforgeryToken />
+        <input type="hidden" name="returnUrl" value="@SafeReturnUrl" />
+
+        <div class="mb-3">
+            <label for="login-username" class="form-label">Username</label>
+            <input id="login-username" name="username" class="form-control" autocomplete="username" required />
+        </div>
+        <div class="mb-3">
+            <label for="login-password" class="form-label">Password</label>
+            <input id="login-password" name="password" type="password" class="form-control" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Login</button>
+    </form>
 </div>
+
 @code
 {
-    private static readonly PasswordHasher<string> PasswordHasher = new();
-    private string Username = "";
-    private string Password = "";
-    private string Message = "";
-    private bool isChecking = false;
-    // NOTE: Checks submitted credentials against CoreDbContext.Users using
-    // Microsoft.AspNetCore.Identity.PasswordHasher<string> (matching Users.razor).
-    // Persistent authentication middleware (cookies/JWT + [Authorize]) is a separate step.
-    private async Task DoLogin()
-    {
-        isChecking = true;
-        Message = string.Empty;
-        try
-        {
-            var username = Username.Trim();
-            var user = await CoreDb.Users
-                .AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Username == username);
-            if (user is null || !user.IsActive)
-            {
-                Message = "Invalid Username or Password";
-                return;
-            }
-            var result = PasswordHasher.VerifyHashedPassword(username, user.PasswordHash, Password);
-            if (result == PasswordVerificationResult.Failed)
-            {
-                Message = "Invalid Username or Password";
-                return;
-            }
-            Nav.NavigateTo("/", forceLoad: true);
-        }
-        catch (Exception ex)
-        {
-            Message = $"Login failed: {ex.Message}";
-        }
-        finally
-        {
-            isChecking = false;
-        }
-    }
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    [SupplyParameterFromQuery(Name = "ReturnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    private bool HasError => !string.IsNullOrEmpty(Error);
+    private string SafeReturnUrl => AuthPolicy.ResolveSafeReturnUrl(ReturnUrl);
 }

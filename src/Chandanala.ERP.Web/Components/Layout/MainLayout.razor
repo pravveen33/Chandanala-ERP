@@ -14,6 +14,10 @@
             <div class="d-flex align-items-center gap-2">
                 <Chandanala.ERP.Web.Components.Shared.LanguageSwitcher />
                 <Chandanala.ERP.Web.Components.Shared.AccessibilityQuickControls />
+                <form method="post" action="/auth/logout" class="d-inline">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Sign out">Sign out</button>
+                </form>
             </div>
         </div>
 

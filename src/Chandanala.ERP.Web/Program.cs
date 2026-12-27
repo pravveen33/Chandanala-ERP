@@ -1,6 +1,12 @@
 using System.Globalization;
+using System.Security.Claims;
 using Chandanala.ERP.Infrastructure;
+using Chandanala.ERP.Web.Auth;
 using Chandanala.ERP.Web.Localization;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.AiFabric;
@@ -97,6 +103,9 @@ builder.Services.AddScoped<IMedicineKnowledgeRepository, MedicineKnowledgeReposi
 // ======================================================
 // Razor Components
 // ======================================================
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(AuthPolicy.ConfigureCookieOptions);
+builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
 builder.Services.AddLocalization(options => options.ResourcesPath = "Resources");
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -142,7 +151,103 @@ var localizationOptions = new RequestLocalizationOptions
 localizationOptions.RequestCultureProviders.Insert(0, new CookieRequestCultureProvider());
 app.UseRequestLocalization(localizationOptions);
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
+app.MapPost("/auth/login", async (
+    HttpContext httpContext,
+    ICoreDbContext coreDb,
+    IAntiforgery antiforgery) =>
+{
+    try
+    {
+        await antiforgery.ValidateRequestAsync(httpContext);
+    }
+    catch (AntiforgeryValidationException)
+    {
+        return Results.BadRequest("Invalid antiforgery token.");
+    }
+
+    string? returnUrl = null;
+    try
+    {
+        var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted);
+        var username = form["username"].ToString().Trim();
+        var password = form["password"].ToString();
+        returnUrl = form["returnUrl"].ToString();
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
+        {
+            return Results.LocalRedirect("/login?error=1");
+        }
+
+        var user = await coreDb.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Username == username, httpContext.RequestAborted);
+
+        if (user is null || !user.IsActive)
+        {
+            return Results.LocalRedirect("/login?error=1");
+        }
+
+        var hasher = new PasswordHasher<string>();
+        var verifyResult = hasher.VerifyHashedPassword(username, user.PasswordHash, password);
+        if (verifyResult == PasswordVerificationResult.Failed)
+        {
+            return Results.LocalRedirect("/login?error=1");
+        }
+
+        var roleNames = await (
+            from ur in coreDb.UserRoles.AsNoTracking()
+            join r in coreDb.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where ur.UserId == user.Id && ur.IsActive && r.IsActive
+            select r.Name)
+            .ToListAsync(httpContext.RequestAborted);
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Username)
+        };
+
+        foreach (var roleName in roleNames.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            claims.Add(new Claim(ClaimTypes.Role, roleName));
+        }
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        await httpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.Add(AuthPolicy.SessionDuration)
+            });
+
+        var safeReturnUrl = AuthPolicy.ResolveSafeReturnUrl(returnUrl);
+        return Results.LocalRedirect(safeReturnUrl);
+    }
+    catch
+    {
+        return Results.LocalRedirect("/login?error=1");
+    }
+}).AllowAnonymous();
+app.MapPost("/auth/logout", async (HttpContext httpContext, IAntiforgery antiforgery) =>
+{
+    try
+    {
+        await antiforgery.ValidateRequestAsync(httpContext);
+    }
+    catch (AntiforgeryValidationException)
+    {
+        return Results.BadRequest("Invalid antiforgery token.");
+    }
+
+    await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.LocalRedirect("/login");
+}).AllowAnonymous();
 app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext httpContext) =>
 {
     if (!CulturePolicy.IsSupportedCulture(culture))
@@ -168,8 +273,8 @@ app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext ht
         });
 
     return Results.LocalRedirect(redirectUri!);
-});
-app.MapGet("/health", () => Results.Ok(new { status = "Healthy" }));
+}).AllowAnonymous();
+app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).AllowAnonymous();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
