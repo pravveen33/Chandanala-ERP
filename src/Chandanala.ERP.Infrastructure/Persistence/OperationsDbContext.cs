@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Operations.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
@@ -16,6 +16,7 @@ public sealed class OperationsDbContext : DbContext, IOperationsDbContext
     public DbSet<StockAdjustment> StockAdjustments => Set<StockAdjustment>();
     public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
     public DbSet<SalesReturnItem> SalesReturnItems => Set<SalesReturnItem>();
+    public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

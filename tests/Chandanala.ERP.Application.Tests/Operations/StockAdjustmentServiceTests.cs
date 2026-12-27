@@ -147,6 +147,7 @@ public sealed class StockAdjustmentServiceTests
         public DbSet<Sale> Sales { get; } = new InMemoryDbSet<Sale>();
         public DbSet<SaleItem> SaleItems { get; } = new InMemoryDbSet<SaleItem>();
         public DbSet<StockAdjustment> StockAdjustments { get; } = new InMemoryDbSet<StockAdjustment>();
+        public DbSet<InvoiceSequence> InvoiceSequences { get; } = new InMemoryDbSet<InvoiceSequence>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }

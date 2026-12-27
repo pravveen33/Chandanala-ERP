@@ -16,8 +16,10 @@
 @using Chandanala.ERP.Web
 
 @using Chandanala.ERP.Infrastructure.Persistence
+@using Chandanala.ERP.Application.Operations.Sales
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
+@inject IInvoiceNumberGenerator InvoiceNumberGenerator
 @inject ICoreDbContext CoreDb
 @inject IDispensingValidationService DispensingValidator
 @inject IStatutoryRegisterWriter StatutoryRegisterWriter
@@ -349,10 +351,10 @@
                                     <td>@item.BatchNumber</td>
                                     <td>@item.ExpiryDisplay</td>
                                     <td class="text-end">@item.QuantityDisplay</td>
-                                    <td class="text-end">â‚¹@item.Mrp.ToString("N2")</td>
-                                    <td class="text-end">â‚¹@item.Rate.ToString("N2")</td>
+                                    <td class="text-end">₹@item.Mrp.ToString("N2")</td>
+                                    <td class="text-end">₹@item.Rate.ToString("N2")</td>
                                     <td class="text-end">@item.GstPercent.ToString("N1")%</td>
-                                    <td class="text-end">â‚¹@item.LineTotal.ToString("N2")</td>
+                                    <td class="text-end">₹@item.LineTotal.ToString("N2")</td>
                                 </tr>
                             }
                         </tbody>
@@ -363,22 +365,22 @@
                             <table class="table table-sm mb-0">
                                 <tr>
                                     <td>Subtotal (Taxable)</td>
-                                    <td class="text-end">â‚¹@previewInvoice.Subtotal.ToString("N2")</td>
+                                    <td class="text-end">₹@previewInvoice.Subtotal.ToString("N2")</td>
                                 </tr>
                                 @if (previewInvoice.DiscountAmount > 0m)
                                 {
                                     <tr>
                                         <td>Discount</td>
-                                        <td class="text-end">-â‚¹@previewInvoice.DiscountAmount.ToString("N2")</td>
+                                        <td class="text-end">-₹@previewInvoice.DiscountAmount.ToString("N2")</td>
                                     </tr>
                                 }
                                 <tr>
                                     <td>Total GST</td>
-                                    <td class="text-end">â‚¹@previewInvoice.GstAmount.ToString("N2")</td>
+                                    <td class="text-end">₹@previewInvoice.GstAmount.ToString("N2")</td>
                                 </tr>
                                 <tr class="fw-bold border-top">
                                     <td>Grand Total</td>
-                                    <td class="text-end">â‚¹@previewInvoice.GrandTotal.ToString("N2")</td>
+                                    <td class="text-end">₹@previewInvoice.GrandTotal.ToString("N2")</td>
                                 </tr>
                             </table>
                         </div>
@@ -428,6 +430,7 @@
     private string complianceWarning = string.Empty;
     private bool isCheckingOut = false;
     private bool isLoadingSales = true;
+    private string currentIdempotencyKey = Guid.NewGuid().ToString("N");
     private InvoicePreviewModel? previewInvoice;
 
     private decimal cartSubTotal => cart.Sum(l => l.Amount);
@@ -738,6 +741,15 @@
                 return;
             }
 
+            var existingSale = await OperationsDb.Sales.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.IdempotencyKey == currentIdempotencyKey);
+            if (existingSale is not null)
+            {
+                message = $"Duplicate submit ignored. Showing existing invoice {existingSale.InvoiceNumber}.";
+                await OpenInvoicePreview(existingSale);
+                return;
+            }
+
             var sale = Sale.Create(
                 invoiceNumber: await GenerateInvoiceNumber(),
                 saleDate: DateOnly.FromDateTime(DateTime.UtcNow),
@@ -750,7 +762,8 @@
                 customerName: customerName,
                 customerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
                 doctorName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName,
-                remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference);
+                remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference,
+                idempotencyKey: currentIdempotencyKey);
             OperationsDb.Sales.Add(sale);
             foreach (var line in cart)
             {
@@ -862,6 +875,7 @@
             isDuplicateCopyRetained = false;
             duplicateCopyReference = string.Empty;
             paymentMode = "Cash";
+            currentIdempotencyKey = Guid.NewGuid().ToString("N");
 
             await LoadRecentSales();
             await OpenInvoicePreview(sale);
@@ -930,7 +944,7 @@
                 action: AuditActions.Update,
                 details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
             await CoreDb.SaveChangesAsync();
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
+            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully — stock restored.";
             await LoadRecentSales();
             await OpenInvoicePreview(sale);
         }
@@ -940,12 +954,8 @@
         }
     }
 
-    private async Task<string> GenerateInvoiceNumber()
-    {
-        var today = DateTime.UtcNow.ToString("yyyyMMdd");
-        var countToday = await OperationsDb.Sales.CountAsync(s => s.InvoiceNumber.StartsWith($"INV-{today}"));
-        return $"INV-{today}-{(countToday + 1):D4}";
-    }
+    private Task<string> GenerateInvoiceNumber() =>
+        InvoiceNumberGenerator.NextInvoiceNumberAsync("INV", DateOnly.FromDateTime(DateTime.UtcNow));
 
     private int UnitsPerStripForMedicine(Guid medicineId)
     {

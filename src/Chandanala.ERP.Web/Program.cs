@@ -76,6 +76,7 @@ builder.Services.AddScoped<IOperationsDbContext>(
     sp => sp.GetRequiredService<OperationsDbContext>());
 builder.Services.AddScoped<IFinanceDbContext>(
     sp => sp.GetRequiredService<FinanceDbContext>());
+builder.Services.AddScoped<Chandanala.ERP.Application.Operations.Sales.IInvoiceNumberGenerator, InvoiceNumberGenerator>();
 builder.Services.AddScoped<IDocIntelDbContext>(
     sp => sp.GetRequiredService<DocIntelDbContext>());
 builder.Services.AddScoped<IAiFabricDbContext>(
