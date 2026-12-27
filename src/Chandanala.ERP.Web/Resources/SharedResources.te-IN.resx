@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>చందనాల ERP</value></data>
+  <data name="PharmacyName" xml:space="preserve"><value>శారద ఫార్మసీ</value></data>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>హోమ్</value></data>
+  <data name="Nav_Sales" xml:space="preserve"><value>అమ్మకాలు</value></data>
+  <data name="Nav_Purchases" xml:space="preserve"><value>కొనుగోళ్లు</value></data>
+  <data name="Nav_Inventory" xml:space="preserve"><value>స్టాక్ / నిల్వ</value></data>
+  <data name="Nav_Medicines" xml:space="preserve"><value>మందులు</value></data>
+  <data name="Nav_Finance" xml:space="preserve"><value>ఖాతాలు &amp; నివేదికలు</value></data>
+  <data name="Nav_DocIntel" xml:space="preserve"><value>పత్ర విశ్లేషణ</value></data>
+  <data name="Nav_ProposalReview" xml:space="preserve"><value>ప్రతిపాదన సమీక్ష</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>సెట్టింగ్‌లు</value></data>
+  <data name="Nav_FeatureModules" xml:space="preserve"><value>ఫీచర్ మాడ్యూళ్లు</value></data>
+  <data name="Nav_MainNavigation" xml:space="preserve"><value>ప్రధాన నావిగేషన్</value></data>
+  <data name="Nav_ToggleMenu" xml:space="preserve"><value>నావిగేషన్ మెను మార్చండి</value></data>
+  <data name="Lang_Label" xml:space="preserve"><value>భాష</value></data>
+  <data name="Mode_Elderly" xml:space="preserve"><value>పెద్ద ఫాంట్</value></data>
+  <data name="Mode_HighContrast" xml:space="preserve"><value>అధిక కాంట్రాస్ట్</value></data>
+  <data name="Mode_Compact" xml:space="preserve"><value>చిన్నది</value></data>
+  <data name="Mode_Comfortable" xml:space="preserve"><value>సౌకర్యవంతం</value></data>
+</root>

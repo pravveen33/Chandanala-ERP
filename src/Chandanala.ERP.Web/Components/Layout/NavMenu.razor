@@ -2,21 +2,24 @@
 @using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Domain.Core
 @using Chandanala.ERP.Web.Components.Pages.Settings
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
 @inject IModuleToggleService ModuleToggleService
+@inject IStringLocalizer<SharedResources> L
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
-        <a class="navbar-brand" href="">Chandanala ERP</a>
+        <a class="navbar-brand" href="">@L["AppTitle"]</a>
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" aria-label="Toggle navigation menu" class="navbar-toggler" />
+<input type="checkbox" title="@L["Nav_ToggleMenu"]" aria-label="@L["Nav_ToggleMenu"]" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="flex-column" aria-label="Main navigation">
+    <nav class="flex-column" aria-label="@L["Nav_MainNavigation"]">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
+                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> @L["Nav_Dashboard"]
             </NavLink>
         </div>
 
@@ -26,7 +29,7 @@
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="medicines">
-                <span class="bi bi-capsule-nav-menu" aria-hidden="true"></span> Medicines
+                <span class="bi bi-capsule-nav-menu" aria-hidden="true"></span> @L["Nav_Medicines"]
             </NavLink>
         </div>
 
@@ -43,7 +46,7 @@
         </div>
 
         <div class="nav-item px-3 mt-2">
-            <span class="nav-link text-white-50 small text-uppercase">Inventory</span>
+            <span class="nav-link text-white-50 small text-uppercase">@L["Nav_Inventory"]</span>
         </div>
 
         <div class="nav-item px-3">
@@ -60,13 +63,13 @@
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="purchases">
-                <span class="bi bi-cart-nav-menu" aria-hidden="true"></span> Purchases
+                <span class="bi bi-cart-nav-menu" aria-hidden="true"></span> @L["Nav_Purchases"]
             </NavLink>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="sales">
-                <span class="bi bi-cash-coin-nav-menu" aria-hidden="true"></span> Sales
+                <span class="bi bi-cash-coin-nav-menu" aria-hidden="true"></span> @L["Nav_Sales"]
             </NavLink>
         </div>
 
@@ -115,7 +118,7 @@
         </div>
 
         <div class="nav-item px-3 mt-2">
-            <span class="nav-link text-white-50 small text-uppercase">Accounting · Reports</span>
+            <span class="nav-link text-white-50 small text-uppercase">@L["Nav_Finance"]</span>
         </div>
 
         <div class="nav-item px-3">
@@ -139,12 +142,12 @@
         @if (showDocIntelLink)
         {
             <div class="nav-item px-3 mt-2">
-                <span class="nav-link text-white-50 small text-uppercase">Document Intelligence</span>
+                <span class="nav-link text-white-50 small text-uppercase">@L["Nav_DocIntel"]</span>
             </div>
 
             <div class="nav-item px-3">
                 <NavLink class="nav-link" href="docintel/proposals">
-                    <span class="bi bi-file-earmark-check-nav-menu" aria-hidden="true"></span> Proposal Review
+                    <span class="bi bi-file-earmark-check-nav-menu" aria-hidden="true"></span> @L["Nav_ProposalReview"]
                 </NavLink>
             </div>
         }
@@ -160,12 +163,12 @@
         </div>
 
         <div class="nav-item px-3 mt-2">
-            <span class="nav-link text-white-50 small text-uppercase">Settings</span>
+            <span class="nav-link text-white-50 small text-uppercase">@L["Nav_Settings"]</span>
         </div>
 
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="settings/modules">
-                <span class="bi bi-sliders-nav-menu" aria-hidden="true"></span> Feature Modules
+                <span class="bi bi-sliders-nav-menu" aria-hidden="true"></span> @L["Nav_FeatureModules"]
             </NavLink>
         </div>
 

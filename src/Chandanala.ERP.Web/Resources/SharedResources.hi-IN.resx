@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>चंदनाला ERP</value></data>
+  <data name="PharmacyName" xml:space="preserve"><value>शारदा फार्मेसी</value></data>
+  <data name="Nav_Dashboard" xml:space="preserve"><value>होम</value></data>
+  <data name="Nav_Sales" xml:space="preserve"><value>बिक्री</value></data>
+  <data name="Nav_Purchases" xml:space="preserve"><value>खरीद</value></data>
+  <data name="Nav_Inventory" xml:space="preserve"><value>इन्वेंटरी</value></data>
+  <data name="Nav_Medicines" xml:space="preserve"><value>दवाइयाँ</value></data>
+  <data name="Nav_Finance" xml:space="preserve"><value>खाते और रिपोर्ट</value></data>
+  <data name="Nav_DocIntel" xml:space="preserve"><value>दस्तावेज़ विश्लेषण</value></data>
+  <data name="Nav_ProposalReview" xml:space="preserve"><value>प्रस्ताव समीक्षा</value></data>
+  <data name="Nav_Settings" xml:space="preserve"><value>सेटिंग्स</value></data>
+  <data name="Nav_FeatureModules" xml:space="preserve"><value>फ़ीचर मॉड्यूल</value></data>
+  <data name="Nav_MainNavigation" xml:space="preserve"><value>मुख्य नेविगेशन</value></data>
+  <data name="Nav_ToggleMenu" xml:space="preserve"><value>नेविगेशन मेनू खोलें/बंद करें</value></data>
+  <data name="Lang_Label" xml:space="preserve"><value>भाषा</value></data>
+  <data name="Mode_Elderly" xml:space="preserve"><value>बड़ा फ़ॉन्ट</value></data>
+  <data name="Mode_HighContrast" xml:space="preserve"><value>उच्च कंट्रास्ट</value></data>
+  <data name="Mode_Compact" xml:space="preserve"><value>कॉम्पैक्ट</value></data>
+  <data name="Mode_Comfortable" xml:space="preserve"><value>आरामदायक</value></data>
+</root>
