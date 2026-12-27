@@ -1,4 +1,8 @@
 ﻿@inherits LayoutComponentBase
+@using Chandanala.ERP.Application.Core.ModuleToggles
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Web.Components.Pages.Settings
+@inject IModuleToggleService ModuleToggleService
 
 <div class="top-row ps-3 navbar navbar-dark">
     <div class="container-fluid">
@@ -6,10 +10,10 @@
     </div>
 </div>
 
-<input type="checkbox" title="Navigation menu" class="navbar-toggler" />
+<input type="checkbox" title="Navigation menu" aria-label="Toggle navigation menu" class="navbar-toggler" />
 
 <div class="nav-scrollable" onclick="document.querySelector('.navbar-toggler').click()">
-    <nav class="flex-column">
+    <nav class="flex-column" aria-label="Main navigation">
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
                 <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
@@ -132,15 +136,18 @@
             </NavLink>
         </div>
 
-        <div class="nav-item px-3 mt-2">
-            <span class="nav-link text-white-50 small text-uppercase">Document Intelligence</span>
-        </div>
+        @if (showDocIntelLink)
+        {
+            <div class="nav-item px-3 mt-2">
+                <span class="nav-link text-white-50 small text-uppercase">Document Intelligence</span>
+            </div>
 
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="docintel/proposals">
-                <span class="bi bi-file-earmark-check-nav-menu" aria-hidden="true"></span> Proposal Review
-            </NavLink>
-        </div>
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="docintel/proposals">
+                    <span class="bi bi-file-earmark-check-nav-menu" aria-hidden="true"></span> Proposal Review
+                </NavLink>
+            </div>
+        }
 
         <div class="nav-item px-3 mt-2">
             <span class="nav-link text-white-50 small text-uppercase">Compliance</span>
@@ -152,6 +159,16 @@
             </NavLink>
         </div>
 
+        <div class="nav-item px-3 mt-2">
+            <span class="nav-link text-white-50 small text-uppercase">Settings</span>
+        </div>
+
+        <div class="nav-item px-3">
+            <NavLink class="nav-link" href="settings/modules">
+                <span class="bi bi-sliders-nav-menu" aria-hidden="true"></span> Feature Modules
+            </NavLink>
+        </div>
+
         <div class="nav-item px-3">
             <NavLink class="nav-link" href="users">
                 <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Users
@@ -159,3 +176,14 @@
         </div>
     </nav>
 </div>
+
+@code {
+    private bool showDocIntelLink;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var aiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+        var docIntelEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
+        showDocIntelLink = FeatureToggleCentreState.ShouldShowDocIntelLink(aiEnabled, docIntelEnabled);
+    }
+}
