@@ -16,6 +16,7 @@
 @inject ICoreDbContext CoreDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
+@inject ILogger<Stock> Logger
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h3 class="mb-0">@L["Inv_Title"]</h3>
@@ -311,7 +312,8 @@
         }
         catch (Exception ex)
         {
-            message = $"Failed to load stock data: {ex.Message}";
+            Logger.LogError(ex, "Failed to load stock data.");
+            message = "Failed to load stock data. Please try again or contact support.";
         }
         finally
         {
@@ -411,7 +413,8 @@
         }
         catch (Exception ex)
         {
-            message = $"Error receiving batch: {ex.Message}";
+            Logger.LogError(ex, "Error receiving batch.");
+            message = "Error receiving batch. Please try again or contact support.";
         }
         finally
         {
@@ -481,7 +484,8 @@
         }
         catch (Exception ex)
         {
-            message = $"Error recording adjustment: {ex.Message}";
+            Logger.LogError(ex, "Error recording adjustment.");
+            message = "Error recording adjustment. Please try again or contact support.";
         }
         finally
         {

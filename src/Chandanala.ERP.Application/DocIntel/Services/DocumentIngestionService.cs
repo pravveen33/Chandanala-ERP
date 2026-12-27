@@ -8,21 +8,39 @@ namespace Chandanala.ERP.Application.DocIntel.Services;
 
 public sealed class DocumentIngestionService : IDocumentIngestionService
 {
+    public const long DefaultMaxUploadBytes = 10L * 1024 * 1024;
+    private const int CopyBufferSize = 81920;
+
+    public static readonly IReadOnlySet<string> AllowedContentTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    };
+
     private readonly IDocIntelDbContext _docIntelDb;
     private readonly IDocumentStorageService _storageService;
     private readonly IModuleToggleService _moduleToggleService;
     private readonly TimeProvider _timeProvider;
+    private readonly long _maxUploadBytes;
 
     public DocumentIngestionService(
         IDocIntelDbContext docIntelDb,
         IDocumentStorageService storageService,
         IModuleToggleService moduleToggleService,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        long maxUploadBytes = DefaultMaxUploadBytes)
     {
         _docIntelDb = docIntelDb ?? throw new ArgumentNullException(nameof(docIntelDb));
         _storageService = storageService ?? throw new ArgumentNullException(nameof(storageService));
         _moduleToggleService = moduleToggleService ?? throw new ArgumentNullException(nameof(moduleToggleService));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+
+        if (maxUploadBytes <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxUploadBytes), "maxUploadBytes must be greater than zero.");
+
+        _maxUploadBytes = maxUploadBytes;
     }
 
     public async Task<DocumentIngestionResult> IngestAsync(DocumentIngestionRequest request, CancellationToken ct = default)
@@ -38,16 +56,34 @@ public sealed class DocumentIngestionService : IDocumentIngestionService
         if (string.IsNullOrWhiteSpace(request.ContentType))
             throw new ArgumentException("ContentType is required.", nameof(request));
 
+        var normalizedContentType = request.ContentType.Split(';', 2)[0].Trim();
+        if (!AllowedContentTypes.Contains(normalizedContentType))
+            throw new ArgumentException($"Unsupported content type '{normalizedContentType}'.", nameof(request));
+
         if (string.IsNullOrWhiteSpace(request.UploadedBy))
             throw new ArgumentException("UploadedBy is required.", nameof(request));
 
-        await using var buffer = new MemoryStream();
         if (request.Content.CanSeek)
         {
+            if (request.Content.Length > _maxUploadBytes)
+                throw new InvalidOperationException($"Uploaded document exceeds the maximum allowed size of {_maxUploadBytes} bytes.");
+
             request.Content.Position = 0;
         }
 
-        await request.Content.CopyToAsync(buffer, ct);
+        await using var buffer = new MemoryStream();
+        var chunk = new byte[CopyBufferSize];
+        long totalRead = 0;
+        int bytesRead;
+        while ((bytesRead = await request.Content.ReadAsync(chunk, ct)) > 0)
+        {
+            totalRead += bytesRead;
+            if (totalRead > _maxUploadBytes)
+                throw new InvalidOperationException($"Uploaded document exceeds the maximum allowed size of {_maxUploadBytes} bytes.");
+
+            await buffer.WriteAsync(chunk.AsMemory(0, bytesRead), ct);
+        }
+
         if (buffer.Length == 0)
         {
             throw new InvalidOperationException("Uploaded document stream is empty.");

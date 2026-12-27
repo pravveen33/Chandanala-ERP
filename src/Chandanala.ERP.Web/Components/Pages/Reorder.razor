@@ -13,6 +13,7 @@
 @inject IProcurementDbContext ProcurementDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
+@inject ILogger<Reorder> Logger
 
 <PageTitle>@L["Inv_ReorderTitle"]</PageTitle>
 
@@ -261,7 +262,8 @@ else
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to load reorder list: {ex.Message}";
+            Logger.LogError(ex, "Failed to load reorder list.");
+            errorMessage = "Failed to load reorder list. Please try again or contact support.";
         }
         finally
         {

@@ -71,6 +71,52 @@ public sealed class DocumentIngestionServiceTests
         Assert.Single(db.Documents);
     }
 
+    [Fact]
+    public async Task IngestAsync_RejectsUploadExceedingMaxSizeLimit()
+    {
+        var db = new FakeDocIntelDbContext();
+        var storage = new FakeDocumentStorageService();
+        var service = new DocumentIngestionService(db, storage, new AlwaysEnabledModuleToggleService(), new FixedDocIntelTimeProvider(FixedNow));
+
+        var oversized = new byte[DocumentIngestionService.DefaultMaxUploadBytes + 1];
+        await using var stream = new MemoryStream(oversized);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.IngestAsync(new DocumentIngestionRequest(
+                Content: stream,
+                OriginalFileName: "huge.pdf",
+                ContentType: "application/pdf",
+                DocumentType: DocumentType.ExpenseBill,
+                UploadedBy: "Pharmacist")));
+
+        Assert.Equal(0, storage.SaveCalls);
+        Assert.Empty(db.Documents);
+    }
+
+    [Theory]
+    [InlineData("application/x-msdownload")]
+    [InlineData("text/html")]
+    public async Task IngestAsync_RejectsDisallowedContentTypes(string contentType)
+    {
+        var db = new FakeDocIntelDbContext();
+        var storage = new FakeDocumentStorageService();
+        var service = new DocumentIngestionService(db, storage, new AlwaysEnabledModuleToggleService(), new FixedDocIntelTimeProvider(FixedNow));
+
+        var bytes = Encoding.UTF8.GetBytes("not-a-document");
+        await using var stream = new MemoryStream(bytes);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.IngestAsync(new DocumentIngestionRequest(
+                Content: stream,
+                OriginalFileName: "payload.bin",
+                ContentType: contentType,
+                DocumentType: DocumentType.ExpenseBill,
+                UploadedBy: "Pharmacist")));
+
+        Assert.Equal(0, storage.SaveCalls);
+        Assert.Empty(db.Documents);
+    }
+
     private sealed class AlwaysEnabledModuleToggleService : IModuleToggleService
     {
         public Task<bool> IsEnabledAsync(string moduleKey, CancellationToken ct = default) => Task.FromResult(true);

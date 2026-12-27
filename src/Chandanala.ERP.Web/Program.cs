@@ -1,13 +1,16 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Threading.RateLimiting;
 using Chandanala.ERP.Infrastructure;
 using Chandanala.ERP.Web.Auth;
 using Chandanala.ERP.Web.Localization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.RateLimiting;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Compliance;
@@ -103,6 +106,39 @@ builder.Services.AddScoped<IMedicineKnowledgeRepository, MedicineKnowledgeReposi
 // ======================================================
 // Razor Components
 // ======================================================
+const long MaxRequestBodyBytes = 15L * 1024 * 1024;
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = MaxRequestBodyBytes;
+});
+builder.Services.Configure<FormOptions>(options =>
+{
+    options.MultipartBodyLengthLimit = MaxRequestBodyBytes;
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("auth-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+    options.AddPolicy("culture-set", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
@@ -151,6 +187,7 @@ var localizationOptions = new RequestLocalizationOptions
 localizationOptions.RequestCultureProviders.Insert(0, new CookieRequestCultureProvider());
 app.UseRequestLocalization(localizationOptions);
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -233,7 +270,7 @@ app.MapPost("/auth/login", async (
     {
         return Results.LocalRedirect("/login?error=1");
     }
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("auth-login");
 app.MapPost("/auth/logout", async (HttpContext httpContext, IAntiforgery antiforgery) =>
 {
     try
@@ -273,7 +310,7 @@ app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext ht
         });
 
     return Results.LocalRedirect(redirectUri!);
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("culture-set");
 app.MapGet("/health", () => Results.Ok(new { status = "Healthy" })).AllowAnonymous();
 
 app.MapStaticAssets();
