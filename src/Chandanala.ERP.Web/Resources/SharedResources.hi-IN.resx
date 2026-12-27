@@ -31,4 +31,60 @@
   <data name="Mode_HighContrast" xml:space="preserve"><value>उच्च कंट्रास्ट</value></data>
   <data name="Mode_Compact" xml:space="preserve"><value>कॉम्पैक्ट</value></data>
   <data name="Mode_Comfortable" xml:space="preserve"><value>आरामदायक</value></data>
+  <data name="Inv_Title" xml:space="preserve"><value>स्टॉक और बैच लेजर</value></data>
+  <data name="Inv_ReorderList" xml:space="preserve"><value>रीऑर्डर सूची</value></data>
+  <data name="Inv_Close" xml:space="preserve"><value>बंद करें</value></data>
+  <data name="Inv_ReceiveStockTitle" xml:space="preserve"><value>स्टॉक प्राप्ति (नया बैच)</value></data>
+  <data name="Inv_Medicine" xml:space="preserve"><value>दवाई</value></data>
+  <data name="Inv_MedicineRequired" xml:space="preserve"><value>दवाई *</value></data>
+  <data name="Inv_SelectMedicine" xml:space="preserve"><value>-- दवाई चुनें --</value></data>
+  <data name="Inv_Batch" xml:space="preserve"><value>बैच</value></data>
+  <data name="Inv_BatchNo" xml:space="preserve"><value>बैच संख्या</value></data>
+  <data name="Inv_BatchNoRequired" xml:space="preserve"><value>बैच संख्या *</value></data>
+  <data name="Inv_SelectBatch" xml:space="preserve"><value>-- बैच चुनें --</value></data>
+  <data name="Inv_Expiry" xml:space="preserve"><value>समाप्ति</value></data>
+  <data name="Inv_ExpiryDateRequired" xml:space="preserve"><value>समाप्ति तिथि *</value></data>
+  <data name="Inv_MfgDate" xml:space="preserve"><value>निर्माण तिथि</value></data>
+  <data name="Inv_QtyReceived" xml:space="preserve"><value>प्राप्त मात्रा</value></data>
+  <data name="Inv_QtyReceivedRequired" xml:space="preserve"><value>प्राप्त मात्रा *</value></data>
+  <data name="Inv_QtyAvailable" xml:space="preserve"><value>उपलब्ध मात्रा</value></data>
+  <data name="Inv_PurchaseRate" xml:space="preserve"><value>खरीद दर</value></data>
+  <data name="Inv_Remarks" xml:space="preserve"><value>टिप्पणी</value></data>
+  <data name="Inv_ReceiveRemarksPlaceholder" xml:space="preserve"><value>उदा. प्रारंभिक स्टॉक, खरीद मॉड्यूल लंबित होने पर मैन्युअल प्रविष्टि</value></data>
+  <data name="Inv_Saving" xml:space="preserve"><value>सहेजा जा रहा है...</value></data>
+  <data name="Inv_ReceiveBatch" xml:space="preserve"><value>बैच प्राप्त करें</value></data>
+  <data name="Inv_AdjustBatchTitle" xml:space="preserve"><value>मौजूदा बैच समायोजित करें</value></data>
+  <data name="Inv_Type" xml:space="preserve"><value>प्रकार</value></data>
+  <data name="Inv_AdjCountCorrection" xml:space="preserve"><value>समायोजन (गिनती सुधार)</value></data>
+  <data name="Inv_AdjWriteOff" xml:space="preserve"><value>राइट-ऑफ़ (समाप्त/क्षतिग्रस्त)</value></data>
+  <data name="Inv_AdjReturnIn" xml:space="preserve"><value>वापसी आवक (ग्राहक वापसी)</value></data>
+  <data name="Inv_AdjReturnOut" xml:space="preserve"><value>वापसी जावक (आपूर्तिकर्ता को)</value></data>
+  <data name="Inv_QtyChangeRequired" xml:space="preserve"><value>मात्रा परिवर्तन *</value></data>
+  <data name="Inv_QtyChangePlaceholder" xml:space="preserve"><value>जोड़ने के लिए धनात्मक, घटाने के लिए ऋणात्मक</value></data>
+  <data name="Inv_ReasonRemarksRequired" xml:space="preserve"><value>कारण / टिप्पणी *</value></data>
+  <data name="Inv_ReasonRemarksPlaceholder" xml:space="preserve"><value>आवश्यक — यह परिवर्तन क्यों हुआ, स्पष्ट करें</value></data>
+  <data name="Inv_RecordAdjustment" xml:space="preserve"><value>समायोजन दर्ज करें</value></data>
+  <data name="Inv_BatchListTitle" xml:space="preserve"><value>बैच सूची — FEFO क्रम</value></data>
+  <data name="Inv_TotalSuffix" xml:space="preserve"><value>कुल</value></data>
+  <data name="Inv_SearchPlaceholder" xml:space="preserve"><value>दवाई या बैच संख्या खोजें...</value></data>
+  <data name="Inv_FilterAll" xml:space="preserve"><value>सभी</value></data>
+  <data name="Inv_LowStock" xml:space="preserve"><value>कम स्टॉक</value></data>
+  <data name="Inv_NearExpiry" xml:space="preserve"><value>शीघ्र समाप्त होने वाले</value></data>
+  <data name="Inv_Expired" xml:space="preserve"><value>समाप्त</value></data>
+  <data name="Inv_OutOfStock" xml:space="preserve"><value>स्टॉक समाप्त</value></data>
+  <data name="Inv_StatusOk" xml:space="preserve"><value>ठीक</value></data>
+  <data name="Inv_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Inv_Empty" xml:space="preserve"><value>कोई बैच नहीं मिला।</value></data>
+  <data name="Inv_ReorderTitle" xml:space="preserve"><value>कम स्टॉक रीऑर्डर सूची</value></data>
+  <data name="Inv_AllSuppliers" xml:space="preserve"><value>सभी आपूर्तिकर्ता</value></data>
+  <data name="Inv_PrintReorderSheet" xml:space="preserve"><value>रीऑर्डर शीट प्रिंट करें</value></data>
+  <data name="Inv_MedicinesToReorder" xml:space="preserve"><value>रीऑर्डर करने वाली दवाइयाँ</value></data>
+  <data name="Inv_SuppliersAffected" xml:space="preserve"><value>प्रभावित आपूर्तिकर्ता</value></data>
+  <data name="Inv_AllAboveThreshold" xml:space="preserve"><value>सभी सक्रिय दवाइयाँ अपने रीऑर्डर / न्यूनतम स्टॉक स्तर से ऊपर हैं।</value></data>
+  <data name="Inv_ItemsSuffix" xml:space="preserve"><value>आइटम</value></data>
+  <data name="Inv_CurrentStockBaseUnits" xml:space="preserve"><value>वर्तमान स्टॉक (मूल इकाइयाँ)</value></data>
+  <data name="Inv_MinReorderMax" xml:space="preserve"><value>न्यूनतम / रीऑर्डर / अधिकतम</value></data>
+  <data name="Inv_SuggestedQty" xml:space="preserve"><value>सुझाई गई मात्रा</value></data>
+  <data name="Inv_LastPurchaseDate" xml:space="preserve"><value>अंतिम खरीद तिथि</value></data>
+  <data name="Inv_Never" xml:space="preserve"><value>कभी नहीं</value></data>
 </root>
