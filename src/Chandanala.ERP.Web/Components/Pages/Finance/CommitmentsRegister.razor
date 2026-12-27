@@ -3,12 +3,16 @@
 
 @using System.Globalization
 @using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Domain.Finance.Entities
 @using Chandanala.ERP.Domain.Finance.Enums
+@using Chandanala.ERP.Domain.Finance.Services
+@using Chandanala.ERP.Web
 
 @inject IFinanceDbContext FinanceDb
 @inject TimeProvider TimeProvider
+@inject IStringLocalizer<SharedResources> L
 
 <PageTitle>Commitments Register — Shaarada Pharmacy</PageTitle>
 
@@ -19,10 +23,23 @@
             Complete register with instalment schedules and payment evidence verification (No Evidence = No Completion)
         </div>
     </div>
-    <a href="/accounting/commitments" class="btn btn-outline-secondary">
-        Back to Dashboard
-    </a>
+    <div class="d-flex gap-2">
+        <button type="button" class="btn text-white" style="background-color: #1E7E5C;" @onclick="OpenAddLoanModal">
+            + @L["Loan_AddLoan"]
+        </button>
+        <a href="/accounting/commitments" class="btn btn-outline-secondary">
+            Back to Dashboard
+        </a>
+    </div>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(saveMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+        @saveMessage
+        <button type="button" class="btn-close" @onclick="() => saveMessage = null" aria-label="Close"></button>
+    </div>
+}
 
 @if (!string.IsNullOrWhiteSpace(errorMessage))
 {
@@ -35,9 +52,58 @@ else if (isLoading)
 else
 {
     <div class="card shadow-sm mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+            <span class="fw-semibold" style="color: #0B4F6C;">@L["Loan_SectionTitle"]</span>
+            <span class="text-muted small">@L["Loan_PersonalExcludedNote"]</span>
+        </div>
+        <div class="card-body py-3">
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <div class="border rounded p-3 h-100" style="border-left: 4px solid #0B4F6C !important;">
+                        <div class="small fw-semibold mb-2" style="color: #0B4F6C;">@L["Loan_BusinessLoans"]</div>
+                        <div class="row g-2 text-center">
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_ActiveLoans"]</div>
+                                <div class="fs-5 fw-bold" style="color: #0B4F6C;">@loanRollup.Business.ActiveCount</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_TotalOutstanding"]</div>
+                                <div class="fs-6 fw-bold" style="color: #0B4F6C;">@FormatInr(loanRollup.Business.TotalOutstanding)</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_MonthlyEmiTotal"]</div>
+                                <div class="fs-6 fw-bold" style="color: #1E7E5C;">@FormatInr(loanRollup.Business.MonthlyEmiTotal)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <div class="border rounded p-3 h-100" style="border-left: 4px solid #6c757d !important;">
+                        <div class="small fw-semibold mb-2 text-secondary">@L["Loan_PersonalLoans"]</div>
+                        <div class="row g-2 text-center">
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_ActiveLoans"]</div>
+                                <div class="fs-5 fw-bold text-secondary">@loanRollup.Personal.ActiveCount</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_TotalOutstanding"]</div>
+                                <div class="fs-6 fw-bold text-secondary">@FormatInr(loanRollup.Personal.TotalOutstanding)</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="text-muted" style="font-size: 0.75rem;">@L["Loan_MonthlyEmiTotal"]</div>
+                                <div class="fs-6 fw-bold text-secondary">@FormatInr(loanRollup.Personal.MonthlyEmiTotal)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-12 col-md-3">
+                <div class="col-12 col-md-2">
                     <label class="form-label small fw-semibold mb-1">Commitment Type</label>
                     <select class="form-select form-select-sm" @bind="selectedTypeFilter">
                         <option value="">All Types</option>
@@ -49,16 +115,27 @@ else
                 </div>
 
                 <div class="col-6 col-md-2">
-                    <label class="form-label small fw-semibold mb-1">Scope</label>
-                    <select class="form-select form-select-sm" @bind="selectedScopeFilter">
-                        <option value="">All</option>
-                        <option value="@OwnershipScope.Business">Business</option>
-                        <option value="@OwnershipScope.Personal">Personal</option>
+                    <label class="form-label small fw-semibold mb-1">@L["Loan_LoanType"]</label>
+                    <select class="form-select form-select-sm" @bind="selectedLoanTypeFilter">
+                        <option value="">@L["Loan_AllLoanTypes"]</option>
+                        @foreach (var loanType in Enum.GetValues<LoanType>())
+                        {
+                            <option value="@loanType">@FormatLoanType(loanType)</option>
+                        }
                     </select>
                 </div>
 
                 <div class="col-6 col-md-2">
-                    <label class="form-label small fw-semibold mb-1">Status</label>
+                    <label class="form-label small fw-semibold mb-1">@L["Loan_Scope"]</label>
+                    <select class="form-select form-select-sm" @bind="selectedScopeFilter">
+                        <option value="">All</option>
+                        <option value="@OwnershipScope.Business">@L["Loan_ScopeBusiness"]</option>
+                        <option value="@OwnershipScope.Personal">@L["Loan_ScopePersonal"]</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1">@L["Loan_Status"]</label>
                     <select class="form-select form-select-sm" @bind="selectedStatusFilter">
                         <option value="">All Statuses</option>
                         @foreach (var status in Enum.GetValues<CommitmentStatus>())
@@ -68,7 +145,7 @@ else
                     </select>
                 </div>
 
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-3">
                     <label class="form-label small fw-semibold mb-1">Search</label>
                     <input type="text" class="form-control form-control-sm"
                            @bind="searchText" @bind:event="oninput"
@@ -145,12 +222,12 @@ else
                                 <th>Code</th>
                                 <th>Name</th>
                                 <th>Type</th>
-                                <th>Scope</th>
+                                <th>@L["Loan_Scope"]</th>
                                 <th>Ref No.</th>
-                                <th class="text-end">Instalment ₹</th>
+                                <th class="text-end">Instalment / EMI ₹</th>
                                 <th>Next Due</th>
-                                <th class="text-end">Pending ₹</th>
-                                <th>Status</th>
+                                <th class="text-end">Pending / Outst. ₹</th>
+                                <th>@L["Loan_Status"]</th>
                                 <th class="text-end">Details</th>
                             </tr>
                         </thead>
@@ -158,25 +235,48 @@ else
                             @foreach (var row in filteredRows)
                             {
                                 var isExpanded = expandedCommitmentId == row.Commitment.Id;
+                                var isLoan = row.Commitment.CommitmentType == CommitmentType.Loan;
+                                var displayRef = isLoan
+                                    ? LoanLedgerCalculator.MaskReferenceNumber(row.Commitment.ReferenceNumber)
+                                    : (row.Commitment.ReferenceNumber ?? "-");
+                                var displayPending = isLoan
+                                    ? (row.Commitment.OutstandingBalance ?? row.TotalPending)
+                                    : row.TotalPending;
                                 <tr>
                                     <td class="fw-semibold">@row.Commitment.CommitmentCode</td>
                                     <td>@row.Commitment.Name</td>
-                                    <td>@FormatCommitmentType(row.Commitment.CommitmentType)</td>
+                                    <td>
+                                        @if (isLoan && row.Commitment.LoanType.HasValue)
+                                        {
+                                            <span>@FormatLoanType(row.Commitment.LoanType.Value)</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@FormatCommitmentType(row.Commitment.CommitmentType)</span>
+                                        }
+                                    </td>
                                     <td>
                                         <span class="badge @(row.Commitment.OwnershipScope == OwnershipScope.Business ? "bg-primary" : "bg-secondary")">
                                             @row.Commitment.OwnershipScope
                                         </span>
                                     </td>
-                                    <td>@(row.Commitment.ReferenceNumber ?? "-")</td>
+                                    <td>@displayRef</td>
                                     <td class="text-end">@FormatInr(row.Commitment.InstalmentAmount)</td>
-                                    <td>@(row.NextDueDate?.ToString("dd MMM yyyy") ?? "-")</td>
-                                    <td class="text-end fw-semibold">@FormatInr(row.TotalPending)</td>
+                                    <td>@(row.NextDueDate?.ToString("dd MMM yyyy") ?? (isLoan && row.Commitment.DueDayOfMonth.HasValue ? $"Day {row.Commitment.DueDayOfMonth}" : "-"))</td>
+                                    <td class="text-end fw-semibold">@FormatInr(displayPending)</td>
                                     <td>
                                         <span class="badge @GetCommitmentBadgeClass(row.Commitment.Status)">
                                             @row.Commitment.Status
                                         </span>
                                     </td>
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        @if (isLoan)
+                                        {
+                                            <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                                    @onclick="() => OpenEditLoanModal(row.Commitment)">
+                                                @L["Loan_Edit"]
+                                            </button>
+                                        }
                                         <button type="button" class="btn btn-sm btn-outline-primary"
                                                 @onclick="() => ToggleExpand(row.Commitment.Id)">
                                             @(isExpanded ? "Hide" : "Schedule")
@@ -188,6 +288,17 @@ else
                                 {
                                     <tr class="table-light">
                                         <td colspan="10" class="p-3">
+                                            @if (isLoan)
+                                            {
+                                                <div class="row g-2 small mb-3 bg-white border rounded p-2">
+                                                    <div class="col-6 col-md-3"><strong>@L["Loan_AccountRef"]:</strong> @(row.Commitment.ReferenceNumber ?? "-")</div>
+                                                    <div class="col-6 col-md-3"><strong>@L["Loan_SanctionedPrincipal"]:</strong> @FormatInr(row.Commitment.TotalValue)</div>
+                                                    <div class="col-6 col-md-2"><strong>@L["Loan_InterestRate"]:</strong> @(row.Commitment.InterestRatePercent?.ToString("0.###") ?? "-")%</div>
+                                                    <div class="col-6 col-md-2"><strong>@L["Loan_TenureMonths"]:</strong> @(row.Commitment.TotalInstalments?.ToString() ?? "-")</div>
+                                                    <div class="col-6 col-md-2"><strong>@L["Loan_MaturityDate"]:</strong> @(row.Commitment.MaturityDate?.ToString("dd MMM yyyy") ?? "-")</div>
+                                                </div>
+                                            }
+
                                             <div class="mb-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
                                                 <span class="fw-semibold" style="color: #0B4F6C;">
                                                     Instalment Schedule &amp; Payment Evidence — @row.Commitment.CommitmentCode
@@ -297,11 +408,124 @@ else
     }
 }
 
+@if (showLoanModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.45);" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h5 class="modal-title" style="color: #0B4F6C;">
+                        @(editingLoanId.HasValue ? L["Loan_EditLoan"] : L["Loan_AddLoan"])
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseLoanModal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(modalError))
+                    {
+                        <div class="alert alert-danger py-2 small">@modalError</div>
+                    }
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_LoanType"]</label>
+                            <select class="form-select form-select-sm" value="@loanForm.LoanType" @onchange="OnLoanTypeChanged">
+                                @foreach (var lt in Enum.GetValues<LoanType>())
+                                {
+                                    <option value="@lt">@FormatLoanType(lt)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_Scope"]</label>
+                            <select class="form-select form-select-sm" @bind="loanForm.OwnershipScope">
+                                <option value="@OwnershipScope.Business">@L["Loan_ScopeBusiness"]</option>
+                                <option value="@OwnershipScope.Personal">@L["Loan_ScopePersonal"]</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_LenderName"]</label>
+                            <input type="text" class="form-control form-control-sm" @bind="loanForm.LenderName" maxlength="200" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_AccountRef"]</label>
+                            <input type="text" class="form-control form-control-sm" @bind="loanForm.ReferenceNumber" maxlength="100" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_SanctionedPrincipal"]</label>
+                            <input type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="loanForm.SanctionedPrincipal" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_OutstandingBalance"]</label>
+                            <input type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="loanForm.OutstandingBalance" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_InterestRate"]</label>
+                            <input type="number" step="0.01" min="0" max="100" class="form-control form-control-sm" @bind="loanForm.InterestRatePercent" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_TenureMonths"]</label>
+                            <input type="number" min="1" class="form-control form-control-sm" @bind="loanForm.TenureMonths" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_EmiAmount"]</label>
+                            <input type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="loanForm.EmiAmount" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_DueDay"]</label>
+                            <input type="number" min="1" max="31" class="form-control form-control-sm" @bind="loanForm.DueDayOfMonth" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_StartDate"]</label>
+                            <input type="date" class="form-control form-control-sm" @bind="loanForm.StartDate" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_MaturityDate"]</label>
+                            <input type="date" class="form-control form-control-sm" @bind="loanForm.MaturityDate" />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_Status"]</label>
+                            <select class="form-select form-select-sm" @bind="loanForm.Status">
+                                <option value="@CommitmentStatus.Active">Active</option>
+                                <option value="@CommitmentStatus.Paused">Paused</option>
+                                <option value="@CommitmentStatus.Closed">Closed</option>
+                            </select>
+                        </div>
+                        @if (!editingLoanId.HasValue && accounts.Count > 0)
+                        {
+                            <div class="col-12">
+                                <label class="form-label small fw-semibold mb-1">@L["Loan_LinkedAccount"]</label>
+                                <select class="form-select form-select-sm" @bind="loanForm.LinkedAccountId">
+                                    @foreach (var acct in accounts)
+                                    {
+                                        <option value="@acct.Id">@acct.Code — @acct.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold mb-1">@L["Loan_Remarks"]</label>
+                            <input type="text" class="form-control form-control-sm" @bind="loanForm.Remarks" maxlength="500" />
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CloseLoanModal" disabled="@isSavingLoan">
+                        @L["Loan_Cancel"]
+                    </button>
+                    <button type="button" class="btn btn-sm text-white" style="background-color: #1E7E5C;" @onclick="SaveLoanAsync" disabled="@isSavingLoan">
+                        @L["Loan_Save"]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
 
     private static readonly IReadOnlyList<CommitmentType> OrderedCommitmentTypes =
     [
+        CommitmentType.Loan,
         CommitmentType.Chit,
         CommitmentType.Sagam,
         CommitmentType.Corporation,
@@ -321,19 +545,31 @@ else
 
     private bool isLoading = true;
     private string? errorMessage;
+    private string? saveMessage;
     private DateOnly todayDate;
 
     private string selectedTypeFilter = string.Empty;
+    private string selectedLoanTypeFilter = string.Empty;
     private string selectedScopeFilter = string.Empty;
     private string selectedStatusFilter = string.Empty;
     private string searchText = string.Empty;
     private Guid? expandedCommitmentId;
 
+    private bool showLoanModal;
+    private bool isSavingLoan;
+    private Guid? editingLoanId;
+    private string? modalError;
+    private LoanFormModel loanForm = new();
+
+    private List<ChartOfAccount> accounts = [];
     private List<CommitmentRegisterRow> allRows = [];
+    private LoanLedgerRollup loanRollup = new(new(0, 0m, 0m), new(0, 0m, 0m));
 
     private List<CommitmentRegisterRow> filteredRows => allRows
         .Where(r => string.IsNullOrEmpty(selectedTypeFilter)
             || (Enum.TryParse<CommitmentType>(selectedTypeFilter, out var typeFilter) && r.Commitment.CommitmentType == typeFilter))
+        .Where(r => string.IsNullOrEmpty(selectedLoanTypeFilter)
+            || (Enum.TryParse<LoanType>(selectedLoanTypeFilter, out var loanTypeFilter) && r.Commitment.LoanType == loanTypeFilter))
         .Where(r => string.IsNullOrEmpty(selectedScopeFilter)
             || (Enum.TryParse<OwnershipScope>(selectedScopeFilter, out var scopeFilter) && r.Commitment.OwnershipScope == scopeFilter))
         .Where(r => string.IsNullOrEmpty(selectedStatusFilter)
@@ -346,14 +582,27 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        todayDate = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+        await LoadRegisterAsync();
+    }
+
+    private async Task LoadRegisterAsync()
+    {
         try
         {
-            todayDate = DateOnly.FromDateTime(TimeProvider.GetLocalNow().DateTime);
+            errorMessage = null;
+
+            accounts = await FinanceDb.ChartOfAccounts
+                .AsNoTracking()
+                .OrderBy(a => a.Code)
+                .ToListAsync();
 
             var commitments = await FinanceDb.FinancialCommitments
                 .AsNoTracking()
                 .OrderBy(c => c.CommitmentCode)
                 .ToListAsync();
+
+            loanRollup = LoanLedgerCalculator.CalculateRollup(commitments);
 
             var instalments = await FinanceDb.CommitmentInstalments
                 .AsNoTracking()
@@ -408,6 +657,162 @@ else
         }
     }
 
+    private void OpenAddLoanModal()
+    {
+        editingLoanId = null;
+        modalError = null;
+        var defaultAccountId = accounts.FirstOrDefault(a => a.AccountType == AccountType.Liability)?.Id
+                               ?? accounts.FirstOrDefault()?.Id
+                               ?? Guid.Empty;
+
+        loanForm = new LoanFormModel
+        {
+            LoanType = LoanType.BusinessLoan,
+            OwnershipScope = LoanLedgerCalculator.DefaultScopeFor(LoanType.BusinessLoan),
+            StartDate = todayDate,
+            Status = CommitmentStatus.Active,
+            LinkedAccountId = defaultAccountId
+        };
+        showLoanModal = true;
+    }
+
+    private void OpenEditLoanModal(FinancialCommitment loan)
+    {
+        editingLoanId = loan.Id;
+        modalError = null;
+        loanForm = new LoanFormModel
+        {
+            LoanType = loan.LoanType ?? LoanType.BusinessLoan,
+            OwnershipScope = loan.OwnershipScope,
+            LenderName = loan.Name,
+            ReferenceNumber = loan.ReferenceNumber,
+            SanctionedPrincipal = loan.TotalValue,
+            OutstandingBalance = loan.OutstandingBalance ?? loan.TotalValue,
+            InterestRatePercent = loan.InterestRatePercent,
+            TenureMonths = loan.TotalInstalments,
+            EmiAmount = loan.InstalmentAmount,
+            DueDayOfMonth = loan.DueDayOfMonth,
+            StartDate = loan.StartDate,
+            MaturityDate = loan.MaturityDate,
+            Status = loan.Status,
+            LinkedAccountId = loan.LinkedAccountId,
+            Remarks = loan.Remarks
+        };
+        showLoanModal = true;
+    }
+
+    private void CloseLoanModal()
+    {
+        showLoanModal = false;
+        editingLoanId = null;
+        modalError = null;
+    }
+
+    private void OnLoanTypeChanged(ChangeEventArgs e)
+    {
+        if (Enum.TryParse<LoanType>(e.Value?.ToString(), out var parsed))
+        {
+            loanForm.LoanType = parsed;
+            if (!editingLoanId.HasValue)
+            {
+                loanForm.OwnershipScope = LoanLedgerCalculator.DefaultScopeFor(parsed);
+            }
+        }
+    }
+
+    private async Task SaveLoanAsync()
+    {
+        modalError = null;
+        saveMessage = null;
+
+        if (string.IsNullOrWhiteSpace(loanForm.LenderName))
+        {
+            modalError = $"{L["Loan_LenderName"]} is required.";
+            return;
+        }
+
+        isSavingLoan = true;
+        try
+        {
+            if (editingLoanId.HasValue)
+            {
+                var entity = await FinanceDb.FinancialCommitments
+                    .FirstOrDefaultAsync(c => c.Id == editingLoanId.Value);
+
+                if (entity is null)
+                {
+                    modalError = L["Loan_SaveError"];
+                    return;
+                }
+
+                entity.UpdateLoan(
+                    loanForm.LoanType,
+                    loanForm.OwnershipScope,
+                    loanForm.LenderName,
+                    loanForm.ReferenceNumber,
+                    loanForm.SanctionedPrincipal,
+                    loanForm.InterestRatePercent,
+                    loanForm.TenureMonths,
+                    loanForm.EmiAmount,
+                    loanForm.DueDayOfMonth,
+                    loanForm.OutstandingBalance,
+                    loanForm.StartDate,
+                    loanForm.MaturityDate,
+                    loanForm.Status,
+                    loanForm.Remarks);
+            }
+            else
+            {
+                if (loanForm.LinkedAccountId == Guid.Empty)
+                {
+                    modalError = $"{L["Loan_LinkedAccount"]} is required.";
+                    return;
+                }
+
+                var code = $"LOAN-{todayDate:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}";
+                var entity = FinancialCommitment.Create(
+                    commitmentCode: code,
+                    commitmentType: CommitmentType.Loan,
+                    ownershipScope: loanForm.OwnershipScope,
+                    name: loanForm.LenderName,
+                    totalValue: loanForm.SanctionedPrincipal,
+                    instalmentAmount: loanForm.EmiAmount,
+                    startDate: loanForm.StartDate,
+                    linkedAccountId: loanForm.LinkedAccountId,
+                    referenceNumber: loanForm.ReferenceNumber,
+                    totalInstalments: loanForm.TenureMonths,
+                    maturityDate: loanForm.MaturityDate,
+                    remarks: loanForm.Remarks);
+
+                entity.ConfigureLoanTerms(
+                    loanForm.LoanType,
+                    loanForm.InterestRatePercent,
+                    loanForm.DueDayOfMonth,
+                    loanForm.OutstandingBalance ?? loanForm.SanctionedPrincipal);
+
+                FinanceDb.FinancialCommitments.Add(entity);
+            }
+
+            await FinanceDb.SaveChangesAsync();
+            showLoanModal = false;
+            editingLoanId = null;
+            saveMessage = L["Loan_SavedSuccess"];
+            await LoadRegisterAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException)
+        {
+            modalError = ex.Message;
+        }
+        catch
+        {
+            modalError = L["Loan_SaveError"];
+        }
+        finally
+        {
+            isSavingLoan = false;
+        }
+    }
+
     private void ToggleExpand(Guid commitmentId)
     {
         expandedCommitmentId = expandedCommitmentId == commitmentId ? null : commitmentId;
@@ -416,6 +821,7 @@ else
     private void ClearFilters()
     {
         selectedTypeFilter = string.Empty;
+        selectedLoanTypeFilter = string.Empty;
         selectedScopeFilter = string.Empty;
         selectedStatusFilter = string.Empty;
         searchText = string.Empty;
@@ -438,6 +844,7 @@ else
 
     private static string FormatCommitmentType(CommitmentType type) => type switch
     {
+        CommitmentType.Loan => "Loan",
         CommitmentType.Chit => "Chits",
         CommitmentType.Sagam => "Sangam",
         CommitmentType.Corporation => "Corporation",
@@ -455,6 +862,19 @@ else
         _ => "Other"
     };
 
+    private static string FormatLoanType(LoanType type) => type switch
+    {
+        LoanType.BusinessLoan => "Business Loan",
+        LoanType.Overdraft => "Overdraft",
+        LoanType.PersonalLoan => "Personal Loan",
+        LoanType.BikeLoan => "Bike Loan",
+        LoanType.CarLoan => "Car Loan",
+        LoanType.HousingLoan => "Housing Loan",
+        LoanType.GoldLoan => "Gold Loan",
+        LoanType.EquipmentLoan => "Equipment Loan",
+        _ => "Other"
+    };
+
     private static string FormatInstalmentStatus(InstalmentStatus status) => status switch
     {
         InstalmentStatus.PartPaid => "Part Paid",
@@ -464,6 +884,7 @@ else
     private static string GetCommitmentBadgeClass(CommitmentStatus status) => status switch
     {
         CommitmentStatus.Active => "bg-primary",
+        CommitmentStatus.Paused => "bg-warning text-dark",
         CommitmentStatus.Matured => "bg-info text-dark",
         CommitmentStatus.Settled => "bg-success",
         CommitmentStatus.Closed => "bg-secondary",
@@ -482,6 +903,25 @@ else
 
     private static string FormatInr(decimal amount) =>
         string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private sealed class LoanFormModel
+    {
+        public LoanType LoanType { get; set; } = LoanType.BusinessLoan;
+        public OwnershipScope OwnershipScope { get; set; } = OwnershipScope.Business;
+        public string LenderName { get; set; } = string.Empty;
+        public string? ReferenceNumber { get; set; }
+        public decimal SanctionedPrincipal { get; set; }
+        public decimal? OutstandingBalance { get; set; }
+        public decimal? InterestRatePercent { get; set; }
+        public int? TenureMonths { get; set; }
+        public decimal EmiAmount { get; set; }
+        public int? DueDayOfMonth { get; set; }
+        public DateOnly StartDate { get; set; }
+        public DateOnly? MaturityDate { get; set; }
+        public CommitmentStatus Status { get; set; } = CommitmentStatus.Active;
+        public Guid LinkedAccountId { get; set; }
+        public string? Remarks { get; set; }
+    }
 
     private sealed record InstalmentWithPayments(
         CommitmentInstalment Instalment,

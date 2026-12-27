@@ -257,4 +257,36 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>ఈ నెలలో పూర్తయిన అమ్మకాలు ఏవీ లేవు.</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>తెలియదు</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>డ్యాష్‌బోర్డ్ వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
+  <data name="Loan_SectionTitle" xml:space="preserve"><value>రుణాల ఖాతా సారాంశం</value></data>
+  <data name="Loan_AddLoan" xml:space="preserve"><value>రుణం జోడించండి</value></data>
+  <data name="Loan_EditLoan" xml:space="preserve"><value>రుణం సవరించండి</value></data>
+  <data name="Loan_LoanType" xml:space="preserve"><value>రుణ రకం</value></data>
+  <data name="Loan_AllLoanTypes" xml:space="preserve"><value>అన్ని రుణ రకాలు</value></data>
+  <data name="Loan_Scope" xml:space="preserve"><value>పరిధి</value></data>
+  <data name="Loan_ScopeBusiness" xml:space="preserve"><value>వ్యాపారం</value></data>
+  <data name="Loan_ScopePersonal" xml:space="preserve"><value>వ్యక్తిగతం</value></data>
+  <data name="Loan_ActiveLoans" xml:space="preserve"><value>యాక్టివ్ రుణాలు</value></data>
+  <data name="Loan_TotalOutstanding" xml:space="preserve"><value>మొత్తం బకాయి</value></data>
+  <data name="Loan_MonthlyEmiTotal" xml:space="preserve"><value>నెలవారీ EMI మొత్తం</value></data>
+  <data name="Loan_BusinessLoans" xml:space="preserve"><value>వ్యాపార రుణాలు</value></data>
+  <data name="Loan_PersonalLoans" xml:space="preserve"><value>వ్యక్తిగత రుణాలు</value></data>
+  <data name="Loan_PersonalExcludedNote" xml:space="preserve"><value>వ్యక్తిగత రుణాలు (పర్సనల్, బైక్, కారు, హౌసింగ్) వ్యాపార P&amp;L నుండి మినహాయించబడ్డాయి.</value></data>
+  <data name="Loan_LenderName" xml:space="preserve"><value>రుణదాత పేరు</value></data>
+  <data name="Loan_AccountRef" xml:space="preserve"><value>ఖాతా / రిఫరెన్స్ నెం.</value></data>
+  <data name="Loan_SanctionedPrincipal" xml:space="preserve"><value>మంజూరు మొత్తం (₹)</value></data>
+  <data name="Loan_InterestRate" xml:space="preserve"><value>వడ్డీ రేటు (% వార్షికం)</value></data>
+  <data name="Loan_TenureMonths" xml:space="preserve"><value>కాలపరిమితి (నెలలు)</value></data>
+  <data name="Loan_EmiAmount" xml:space="preserve"><value>EMI మొత్తం (₹)</value></data>
+  <data name="Loan_DueDay" xml:space="preserve"><value>చెల్లింపు రోజు (1-31)</value></data>
+  <data name="Loan_OutstandingBalance" xml:space="preserve"><value>మిగిలిన బకాయి (₹)</value></data>
+  <data name="Loan_StartDate" xml:space="preserve"><value>ప్రారంభ తేదీ</value></data>
+  <data name="Loan_MaturityDate" xml:space="preserve"><value>ముగింపు తేదీ</value></data>
+  <data name="Loan_Status" xml:space="preserve"><value>స్థితి</value></data>
+  <data name="Loan_Remarks" xml:space="preserve"><value>వ్యాఖ్యలు</value></data>
+  <data name="Loan_Save" xml:space="preserve"><value>రుణం సేవ్ చేయండి</value></data>
+  <data name="Loan_Cancel" xml:space="preserve"><value>రద్దు</value></data>
+  <data name="Loan_Edit" xml:space="preserve"><value>సవరించండి</value></data>
+  <data name="Loan_LinkedAccount" xml:space="preserve"><value>అనుబంధ ఖాతా</value></data>
+  <data name="Loan_SavedSuccess" xml:space="preserve"><value>రుణం విజయవంతంగా సేవ్ అయింది.</value></data>
+  <data name="Loan_SaveError" xml:space="preserve"><value>రుణం వివరాలు సేవ్ కాలేదు. దయచేసి వివరాలను సరిచూసుకోండి.</value></data>
 </root>

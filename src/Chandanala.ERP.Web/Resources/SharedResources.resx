@@ -257,4 +257,36 @@
   <data name="Dash_NoSalesThisMonth" xml:space="preserve"><value>No completed sales recorded this month.</value></data>
   <data name="Dash_UnknownSupplier" xml:space="preserve"><value>Unknown</value></data>
   <data name="Dash_LoadError" xml:space="preserve"><value>Failed to load dashboard overview. Please try again or contact support.</value></data>
+  <data name="Loan_SectionTitle" xml:space="preserve"><value>Loans Ledger Summary</value></data>
+  <data name="Loan_AddLoan" xml:space="preserve"><value>Add Loan</value></data>
+  <data name="Loan_EditLoan" xml:space="preserve"><value>Edit Loan</value></data>
+  <data name="Loan_LoanType" xml:space="preserve"><value>Loan Type</value></data>
+  <data name="Loan_AllLoanTypes" xml:space="preserve"><value>All Loan Types</value></data>
+  <data name="Loan_Scope" xml:space="preserve"><value>Scope</value></data>
+  <data name="Loan_ScopeBusiness" xml:space="preserve"><value>Business</value></data>
+  <data name="Loan_ScopePersonal" xml:space="preserve"><value>Personal</value></data>
+  <data name="Loan_ActiveLoans" xml:space="preserve"><value>Active Loans</value></data>
+  <data name="Loan_TotalOutstanding" xml:space="preserve"><value>Total Outstanding</value></data>
+  <data name="Loan_MonthlyEmiTotal" xml:space="preserve"><value>Monthly EMI Total</value></data>
+  <data name="Loan_BusinessLoans" xml:space="preserve"><value>Business Loans</value></data>
+  <data name="Loan_PersonalLoans" xml:space="preserve"><value>Personal Loans</value></data>
+  <data name="Loan_PersonalExcludedNote" xml:space="preserve"><value>Personal loans (Personal, Bike, Car, Housing) are strictly excluded from business P&amp;L.</value></data>
+  <data name="Loan_LenderName" xml:space="preserve"><value>Lender Name</value></data>
+  <data name="Loan_AccountRef" xml:space="preserve"><value>Account / Ref No.</value></data>
+  <data name="Loan_SanctionedPrincipal" xml:space="preserve"><value>Sanctioned Principal (₹)</value></data>
+  <data name="Loan_InterestRate" xml:space="preserve"><value>Interest Rate (% p.a.)</value></data>
+  <data name="Loan_TenureMonths" xml:space="preserve"><value>Tenure (Months)</value></data>
+  <data name="Loan_EmiAmount" xml:space="preserve"><value>EMI Amount (₹)</value></data>
+  <data name="Loan_DueDay" xml:space="preserve"><value>Due Day (1-31)</value></data>
+  <data name="Loan_OutstandingBalance" xml:space="preserve"><value>Outstanding Balance (₹)</value></data>
+  <data name="Loan_StartDate" xml:space="preserve"><value>Start Date</value></data>
+  <data name="Loan_MaturityDate" xml:space="preserve"><value>Maturity Date</value></data>
+  <data name="Loan_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Loan_Remarks" xml:space="preserve"><value>Remarks</value></data>
+  <data name="Loan_Save" xml:space="preserve"><value>Save Loan</value></data>
+  <data name="Loan_Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Loan_Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Loan_LinkedAccount" xml:space="preserve"><value>Linked Account</value></data>
+  <data name="Loan_SavedSuccess" xml:space="preserve"><value>Loan saved successfully.</value></data>
+  <data name="Loan_SaveError" xml:space="preserve"><value>Failed to save loan details. Please check the fields and try again.</value></data>
 </root>
