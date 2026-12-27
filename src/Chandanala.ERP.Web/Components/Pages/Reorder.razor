@@ -5,26 +5,29 @@
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Domain.Procurement.Entities
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
 @inject IProcurementDbContext ProcurementDb
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
 
-<PageTitle>Low-Stock Reorder List</PageTitle>
+<PageTitle>@L["Inv_ReorderTitle"]</PageTitle>
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
-    <h3 class="mb-0">Low-Stock Reorder List</h3>
+    <h3 class="mb-0">@L["Inv_ReorderTitle"]</h3>
     <div class="d-flex align-items-center gap-2">
-        <select class="form-select form-select-sm" style="min-width: 220px;" @bind="selectedSupplier">
-            <option value="">All Suppliers (@supplierNames.Count)</option>
+        <select class="form-select form-select-sm" style="min-width: 220px;" aria-label="@L["Inv_AllSuppliers"]" @bind="selectedSupplier">
+            <option value="">@L["Inv_AllSuppliers"] (@supplierNames.Count)</option>
             @foreach (var sup in supplierNames)
             {
                 <option value="@sup">@sup</option>
             }
         </select>
-        <button type="button" class="btn btn-sm btn-primary" @onclick="PrintSheet" disabled="@(!FilteredGroups.Any())">
-            Print Reorder Sheet
+        <button type="button" class="btn btn-sm btn-primary" aria-label="@L["Inv_PrintReorderSheet"]" @onclick="PrintSheet" disabled="@(!FilteredGroups.Any())">
+            @L["Inv_PrintReorderSheet"]
         </button>
     </div>
 </div>
@@ -38,7 +41,7 @@
     <div class="col-md-4">
         <div class="card border-warning shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small">Medicines to Reorder</div>
+                <div class="text-muted small">@L["Inv_MedicinesToReorder"]</div>
                 <div class="fs-3 fw-bold">@reorderRows.Count</div>
             </div>
         </div>
@@ -46,7 +49,7 @@
     <div class="col-md-4">
         <div class="card border-danger shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small">Out of Stock</div>
+                <div class="text-muted small">@L["Inv_OutOfStock"]</div>
                 <div class="fs-3 fw-bold text-danger">@reorderRows.Count(r => r.Available == 0)</div>
             </div>
         </div>
@@ -54,7 +57,7 @@
     <div class="col-md-4">
         <div class="card border-info shadow-sm h-100">
             <div class="card-body">
-                <div class="text-muted small">Suppliers Affected</div>
+                <div class="text-muted small">@L["Inv_SuppliersAffected"]</div>
                 <div class="fs-3 fw-bold">@supplierNames.Count</div>
             </div>
         </div>
@@ -67,7 +70,7 @@
 }
 else if (!FilteredGroups.Any())
 {
-    <div class="alert alert-success">All active medicines are above their reorder / minimum stock thresholds.</div>
+    <div class="alert alert-success">@L["Inv_AllAboveThreshold"]</div>
 }
 else
 {
@@ -76,19 +79,19 @@ else
         <div class="card shadow-sm mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <strong>@group.Key</strong>
-                <span class="badge bg-secondary">@group.Count() item(s)</span>
+                <span class="badge bg-secondary">@group.Count() @L["Inv_ItemsSuffix"]</span>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-striped table-sm align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Medicine</th>
-                                <th class="text-end">Current Stock (base units)</th>
-                                <th class="text-center">Min / Reorder / Max</th>
-                                <th class="text-end">Suggested Qty</th>
-                                <th>Status</th>
-                                <th>Last Purchase Date</th>
+                                <th>@L["Inv_Medicine"]</th>
+                                <th class="text-end">@L["Inv_CurrentStockBaseUnits"]</th>
+                                <th class="text-center">@L["Inv_MinReorderMax"]</th>
+                                <th class="text-end">@L["Inv_SuggestedQty"]</th>
+                                <th>@L["Inv_Status"]</th>
+                                <th>@L["Inv_LastPurchaseDate"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -111,14 +114,14 @@ else
                                     <td>
                                         @if (row.Available == 0)
                                         {
-                                            <span class="badge bg-danger">Out of Stock</span>
+                                            <span class="badge bg-danger">@L["Inv_OutOfStock"]</span>
                                         }
                                         else
                                         {
-                                            <span class="badge bg-warning text-dark">Low Stock</span>
+                                            <span class="badge bg-warning text-dark">@L["Inv_LowStock"]</span>
                                         }
                                     </td>
-                                    <td>@(row.LastPurchaseDate?.ToString("dd-MMM-yyyy") ?? "Never")</td>
+                                    <td>@(row.LastPurchaseDate?.ToString("dd-MMM-yyyy") ?? L["Inv_Never"].Value)</td>
                                 </tr>
                             }
                         </tbody>

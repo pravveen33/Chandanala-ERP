@@ -8,22 +8,25 @@
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Domain.Administration.Entities
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
 @inject ICoreDbContext CoreDb
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject IStringLocalizer<SharedResources> L
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="mb-0">Stock &amp; Batch Ledger</h3>
-    <a href="/reorder" class="btn btn-sm btn-outline-primary">Reorder List</a>
+    <h3 class="mb-0">@L["Inv_Title"]</h3>
+    <a href="/reorder" class="btn btn-sm btn-outline-primary">@L["Inv_ReorderList"]</a>
 </div>
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
     <div class="alert @(message.Contains("Successfully") ? "alert-success" : "alert-danger") alert-dismissible fade show">
         @message
-        <button type="button" class="btn-close" @onclick="() => message = string.Empty"></button>
+        <button type="button" class="btn-close" aria-label="@L["Inv_Close"]" @onclick="() => message = string.Empty"></button>
     </div>
 }
 
@@ -32,7 +35,7 @@
     <div class="col-lg-6 mb-4">
         <div class="card shadow-sm h-100">
             <div class="card-header bg-primary text-white">
-                <strong>Receive Stock (New Batch)</strong>
+                <strong>@L["Inv_ReceiveStockTitle"]</strong>
             </div>
             <div class="card-body">
                 <EditForm Model="@newBatch" OnValidSubmit="ReceiveBatch">
@@ -40,9 +43,9 @@
                     <ValidationSummary />
 
                     <div class="mb-3">
-                        <label class="form-label">Medicine *</label>
+                        <label class="form-label">@L["Inv_MedicineRequired"]</label>
                         <select class="form-select" @bind="newBatch.MedicineId">
-                            <option value="0">-- Select Medicine --</option>
+                            <option value="0">@L["Inv_SelectMedicine"]</option>
                             @foreach (var m in medicines)
                             {
                                 <option value="@m.Id">@m.BrandName (@m.GenericName)</option>
@@ -52,23 +55,23 @@
 
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Batch No *</label>
+                            <label class="form-label">@L["Inv_BatchNoRequired"]</label>
                             <input class="form-control" @bind="newBatch.BatchNo" />
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Expiry Date *</label>
+                            <label class="form-label">@L["Inv_ExpiryDateRequired"]</label>
                             <input type="date" class="form-control" @bind="newBatch.ExpiryDate" />
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Manufacturing Date</label>
+                            <label class="form-label">@L["Inv_MfgDate"]</label>
                             <input type="date" class="form-control" @bind="newBatch.ManufacturingDate" />
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Quantity Received *</label>
+                            <label class="form-label">@L["Inv_QtyReceivedRequired"]</label>
                             <input type="number" class="form-control" @bind="newBatch.QuantityReceived" />
                         </div>
                         <div class="col-md-6 mb-3">
-                            <label class="form-label">Purchase Rate</label>
+                            <label class="form-label">@L["Inv_PurchaseRate"]</label>
                             <input type="number" step="0.01" class="form-control" @bind="newBatch.PurchaseRate" />
                         </div>
                         <div class="col-md-6 mb-3">
@@ -78,12 +81,12 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Remarks</label>
-                        <input class="form-control" @bind="receiveRemarks" placeholder="e.g. opening stock, manual entry pending Purchase module" />
+                        <label class="form-label">@L["Inv_Remarks"]</label>
+                        <input class="form-control" @bind="receiveRemarks" placeholder="@L["Inv_ReceiveRemarksPlaceholder"]" />
                     </div>
 
                     <button type="submit" class="btn btn-primary" disabled="@isSavingBatch">
-                        @(isSavingBatch ? "Saving..." : "Receive Batch")
+                        @(isSavingBatch ? L["Inv_Saving"] : L["Inv_ReceiveBatch"])
                     </button>
                 </EditForm>
             </div>
@@ -93,13 +96,13 @@
     <div class="col-lg-6 mb-4">
         <div class="card shadow-sm h-100">
             <div class="card-header bg-secondary text-white">
-                <strong>Adjust Existing Batch</strong>
+                <strong>@L["Inv_AdjustBatchTitle"]</strong>
             </div>
             <div class="card-body">
                 <div class="mb-3">
-                    <label class="form-label">Batch</label>
+                    <label class="form-label">@L["Inv_Batch"]</label>
                     <select class="form-select" @bind="adjustBatchId">
-                        <option value="0">-- Select Batch --</option>
+                        <option value="0">@L["Inv_SelectBatch"]</option>
                         @foreach (var b in batches.OrderBy(x => x.ExpiryDate))
                         {
                             <option value="@b.Id">@MedicineName(b.MedicineId) — @b.BatchNumber (Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)), Exp: @b.ExpiryDate.ToString("MM/yyyy"))</option>
@@ -109,28 +112,28 @@
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Type</label>
+                        <label class="form-label">@L["Inv_Type"]</label>
                         <select class="form-select" @bind="adjustType">
-                            <option value="@StockTransactionType.AdjustmentIn">Adjustment (count correction)</option>
-                            <option value="@StockTransactionType.AdjustmentOut">Write-off (expired/damaged)</option>
-                            <option value="@StockTransactionType.ReturnIn">Return In (customer return)</option>
-                            <option value="@StockTransactionType.ReturnOut">Return Out (to supplier)</option>
+                            <option value="@StockTransactionType.AdjustmentIn">@L["Inv_AdjCountCorrection"]</option>
+                            <option value="@StockTransactionType.AdjustmentOut">@L["Inv_AdjWriteOff"]</option>
+                            <option value="@StockTransactionType.ReturnIn">@L["Inv_AdjReturnIn"]</option>
+                            <option value="@StockTransactionType.ReturnOut">@L["Inv_AdjReturnOut"]</option>
                         </select>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Quantity Change *</label>
+                        <label class="form-label">@L["Inv_QtyChangeRequired"]</label>
                         <input type="number" class="form-control" @bind="adjustQuantity"
-                               placeholder="Positive to add, negative to remove" />
+                               placeholder="@L["Inv_QtyChangePlaceholder"]" />
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <label class="form-label">Reason / Remarks *</label>
-                    <input class="form-control" @bind="adjustRemarks" placeholder="Required — explains why this movement happened" />
+                    <label class="form-label">@L["Inv_ReasonRemarksRequired"]</label>
+                    <input class="form-control" @bind="adjustRemarks" placeholder="@L["Inv_ReasonRemarksPlaceholder"]" />
                 </div>
 
                 <button class="btn btn-secondary" disabled="@isSavingAdjustment" @onclick="RecordAdjustment">
-                    @(isSavingAdjustment ? "Saving..." : "Record Adjustment")
+                    @(isSavingAdjustment ? L["Inv_Saving"] : L["Inv_RecordAdjustment"])
                 </button>
             </div>
         </div>
@@ -140,9 +143,9 @@
 
 <div class="card shadow-sm">
     <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <strong>Batch List — FEFO order (@FilteredBatches.Count() total)</strong>
+        <strong>@L["Inv_BatchListTitle"] (@FilteredBatches.Count() @L["Inv_TotalSuffix"])</strong>
         <div style="min-width: 260px;">
-            <input class="form-control" placeholder="Search medicine or batch no..."
+            <input class="form-control" placeholder="@L["Inv_SearchPlaceholder"]" aria-label="@L["Inv_SearchPlaceholder"]"
                    value="@searchText" @oninput="OnSearchChanged" />
         </div>
     </div>
@@ -151,22 +154,22 @@
             <button type="button"
                     class="btn btn-sm rounded-pill @(activeFilter == StockFilter.All ? "btn-primary" : "btn-outline-secondary")"
                     @onclick="() => activeFilter = StockFilter.All">
-                All (@SearchFilteredBatches.Count())
+                @L["Inv_FilterAll"] (@SearchFilteredBatches.Count())
             </button>
             <button type="button"
                     class="btn btn-sm rounded-pill @(activeFilter == StockFilter.LowStock ? "btn-info text-dark" : "btn-outline-info")"
                     @onclick="() => activeFilter = StockFilter.LowStock">
-                Low Stock (@SearchFilteredBatches.Count(IsLowStock))
+                @L["Inv_LowStock"] (@SearchFilteredBatches.Count(IsLowStock))
             </button>
             <button type="button"
                     class="btn btn-sm rounded-pill @(activeFilter == StockFilter.NearExpiry ? "btn-warning text-dark" : "btn-outline-warning")"
                     @onclick="() => activeFilter = StockFilter.NearExpiry">
-                Near Expiry (@SearchFilteredBatches.Count(IsNearExpiry))
+                @L["Inv_NearExpiry"] (@SearchFilteredBatches.Count(IsNearExpiry))
             </button>
             <button type="button"
                     class="btn btn-sm rounded-pill @(activeFilter == StockFilter.Expired ? "btn-danger" : "btn-outline-danger")"
                     @onclick="() => activeFilter = StockFilter.Expired">
-                Expired (@SearchFilteredBatches.Count(IsExpired))
+                @L["Inv_Expired"] (@SearchFilteredBatches.Count(IsExpired))
             </button>
         </div>
         @if (isLoading)
@@ -175,7 +178,7 @@
         }
         else if (!FilteredBatches.Any())
         {
-            <p class="text-muted mb-0">No batches found.</p>
+            <p class="text-muted mb-0">@L["Inv_Empty"]</p>
         }
         else
         {
@@ -183,14 +186,14 @@
                 <table class="table table-striped table-hover align-middle">
                     <thead>
                         <tr>
-                            <th>Medicine</th>
-                            <th>Batch No</th>
-                            <th>Expiry</th>
-                            <th>Qty Available</th>
-                            <th>Qty Received</th>
-                            <th>Purchase Rate</th>
+                            <th>@L["Inv_Medicine"]</th>
+                            <th>@L["Inv_BatchNo"]</th>
+                            <th>@L["Inv_Expiry"]</th>
+                            <th>@L["Inv_QtyAvailable"]</th>
+                            <th>@L["Inv_QtyReceived"]</th>
+                            <th>@L["Inv_PurchaseRate"]</th>
                             <th>MRP</th>
-                            <th>Status</th>
+                            <th>@L["Inv_Status"]</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -207,25 +210,25 @@
                                 <td>
                                     @if (IsExpired(b))
                                     {
-                                        <span class="badge bg-danger">Expired</span>
+                                        <span class="badge bg-danger">@L["Inv_Expired"]</span>
                                     }
                                     else
                                     {
                                         @if (IsNearExpiry(b))
                                         {
-                                            <span class="badge bg-warning text-dark me-1">Near Expiry</span>
+                                            <span class="badge bg-warning text-dark me-1">@L["Inv_NearExpiry"]</span>
                                         }
                                         @if (b.QuantityAvailable <= 0)
                                         {
-                                            <span class="badge bg-secondary">Out of Stock</span>
+                                            <span class="badge bg-secondary">@L["Inv_OutOfStock"]</span>
                                         }
                                         else if (IsLowStock(b))
                                         {
-                                            <span class="badge bg-info text-dark">Low Stock</span>
+                                            <span class="badge bg-info text-dark">@L["Inv_LowStock"]</span>
                                         }
                                         else if (!IsNearExpiry(b))
                                         {
-                                            <span class="badge bg-success">OK</span>
+                                            <span class="badge bg-success">@L["Inv_StatusOk"]</span>
                                         }
                                     }
                                 </td>
