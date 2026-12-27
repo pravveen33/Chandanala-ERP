@@ -1,4 +1,4 @@
-﻿@page "/suppliers"
+@page "/suppliers"
 @rendermode InteractiveServer
 
 @using Chandanala.ERP.Domain.Procurement.Entities
@@ -7,20 +7,23 @@
 @inject SupplierService SupplierService
 @inject IJSRuntime JS
 @inject ILogger<Suppliers> Logger
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
+@inject IStringLocalizer<SharedResources> L
 
-<PageTitle>Suppliers</PageTitle>
+<PageTitle>@L["Sup_Title"]</PageTitle>
 
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
     <div>
-        <h3 class="mb-0">Supplier Master</h3>
-        <small class="text-muted">Manage pharmacy suppliers, credit terms, and statutory details.</small>
+        <h3 class="mb-0">@L["Sup_Title"]</h3>
+        <small class="text-muted">@L["Sup_Subtitle"]</small>
     </div>
     <div class="btn-toolbar gap-2">
         <button class="btn btn-primary" @onclick="ShowAddForm">
-            Add Supplier
+            @L["Sup_Add"]
         </button>
         <button class="btn btn-outline-secondary" @onclick="RefreshAsync" disabled="@isLoading">
-            Refresh
+            @L["Pur_Refresh"]
         </button>
     </div>
 </div>
@@ -37,7 +40,7 @@
 {
     <div class="card shadow-sm mb-4 border-warning">
         <div class="card-header bg-warning-subtle d-flex justify-content-between align-items-center">
-            <strong>Pending Approvals</strong>
+            <strong>@L["Sup_PendingApprovals"]</strong>
             <span class="badge text-bg-warning">@pendingRequests.Count awaiting review</span>
         </div>
         <div class="card-body">
@@ -64,8 +67,8 @@
                                 <td>@request.RequestedAtUtc.ToLocalTime().ToString("dd-MMM-yyyy HH:mm")</td>
                                 <td>@(string.IsNullOrWhiteSpace(request.RequestReason) ? "Ã¢â‚¬â€" : request.RequestReason)</td>
                                 <td class="text-end text-nowrap">
-                                    <button class="btn btn-sm btn-outline-success me-1" disabled="@isReviewing" @onclick="() => ApproveRequestAsync(request.Id)">Approve</button>
-                                    <button class="btn btn-sm btn-outline-danger" disabled="@isReviewing" @onclick="() => RejectRequestAsync(request.Id)">Reject</button>
+                                    <button class="btn btn-sm btn-outline-success me-1" disabled="@isReviewing" @onclick="() => ApproveRequestAsync(request.Id)">@L["Sup_Approve"]</button>
+                                    <button class="btn btn-sm btn-outline-danger" disabled="@isReviewing" @onclick="() => RejectRequestAsync(request.Id)">@L["Sup_Reject"]</button>
                                 </td>
                             </tr>
                         }
@@ -80,7 +83,7 @@
 {
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-            <strong>@(editingId is null ? "Add Supplier" : "Edit Supplier")</strong>
+            <strong>@(editingId is null ? L["Sup_Add"] : L["Sup_Edit"])</strong>
             <button type="button" class="btn btn-sm btn-light" @onclick="CancelEdit">Close</button>
         </div>
         <div class="card-body">
@@ -179,14 +182,14 @@
                         @if (isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                            <span>Saving...</span>
+                            <span>@L["Pur_Saving"]</span>
                         }
                         else
                         {
-                            @(editingId is null ? "Save Supplier" : "Update Supplier")
+                            @(editingId is null ? L["Sup_Save"] : L["Sup_Update"])
                         }
                     </button>
-                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">Cancel</button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">@L["Pur_Cancel"]</button>
                 </div>
             </EditForm>
         </div>
@@ -196,9 +199,9 @@
 <div class="card shadow-sm">
     <div class="card-header bg-light">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-            <strong>Supplier List (@FilteredSuppliers.Count() total)</strong>
+            <strong>@L["Sup_ListTitle"] (@FilteredSuppliers.Count() total)</strong>
             <div class="d-flex flex-wrap gap-2">
-                <input class="form-control" style="min-width: 280px;" placeholder="Search code, name, mobile, GSTIN..." value="@searchText" @oninput="OnSearchChanged" />
+                <input class="form-control" style="min-width: 280px;" placeholder="@L["Sup_SearchPlaceholder"]" value="@searchText" @oninput="OnSearchChanged" />
                 <select class="form-select" style="width: 100px;" @onchange="OnPageSizeChanged">
                     <option value="10">10</option>
                     <option value="25">25</option>
@@ -218,7 +221,7 @@
         }
         else if (!FilteredSuppliers.Any())
         {
-            <p class="text-muted mb-0">No suppliers found.</p>
+            <p class="text-muted mb-0">@L["Sup_Empty"]</p>
         }
         else
         {
@@ -249,16 +252,16 @@
                                 <td>
                                     @if (item.IsActive)
                                     {
-                                        <span class="badge bg-success">Active</span>
+                                        <span class="badge bg-success">@L["Med_Active"]</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary">Inactive</span>
+                                        <span class="badge bg-secondary">@L["Med_Inactive"]</span>
                                     }
                                 </td>
                                 <td class="text-end text-nowrap">
-                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditSupplier(item)">Edit</button>
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSupplierAsync(item)">Delete</button>
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditSupplier(item)">@L["Pur_Edit"]</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteSupplierAsync(item)">@L["Pur_Delete"]</button>
                                 </td>
                             </tr>
                         }
@@ -271,7 +274,7 @@
                 <nav aria-label="Supplier pages">
                     <ul class="pagination mb-0 flex-wrap">
                         <li class="page-item @(currentPage == 1 ? "disabled" : "")">
-                            <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">Previous</button>
+                            <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">@L["Med_Previous"]</button>
                         </li>
                         @for (var i = 1; i <= totalPages; i++)
                         {
@@ -281,7 +284,7 @@
                             </li>
                         }
                         <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
-                            <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">Next</button>
+                            <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">@L["Med_Next"]</button>
                         </li>
                     </ul>
                 </nav>
