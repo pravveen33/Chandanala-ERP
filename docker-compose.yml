@@ -8,9 +8,15 @@ services:
     environment:
       POSTGRES_DB: ChandanalaERP_C1_Gate
       POSTGRES_USER: ${C1_DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${C1_DB_PASSWORD:-postgres_c1_secret}
+      POSTGRES_PASSWORD: ${C1_DB_PASSWORD:?Set C1_DB_PASSWORD in environment or .env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${C1_DB_USER:-postgres} -d ChandanalaERP_C1_Gate"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     volumes:
       - c1_postgres_data:/var/lib/postgresql/data
       # Mount baseline script directly into container entrypoint for cold init
