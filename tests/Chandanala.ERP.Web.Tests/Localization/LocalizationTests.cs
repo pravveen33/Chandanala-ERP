@@ -24,6 +24,66 @@ public sealed class LocalizationTests
         "Lang_Label"
     ];
 
+    private static readonly string[] InventoryKeys =
+    [
+        "Inv_Title",
+        "Inv_ReorderList",
+        "Inv_Close",
+        "Inv_ReceiveStockTitle",
+        "Inv_Medicine",
+        "Inv_MedicineRequired",
+        "Inv_SelectMedicine",
+        "Inv_Batch",
+        "Inv_BatchNo",
+        "Inv_BatchNoRequired",
+        "Inv_SelectBatch",
+        "Inv_Expiry",
+        "Inv_ExpiryDateRequired",
+        "Inv_MfgDate",
+        "Inv_QtyReceived",
+        "Inv_QtyReceivedRequired",
+        "Inv_QtyAvailable",
+        "Inv_PurchaseRate",
+        "Inv_Remarks",
+        "Inv_ReceiveRemarksPlaceholder",
+        "Inv_Saving",
+        "Inv_ReceiveBatch",
+        "Inv_AdjustBatchTitle",
+        "Inv_Type",
+        "Inv_AdjCountCorrection",
+        "Inv_AdjWriteOff",
+        "Inv_AdjReturnIn",
+        "Inv_AdjReturnOut",
+        "Inv_QtyChangeRequired",
+        "Inv_QtyChangePlaceholder",
+        "Inv_ReasonRemarksRequired",
+        "Inv_ReasonRemarksPlaceholder",
+        "Inv_RecordAdjustment",
+        "Inv_BatchListTitle",
+        "Inv_TotalSuffix",
+        "Inv_SearchPlaceholder",
+        "Inv_FilterAll",
+        "Inv_LowStock",
+        "Inv_NearExpiry",
+        "Inv_Expired",
+        "Inv_OutOfStock",
+        "Inv_StatusOk",
+        "Inv_Status",
+        "Inv_Empty",
+        "Inv_ReorderTitle",
+        "Inv_AllSuppliers",
+        "Inv_PrintReorderSheet",
+        "Inv_MedicinesToReorder",
+        "Inv_SuppliersAffected",
+        "Inv_AllAboveThreshold",
+        "Inv_ItemsSuffix",
+        "Inv_CurrentStockBaseUnits",
+        "Inv_MinReorderMax",
+        "Inv_SuggestedQty",
+        "Inv_LastPurchaseDate",
+        "Inv_Never"
+    ];
+
     private static readonly string[] SalesKeys =
     [
         "Sales_Title",
@@ -173,6 +233,29 @@ public sealed class LocalizationTests
                 e => e.Element("value")?.Value ?? string.Empty);
 
         foreach (var key in SalesKeys)
+        {
+            Assert.True(entries.TryGetValue(key, out var value), $"Missing key '{key}' in {fileName}");
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty value for key '{key}' in {fileName}");
+        }
+    }
+
+    [Theory]
+    [InlineData("SharedResources.en-IN.resx")]
+    [InlineData("SharedResources.te-IN.resx")]
+    [InlineData("SharedResources.hi-IN.resx")]
+    public void ResourceFiles_ContainNonEmptyInventoryKeys(string fileName)
+    {
+        var path = Path.Combine(FindRepoRoot(), "src", "Chandanala.ERP.Web", "Resources", fileName);
+        Assert.True(File.Exists(path), $"Expected resource file not found: {path}");
+
+        var doc = XDocument.Load(path);
+        var entries = doc.Root!
+            .Elements("data")
+            .ToDictionary(
+                e => e.Attribute("name")!.Value,
+                e => e.Element("value")?.Value ?? string.Empty);
+
+        foreach (var key in InventoryKeys)
         {
             Assert.True(entries.TryGetValue(key, out var value), $"Missing key '{key}' in {fileName}");
             Assert.False(string.IsNullOrWhiteSpace(value), $"Empty value for key '{key}' in {fileName}");

@@ -96,4 +96,60 @@
   <data name="Sales_PrintInvoice" xml:space="preserve"><value>Print</value></data>
   <data name="Sales_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Sales_StatutoryWarning" xml:space="preserve"><value>Statutory Register Warning:</value></data>
+  <data name="Inv_Title" xml:space="preserve"><value>Stock &amp; Batch Ledger</value></data>
+  <data name="Inv_ReorderList" xml:space="preserve"><value>Reorder List</value></data>
+  <data name="Inv_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Inv_ReceiveStockTitle" xml:space="preserve"><value>Receive Stock (New Batch)</value></data>
+  <data name="Inv_Medicine" xml:space="preserve"><value>Medicine</value></data>
+  <data name="Inv_MedicineRequired" xml:space="preserve"><value>Medicine *</value></data>
+  <data name="Inv_SelectMedicine" xml:space="preserve"><value>-- Select Medicine --</value></data>
+  <data name="Inv_Batch" xml:space="preserve"><value>Batch</value></data>
+  <data name="Inv_BatchNo" xml:space="preserve"><value>Batch No</value></data>
+  <data name="Inv_BatchNoRequired" xml:space="preserve"><value>Batch No *</value></data>
+  <data name="Inv_SelectBatch" xml:space="preserve"><value>-- Select Batch --</value></data>
+  <data name="Inv_Expiry" xml:space="preserve"><value>Expiry</value></data>
+  <data name="Inv_ExpiryDateRequired" xml:space="preserve"><value>Expiry Date *</value></data>
+  <data name="Inv_MfgDate" xml:space="preserve"><value>Manufacturing Date</value></data>
+  <data name="Inv_QtyReceived" xml:space="preserve"><value>Qty Received</value></data>
+  <data name="Inv_QtyReceivedRequired" xml:space="preserve"><value>Quantity Received *</value></data>
+  <data name="Inv_QtyAvailable" xml:space="preserve"><value>Qty Available</value></data>
+  <data name="Inv_PurchaseRate" xml:space="preserve"><value>Purchase Rate</value></data>
+  <data name="Inv_Remarks" xml:space="preserve"><value>Remarks</value></data>
+  <data name="Inv_ReceiveRemarksPlaceholder" xml:space="preserve"><value>e.g. opening stock, manual entry pending Purchase module</value></data>
+  <data name="Inv_Saving" xml:space="preserve"><value>Saving...</value></data>
+  <data name="Inv_ReceiveBatch" xml:space="preserve"><value>Receive Batch</value></data>
+  <data name="Inv_AdjustBatchTitle" xml:space="preserve"><value>Adjust Existing Batch</value></data>
+  <data name="Inv_Type" xml:space="preserve"><value>Type</value></data>
+  <data name="Inv_AdjCountCorrection" xml:space="preserve"><value>Adjustment (count correction)</value></data>
+  <data name="Inv_AdjWriteOff" xml:space="preserve"><value>Write-off (expired/damaged)</value></data>
+  <data name="Inv_AdjReturnIn" xml:space="preserve"><value>Return In (customer return)</value></data>
+  <data name="Inv_AdjReturnOut" xml:space="preserve"><value>Return Out (to supplier)</value></data>
+  <data name="Inv_QtyChangeRequired" xml:space="preserve"><value>Quantity Change *</value></data>
+  <data name="Inv_QtyChangePlaceholder" xml:space="preserve"><value>Positive to add, negative to remove</value></data>
+  <data name="Inv_ReasonRemarksRequired" xml:space="preserve"><value>Reason / Remarks *</value></data>
+  <data name="Inv_ReasonRemarksPlaceholder" xml:space="preserve"><value>Required — explains why this movement happened</value></data>
+  <data name="Inv_RecordAdjustment" xml:space="preserve"><value>Record Adjustment</value></data>
+  <data name="Inv_BatchListTitle" xml:space="preserve"><value>Batch List — FEFO order</value></data>
+  <data name="Inv_TotalSuffix" xml:space="preserve"><value>total</value></data>
+  <data name="Inv_SearchPlaceholder" xml:space="preserve"><value>Search medicine or batch no...</value></data>
+  <data name="Inv_FilterAll" xml:space="preserve"><value>All</value></data>
+  <data name="Inv_LowStock" xml:space="preserve"><value>Low Stock</value></data>
+  <data name="Inv_NearExpiry" xml:space="preserve"><value>Near Expiry</value></data>
+  <data name="Inv_Expired" xml:space="preserve"><value>Expired</value></data>
+  <data name="Inv_OutOfStock" xml:space="preserve"><value>Out of Stock</value></data>
+  <data name="Inv_StatusOk" xml:space="preserve"><value>OK</value></data>
+  <data name="Inv_Status" xml:space="preserve"><value>Status</value></data>
+  <data name="Inv_Empty" xml:space="preserve"><value>No batches found.</value></data>
+  <data name="Inv_ReorderTitle" xml:space="preserve"><value>Low-Stock Reorder List</value></data>
+  <data name="Inv_AllSuppliers" xml:space="preserve"><value>All Suppliers</value></data>
+  <data name="Inv_PrintReorderSheet" xml:space="preserve"><value>Print Reorder Sheet</value></data>
+  <data name="Inv_MedicinesToReorder" xml:space="preserve"><value>Medicines to Reorder</value></data>
+  <data name="Inv_SuppliersAffected" xml:space="preserve"><value>Suppliers Affected</value></data>
+  <data name="Inv_AllAboveThreshold" xml:space="preserve"><value>All active medicines are above their reorder / minimum stock thresholds.</value></data>
+  <data name="Inv_ItemsSuffix" xml:space="preserve"><value>item(s)</value></data>
+  <data name="Inv_CurrentStockBaseUnits" xml:space="preserve"><value>Current Stock (base units)</value></data>
+  <data name="Inv_MinReorderMax" xml:space="preserve"><value>Min / Reorder / Max</value></data>
+  <data name="Inv_SuggestedQty" xml:space="preserve"><value>Suggested Qty</value></data>
+  <data name="Inv_LastPurchaseDate" xml:space="preserve"><value>Last Purchase Date</value></data>
+  <data name="Inv_Never" xml:space="preserve"><value>Never</value></data>
 </root>

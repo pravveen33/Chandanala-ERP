@@ -96,4 +96,60 @@
   <data name="Sales_PrintInvoice" xml:space="preserve"><value>ప్రింట్</value></data>
   <data name="Sales_Close" xml:space="preserve"><value>మూసివేయండి</value></data>
   <data name="Sales_StatutoryWarning" xml:space="preserve"><value>చట్టబద్ధ రిజిస్టర్ హెచ్చరిక:</value></data>
+  <data name="Inv_Title" xml:space="preserve"><value>స్టాక్ &amp; బ్యాచ్ లెడ్జర్</value></data>
+  <data name="Inv_ReorderList" xml:space="preserve"><value>రీఆర్డర్ జాబితా</value></data>
+  <data name="Inv_Close" xml:space="preserve"><value>మూసివేయండి</value></data>
+  <data name="Inv_ReceiveStockTitle" xml:space="preserve"><value>స్టాక్ స్వీకరణ (కొత్త బ్యాచ్)</value></data>
+  <data name="Inv_Medicine" xml:space="preserve"><value>మందు</value></data>
+  <data name="Inv_MedicineRequired" xml:space="preserve"><value>మందు *</value></data>
+  <data name="Inv_SelectMedicine" xml:space="preserve"><value>-- మందును ఎంచుకోండి --</value></data>
+  <data name="Inv_Batch" xml:space="preserve"><value>బ్యాచ్</value></data>
+  <data name="Inv_BatchNo" xml:space="preserve"><value>బ్యాచ్ సంఖ్య</value></data>
+  <data name="Inv_BatchNoRequired" xml:space="preserve"><value>బ్యాచ్ సంఖ్య *</value></data>
+  <data name="Inv_SelectBatch" xml:space="preserve"><value>-- బ్యాచ్‌ను ఎంచుకోండి --</value></data>
+  <data name="Inv_Expiry" xml:space="preserve"><value>గడువు</value></data>
+  <data name="Inv_ExpiryDateRequired" xml:space="preserve"><value>గడువు తేదీ *</value></data>
+  <data name="Inv_MfgDate" xml:space="preserve"><value>తయారీ తేదీ</value></data>
+  <data name="Inv_QtyReceived" xml:space="preserve"><value>స్వీకరించిన పరిమాణం</value></data>
+  <data name="Inv_QtyReceivedRequired" xml:space="preserve"><value>స్వీకరించిన పరిమాణం *</value></data>
+  <data name="Inv_QtyAvailable" xml:space="preserve"><value>అందుబాటులో ఉన్న పరిమాణం</value></data>
+  <data name="Inv_PurchaseRate" xml:space="preserve"><value>కొనుగోలు ధర</value></data>
+  <data name="Inv_Remarks" xml:space="preserve"><value>గమనికలు</value></data>
+  <data name="Inv_ReceiveRemarksPlaceholder" xml:space="preserve"><value>ఉదా. ప్రారంభ స్టాక్, కొనుగోలు మాడ్యూల్ పెండింగ్‌లో మాన్యువల్ నమోదు</value></data>
+  <data name="Inv_Saving" xml:space="preserve"><value>సేవ్ అవుతోంది...</value></data>
+  <data name="Inv_ReceiveBatch" xml:space="preserve"><value>బ్యాచ్ స్వీకరించండి</value></data>
+  <data name="Inv_AdjustBatchTitle" xml:space="preserve"><value>ఉన్న బ్యాచ్‌ను సవరించండి</value></data>
+  <data name="Inv_Type" xml:space="preserve"><value>రకం</value></data>
+  <data name="Inv_AdjCountCorrection" xml:space="preserve"><value>సవరణ (లెక్కింపు దిద్దుబాటు)</value></data>
+  <data name="Inv_AdjWriteOff" xml:space="preserve"><value>తొలగింపు (గడువు ముగిసినవి/దెబ్బతిన్నవి)</value></data>
+  <data name="Inv_AdjReturnIn" xml:space="preserve"><value>తిరిగి రాక (కస్టమర్ రిటర్న్)</value></data>
+  <data name="Inv_AdjReturnOut" xml:space="preserve"><value>తిరిగి పంపకం (సరఫరాదారుకు)</value></data>
+  <data name="Inv_QtyChangeRequired" xml:space="preserve"><value>పరిమాణ మార్పు *</value></data>
+  <data name="Inv_QtyChangePlaceholder" xml:space="preserve"><value>జోడించడానికి ధన సంఖ్య, తీసివేయడానికి ఋణ సంఖ్య</value></data>
+  <data name="Inv_ReasonRemarksRequired" xml:space="preserve"><value>కారణం / గమనికలు *</value></data>
+  <data name="Inv_ReasonRemarksPlaceholder" xml:space="preserve"><value>తప్పనిసరి — ఈ మార్పుకు కారణం తెలపండి</value></data>
+  <data name="Inv_RecordAdjustment" xml:space="preserve"><value>సవరణ నమోదు చేయండి</value></data>
+  <data name="Inv_BatchListTitle" xml:space="preserve"><value>బ్యాచ్ జాబితా — FEFO క్రమం</value></data>
+  <data name="Inv_TotalSuffix" xml:space="preserve"><value>మొత్తం</value></data>
+  <data name="Inv_SearchPlaceholder" xml:space="preserve"><value>మందు లేదా బ్యాచ్ సంఖ్య శోధించండి...</value></data>
+  <data name="Inv_FilterAll" xml:space="preserve"><value>అన్నీ</value></data>
+  <data name="Inv_LowStock" xml:space="preserve"><value>తక్కువ స్టాక్</value></data>
+  <data name="Inv_NearExpiry" xml:space="preserve"><value>త్వరలో గడువు ముగిసేవి</value></data>
+  <data name="Inv_Expired" xml:space="preserve"><value>గడువు ముగిసింది</value></data>
+  <data name="Inv_OutOfStock" xml:space="preserve"><value>స్టాక్ లేదు</value></data>
+  <data name="Inv_StatusOk" xml:space="preserve"><value>సరిగా ఉంది</value></data>
+  <data name="Inv_Status" xml:space="preserve"><value>స్థితి</value></data>
+  <data name="Inv_Empty" xml:space="preserve"><value>బ్యాచ్‌లు ఏవీ కనుగొనబడలేదు.</value></data>
+  <data name="Inv_ReorderTitle" xml:space="preserve"><value>తక్కువ స్టాక్ రీఆర్డర్ జాబితా</value></data>
+  <data name="Inv_AllSuppliers" xml:space="preserve"><value>అన్ని సరఫరాదారులు</value></data>
+  <data name="Inv_PrintReorderSheet" xml:space="preserve"><value>రీఆర్డర్ షీట్ ప్రింట్ చేయండి</value></data>
+  <data name="Inv_MedicinesToReorder" xml:space="preserve"><value>రీఆర్డర్ చేయాల్సిన మందులు</value></data>
+  <data name="Inv_SuppliersAffected" xml:space="preserve"><value>ప్రభావిత సరఫరాదారులు</value></data>
+  <data name="Inv_AllAboveThreshold" xml:space="preserve"><value>అన్ని క్రియాశీల మందులు రీఆర్డర్ / కనీస స్టాక్ స్థాయికంటే పైన ఉన్నాయి.</value></data>
+  <data name="Inv_ItemsSuffix" xml:space="preserve"><value>వస్తువులు</value></data>
+  <data name="Inv_CurrentStockBaseUnits" xml:space="preserve"><value>ప్రస్తుత స్టాక్ (మూల యూనిట్లు)</value></data>
+  <data name="Inv_MinReorderMax" xml:space="preserve"><value>కనీసం / రీఆర్డర్ / గరిష్టం</value></data>
+  <data name="Inv_SuggestedQty" xml:space="preserve"><value>సూచించిన పరిమాణం</value></data>
+  <data name="Inv_LastPurchaseDate" xml:space="preserve"><value>చివరి కొనుగోలు తేదీ</value></data>
+  <data name="Inv_Never" xml:space="preserve"><value>ఎప్పుడూ లేదు</value></data>
 </root>
