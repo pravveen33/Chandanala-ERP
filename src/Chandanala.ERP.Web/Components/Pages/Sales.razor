@@ -6,6 +6,7 @@
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Application.Compliance.Dispensing
 @using Chandanala.ERP.Application.Compliance.Registers
 @using Chandanala.ERP.Domain.Administration.Entities
@@ -486,13 +487,12 @@
             unitsPerPack = packQty > 0m ? packQty : 1m;
         }
 
-        availableBatches = await OperationsDb.Batches.AsNoTracking()
-            .Where(b => b.IsActive
-                && b.MedicineId == selectedMedicineId
-                && b.QuantityAvailable > 0
-                && b.ExpiryDate >= DateOnly.FromDateTime(DateTime.UtcNow))
-            .OrderBy(b => b.ExpiryDate) // FEFO
+        var medicineBatches = await OperationsDb.Batches.AsNoTracking()
+            .Where(b => b.IsActive && b.MedicineId == selectedMedicineId)
             .ToListAsync();
+        availableBatches = FefoBatchSelector
+            .SelectSellableBatches(medicineBatches, DateOnly.FromDateTime(DateTime.UtcNow))
+            .ToList();
 
         // Default to the earliest-expiry batch, matching FEFO â€” user can override.
         var defaultBatch = availableBatches.FirstOrDefault();
