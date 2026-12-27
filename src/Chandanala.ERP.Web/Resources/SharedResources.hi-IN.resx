@@ -31,6 +31,71 @@
   <data name="Mode_HighContrast" xml:space="preserve"><value>उच्च कंट्रास्ट</value></data>
   <data name="Mode_Compact" xml:space="preserve"><value>कॉम्पैक्ट</value></data>
   <data name="Mode_Comfortable" xml:space="preserve"><value>आरामदायक</value></data>
+  <data name="Sales_Title" xml:space="preserve"><value>बिक्री / बिलिंग</value></data>
+  <data name="Sales_AddItem" xml:space="preserve"><value>आइटम जोड़ें</value></data>
+  <data name="Sales_Medicine" xml:space="preserve"><value>दवाई</value></data>
+  <data name="Sales_SelectMedicine" xml:space="preserve"><value>-- दवाई चुनें --</value></data>
+  <data name="Sales_Batch" xml:space="preserve"><value>बैच</value></data>
+  <data name="Sales_BatchFefoLabel" xml:space="preserve"><value>बैच (सबसे पहले समाप्त होने वाला स्वतः चुना जाता है — FEFO)</value></data>
+  <data name="Sales_SelectBatch" xml:space="preserve"><value>-- बैच चुनें --</value></data>
+  <data name="Sales_NoAvailableBatches" xml:space="preserve"><value>इस दवाई के लिए कोई उपलब्ध (गैर-समाप्त, स्टॉक में) बैच नहीं है।</value></data>
+  <data name="Sales_UnitMode" xml:space="preserve"><value>इकाई मोड</value></data>
+  <data name="Sales_PackStrip" xml:space="preserve"><value>पैक/स्ट्रिप</value></data>
+  <data name="Sales_LooseUnit" xml:space="preserve"><value>खुली इकाई</value></data>
+  <data name="Sales_Qty" xml:space="preserve"><value>मात्रा</value></data>
+  <data name="Sales_QtyShort" xml:space="preserve"><value>मात्रा</value></data>
+  <data name="Sales_RateInclusive" xml:space="preserve"><value>दर (GST सहित) *</value></data>
+  <data name="Sales_RatePreTax" xml:space="preserve"><value>दर (कर पूर्व) *</value></data>
+  <data name="Sales_RateHint" xml:space="preserve"><value>बैच विक्रय मूल्य / MRP से लिया गया। आवश्यकता हो तो बदलें।</value></data>
+  <data name="Sales_Price" xml:space="preserve"><value>दर</value></data>
+  <data name="Sales_Gst" xml:space="preserve"><value>GST</value></data>
+  <data name="Sales_GstPercent" xml:space="preserve"><value>GST %</value></data>
+  <data name="Sales_Discount" xml:space="preserve"><value>छूट</value></data>
+  <data name="Sales_DiscountShort" xml:space="preserve"><value>छूट</value></data>
+  <data name="Sales_GstInclusive" xml:space="preserve"><value>GST सहित</value></data>
+  <data name="Sales_AddToCart" xml:space="preserve"><value>कार्ट में जोड़ें</value></data>
+  <data name="Sales_Cart" xml:space="preserve"><value>कार्ट</value></data>
+  <data name="Sales_EmptyCart" xml:space="preserve"><value>कार्ट खाली है। बाईं ओर से आइटम जोड़ें।</value></data>
+  <data name="Sales_Net" xml:space="preserve"><value>शुद्ध राशि</value></data>
+  <data name="Sales_SubtotalTaxable" xml:space="preserve"><value>उप-योग (कर योग्य मूल्य)</value></data>
+  <data name="Sales_Total" xml:space="preserve"><value>कुल</value></data>
+  <data name="Sales_GrandTotal" xml:space="preserve"><value>कुल योग</value></data>
+  <data name="Sales_Customer" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Sales_CustomerNameRequired" xml:space="preserve"><value>ग्राहक का नाम *</value></data>
+  <data name="Sales_Mobile" xml:space="preserve"><value>मोबाइल</value></data>
+  <data name="Sales_PaymentMode" xml:space="preserve"><value>भुगतान का माध्यम</value></data>
+  <data name="Sales_PaymentCash" xml:space="preserve"><value>नकद</value></data>
+  <data name="Sales_PaymentCard" xml:space="preserve"><value>कार्ड</value></data>
+  <data name="Sales_PaymentUpi" xml:space="preserve"><value>UPI</value></data>
+  <data name="Sales_PaymentCredit" xml:space="preserve"><value>उधार (क्रेडिट)</value></data>
+  <data name="Sales_PrescriptionRef" xml:space="preserve"><value>प्रिस्क्रिप्शन संदर्भ</value></data>
+  <data name="Sales_PrescriptionRefPlaceholder" xml:space="preserve"><value>OTC के लिए वैकल्पिक; Rx के लिए आवश्यक</value></data>
+  <data name="Sales_DoctorName" xml:space="preserve"><value>डॉक्टर / चिकित्सक का नाम</value></data>
+  <data name="Sales_DoctorNamePlaceholder" xml:space="preserve"><value>Rx दवाइयों के लिए आवश्यक</value></data>
+  <data name="Sales_DispensingRole" xml:space="preserve"><value>वितरण भूमिका</value></data>
+  <data name="Sales_ActiveStoreLicence" xml:space="preserve"><value>सक्रिय स्टोर लाइसेंस</value></data>
+  <data name="Sales_PharmacistApproved" xml:space="preserve"><value>फार्मासिस्ट स्वीकृत</value></data>
+  <data name="Sales_DuplicateCopyRetained" xml:space="preserve"><value>डुप्लीकेट प्रति सुरक्षित (शेड्यूल X)</value></data>
+  <data name="Sales_DuplicateCopyRef" xml:space="preserve"><value>डुप्लीकेट प्रति संदर्भ (शेड्यूल X)</value></data>
+  <data name="Sales_DuplicateCopyRefPlaceholder" xml:space="preserve"><value>शेड्यूल X वितरण के लिए आवश्यक (उदा. फ़ाइल/स्कैन संदर्भ)</value></data>
+  <data name="Sales_SaveBill" xml:space="preserve"><value>बिक्री पूरी करें</value></data>
+  <data name="Sales_Processing" xml:space="preserve"><value>प्रोसेस हो रहा है...</value></data>
+  <data name="Sales_RemoveItem" xml:space="preserve"><value>कार्ट से आइटम हटाएँ</value></data>
+  <data name="Sales_RecentInvoices" xml:space="preserve"><value>हाल के चालान</value></data>
+  <data name="Sales_NoInvoices" xml:space="preserve"><value>अभी कोई चालान नहीं है।</value></data>
+  <data name="Sales_InvoiceNumber" xml:space="preserve"><value>चालान #</value></data>
+  <data name="Sales_Date" xml:space="preserve"><value>तिथि</value></data>
+  <data name="Sales_Amount" xml:space="preserve"><value>राशि</value></data>
+  <data name="Sales_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Sales_StatusCancelled" xml:space="preserve"><value>रद्द</value></data>
+  <data name="Sales_StatusCompleted" xml:space="preserve"><value>पूर्ण</value></data>
+  <data name="Sales_Receipt" xml:space="preserve"><value>रसीद</value></data>
+  <data name="Sales_Cancel" xml:space="preserve"><value>रद्द करें</value></data>
+  <data name="Sales_InvoicePreview" xml:space="preserve"><value>चालान पूर्वावलोकन</value></data>
+  <data name="Sales_Expiry" xml:space="preserve"><value>समाप्ति</value></data>
+  <data name="Sales_PrintInvoice" xml:space="preserve"><value>प्रिंट</value></data>
+  <data name="Sales_Close" xml:space="preserve"><value>बंद करें</value></data>
+  <data name="Sales_StatutoryWarning" xml:space="preserve"><value>वैधानिक रजिस्टर चेतावनी:</value></data>
   <data name="Inv_Title" xml:space="preserve"><value>स्टॉक और बैच लेजर</value></data>
   <data name="Inv_ReorderList" xml:space="preserve"><value>रीऑर्डर सूची</value></data>
   <data name="Inv_Close" xml:space="preserve"><value>बंद करें</value></data>

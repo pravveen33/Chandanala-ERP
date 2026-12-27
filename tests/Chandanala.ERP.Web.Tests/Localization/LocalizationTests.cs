@@ -84,6 +84,75 @@ public sealed class LocalizationTests
         "Inv_Never"
     ];
 
+    private static readonly string[] SalesKeys =
+    [
+        "Sales_Title",
+        "Sales_AddItem",
+        "Sales_Medicine",
+        "Sales_SelectMedicine",
+        "Sales_Batch",
+        "Sales_BatchFefoLabel",
+        "Sales_SelectBatch",
+        "Sales_NoAvailableBatches",
+        "Sales_UnitMode",
+        "Sales_PackStrip",
+        "Sales_LooseUnit",
+        "Sales_Qty",
+        "Sales_QtyShort",
+        "Sales_RateInclusive",
+        "Sales_RatePreTax",
+        "Sales_RateHint",
+        "Sales_Price",
+        "Sales_Gst",
+        "Sales_GstPercent",
+        "Sales_Discount",
+        "Sales_DiscountShort",
+        "Sales_GstInclusive",
+        "Sales_AddToCart",
+        "Sales_Cart",
+        "Sales_EmptyCart",
+        "Sales_Net",
+        "Sales_SubtotalTaxable",
+        "Sales_Total",
+        "Sales_GrandTotal",
+        "Sales_Customer",
+        "Sales_CustomerNameRequired",
+        "Sales_Mobile",
+        "Sales_PaymentMode",
+        "Sales_PaymentCash",
+        "Sales_PaymentCard",
+        "Sales_PaymentUpi",
+        "Sales_PaymentCredit",
+        "Sales_PrescriptionRef",
+        "Sales_PrescriptionRefPlaceholder",
+        "Sales_DoctorName",
+        "Sales_DoctorNamePlaceholder",
+        "Sales_DispensingRole",
+        "Sales_ActiveStoreLicence",
+        "Sales_PharmacistApproved",
+        "Sales_DuplicateCopyRetained",
+        "Sales_DuplicateCopyRef",
+        "Sales_DuplicateCopyRefPlaceholder",
+        "Sales_SaveBill",
+        "Sales_Processing",
+        "Sales_RemoveItem",
+        "Sales_RecentInvoices",
+        "Sales_NoInvoices",
+        "Sales_InvoiceNumber",
+        "Sales_Date",
+        "Sales_Amount",
+        "Sales_Status",
+        "Sales_StatusCancelled",
+        "Sales_StatusCompleted",
+        "Sales_Receipt",
+        "Sales_Cancel",
+        "Sales_InvoicePreview",
+        "Sales_Expiry",
+        "Sales_PrintInvoice",
+        "Sales_Close",
+        "Sales_StatutoryWarning"
+    ];
+
     [Theory]
     [InlineData("en-IN", "en-IN")]
     [InlineData("te-IN", "te-IN")]
@@ -141,6 +210,29 @@ public sealed class LocalizationTests
                 e => e.Element("value")?.Value ?? string.Empty);
 
         foreach (var key in CoreNavKeys)
+        {
+            Assert.True(entries.TryGetValue(key, out var value), $"Missing key '{key}' in {fileName}");
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty value for key '{key}' in {fileName}");
+        }
+    }
+
+    [Theory]
+    [InlineData("SharedResources.en-IN.resx")]
+    [InlineData("SharedResources.te-IN.resx")]
+    [InlineData("SharedResources.hi-IN.resx")]
+    public void ResourceFiles_ContainNonEmptySalesKeys(string fileName)
+    {
+        var path = Path.Combine(FindRepoRoot(), "src", "Chandanala.ERP.Web", "Resources", fileName);
+        Assert.True(File.Exists(path), $"Expected resource file not found: {path}");
+
+        var doc = XDocument.Load(path);
+        var entries = doc.Root!
+            .Elements("data")
+            .ToDictionary(
+                e => e.Attribute("name")!.Value,
+                e => e.Element("value")?.Value ?? string.Empty);
+
+        foreach (var key in SalesKeys)
         {
             Assert.True(entries.TryGetValue(key, out var value), $"Missing key '{key}' in {fileName}");
             Assert.False(string.IsNullOrWhiteSpace(value), $"Empty value for key '{key}' in {fileName}");
