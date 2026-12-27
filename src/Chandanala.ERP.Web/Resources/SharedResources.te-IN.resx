@@ -290,4 +290,28 @@
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>రుణం విజయవంతంగా సేవ్ అయింది.</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>రుణం వివరాలు సేవ్ కాలేదు. దయచేసి వివరాలను సరిచూసుకోండి.</value></data>
   <data name="Compliance_LoadError" xml:space="preserve"><value>చట్టబద్ధ రిజిస్టర్ వివరాలు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
+  <data name="AiPharm_Title" xml:space="preserve"><value>శ్రీ లింగమూర్తి</value></data>
+  <data name="AiPharm_Subtitle" xml:space="preserve"><value>శారద ఫార్మసీ · AI ఫార్మసిస్ట్ సహాయకుడు</value></data>
+  <data name="AiPharm_OpenAssistant" xml:space="preserve"><value>శ్రీ లింగమూర్తి AI ఫార్మసిస్ట్ సహాయకుడిని తెరవండి</value></data>
+  <data name="AiPharm_CloseAssistant" xml:space="preserve"><value>సహాయకుడిని మూసివేయండి</value></data>
+  <data name="AiPharm_GovernanceTitle" xml:space="preserve"><value>చదవడానికి మాత్రమే మార్గదర్శకత్వం</value></data>
+  <data name="AiPharm_GovernanceNotice" xml:space="preserve"><value>సమాచారం మరియు సిఫార్సులు మాత్రమే అందిస్తుంది. ప్రిస్క్రిప్షన్ మందుల విక్రయం, నియంత్రిత మందుల అమ్మకాలు లేదా ఆర్థిక లావాదేవీలకు అనుమతి ఇవ్వదు.</value></data>
+  <data name="AiPharm_ContextLabel" xml:space="preserve"><value>ప్రస్తుత పేజీ</value></data>
+  <data name="AiPharm_StatusActive" xml:space="preserve"><value>AI సిద్ధంగా ఉంది</value></data>
+  <data name="AiPharm_StatusDisabled" xml:space="preserve"><value>AI నిలిపివేయబడింది</value></data>
+  <data name="AiPharm_ComingSoonMessage" xml:space="preserve"><value>AI మార్గదర్శకత్వం త్వరలో అందుబాటులోకి వస్తుంది. లైవ్ సమాధానాలు ఇంకా అనుసంధానించబడలేదు.</value></data>
+  <data name="AiPharm_DisabledMessage" xml:space="preserve"><value>ఐచ్ఛిక AI (D9_OptionalAI) ప్రస్తుతం నిలిపివేయబడింది. సెట్టింగ్స్ → ఫీచర్ మాడ్యూల్స్‌లో దీనిని ప్రారంభించవచ్చు.</value></data>
+  <data name="AiPharm_InputPlaceholder" xml:space="preserve"><value>ఈ పేజీ గురించి అడగండి (త్వరలో)...</value></data>
+  <data name="AiPharm_SendButton" xml:space="preserve"><value>పంపండి</value></data>
+  <data name="AiPharm_VoiceButton" xml:space="preserve"><value>వాయిస్ ఇన్‌పుట్ (en-IN / te-IN / hi-IN)</value></data>
+  <data name="AiPharm_VoiceUnavailable" xml:space="preserve"><value>వాయిస్ మార్గదర్శక సేవ ఇంకా కాన్ఫిగర్ చేయబడలేదు.</value></data>
+  <data name="AiPharm_CtxDashboard" xml:space="preserve"><value>డ్యాష్‌బోర్డ్</value></data>
+  <data name="AiPharm_CtxMedicines" xml:space="preserve"><value>మందులు</value></data>
+  <data name="AiPharm_CtxInventory" xml:space="preserve"><value>ఇన్వెంటరీ</value></data>
+  <data name="AiPharm_CtxSales" xml:space="preserve"><value>అమ్మకాలు &amp; బిల్లింగ్</value></data>
+  <data name="AiPharm_CtxPurchases" xml:space="preserve"><value>కొనుగోళ్లు</value></data>
+  <data name="AiPharm_CtxFinance" xml:space="preserve"><value>ఫైనాన్స్ &amp; అకౌంటింగ్</value></data>
+  <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>కంప్లయన్స్ &amp; రిజిస్టర్లు</value></data>
+  <data name="AiPharm_CtxSettings" xml:space="preserve"><value>సెట్టింగ్స్ &amp; మాడ్యూల్స్</value></data>
+  <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>వర్క్‌స్పేస్</value></data>
 </root>

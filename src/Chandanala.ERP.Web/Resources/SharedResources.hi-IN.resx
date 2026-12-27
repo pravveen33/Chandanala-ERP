@@ -290,4 +290,28 @@
   <data name="Loan_SavedSuccess" xml:space="preserve"><value>ऋण सफलतापूर्वक सहेजा गया।</value></data>
   <data name="Loan_SaveError" xml:space="preserve"><value>ऋण विवरण सहेजे नहीं जा सके। कृपया जानकारी जांचकर पुनः प्रयास करें।</value></data>
   <data name="Compliance_LoadError" xml:space="preserve"><value>वैधानिक रजिस्टर विवरण लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
+  <data name="AiPharm_Title" xml:space="preserve"><value>श्री लिंगमूर्ति</value></data>
+  <data name="AiPharm_Subtitle" xml:space="preserve"><value>शारदा फ़ार्मेसी · AI फ़ार्मासिस्ट सहायक</value></data>
+  <data name="AiPharm_OpenAssistant" xml:space="preserve"><value>श्री लिंगमूर्ति AI फ़ार्मासिस्ट सहायक खोलें</value></data>
+  <data name="AiPharm_CloseAssistant" xml:space="preserve"><value>सहायक बंद करें</value></data>
+  <data name="AiPharm_GovernanceTitle" xml:space="preserve"><value>केवल पठन-योग्य मार्गदर्शन</value></data>
+  <data name="AiPharm_GovernanceNotice" xml:space="preserve"><value>केवल जानकारी और सुझाव प्रदान करता है। प्रिस्क्रिप्शन दवा वितरण, नियंत्रित दवाओं की बिक्री या वित्तीय लेनदेन को अधिकृत नहीं कर सकता।</value></data>
+  <data name="AiPharm_ContextLabel" xml:space="preserve"><value>वर्तमान पृष्ठ</value></data>
+  <data name="AiPharm_StatusActive" xml:space="preserve"><value>AI सक्रिय</value></data>
+  <data name="AiPharm_StatusDisabled" xml:space="preserve"><value>AI निष्क्रिय</value></data>
+  <data name="AiPharm_ComingSoonMessage" xml:space="preserve"><value>AI मार्गदर्शन शीघ्र उपलब्ध होगा। लाइव उत्तर अभी जुड़े नहीं हैं — कोई नकली सलाह नहीं दिखाई जाती।</value></data>
+  <data name="AiPharm_DisabledMessage" xml:space="preserve"><value>वैकल्पिक AI (D9_OptionalAI) वर्तमान में बंद है। इसे सेटिंग्स → फ़ीचर मॉड्यूल में चालू किया जा सकता है।</value></data>
+  <data name="AiPharm_InputPlaceholder" xml:space="preserve"><value>इस स्क्रीन के बारे में पूछें (शीघ्र)...</value></data>
+  <data name="AiPharm_SendButton" xml:space="preserve"><value>भेजें</value></data>
+  <data name="AiPharm_VoiceButton" xml:space="preserve"><value>वॉइस इनपुट (en-IN / te-IN / hi-IN)</value></data>
+  <data name="AiPharm_VoiceUnavailable" xml:space="preserve"><value>वॉइस मार्गदर्शन सेवा अभी कॉन्फ़िगर नहीं है।</value></data>
+  <data name="AiPharm_CtxDashboard" xml:space="preserve"><value>डैशबोर्ड</value></data>
+  <data name="AiPharm_CtxMedicines" xml:space="preserve"><value>दवाइयाँ</value></data>
+  <data name="AiPharm_CtxInventory" xml:space="preserve"><value>इन्वेंट्री</value></data>
+  <data name="AiPharm_CtxSales" xml:space="preserve"><value>बिक्री व बिलिंग</value></data>
+  <data name="AiPharm_CtxPurchases" xml:space="preserve"><value>खरीद</value></data>
+  <data name="AiPharm_CtxFinance" xml:space="preserve"><value>वित्त व लेखा</value></data>
+  <data name="AiPharm_CtxCompliance" xml:space="preserve"><value>अनुपालन व रजिस्टर</value></data>
+  <data name="AiPharm_CtxSettings" xml:space="preserve"><value>सेटिंग्स व मॉड्यूल</value></data>
+  <data name="AiPharm_CtxGeneral" xml:space="preserve"><value>कार्यक्षेत्र</value></data>
 </root>
