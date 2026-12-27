@@ -5,10 +5,15 @@
     --color-status-warning: #B45309;  /* UX-1.0 accent ref: #D4AF37 */
     --color-status-danger: #B91C1C;
 
-    /* Surfaces */
+    /* Surfaces & Text */
     --color-surface-page: #FFFFFF;
+    --color-surface-card: #FFFFFF;
     --color-surface-muted: #F7F7F7;   /* UX-1.0 soft tint target: #EAFBF5 */
     --color-border-subtle: #D6D5D5;
+    --color-text-primary: #1F2937;
+    --color-text-muted: #6B7280;
+    --color-input-bg: #FFFFFF;
+    --color-table-stripe: #F9FAFB;
 
     /* Spacing Scale (px / rem equivalents) */
     --space-1: 0.25rem;   /* 4px */
@@ -30,12 +35,75 @@
     --font-family-base: "Segoe UI", "Noto Sans", "Noto Sans Telugu", "Nirmala UI", "Gautami", "Noto Sans Devanagari", system-ui, sans-serif;
 }
 
+/* Dark Theme Semantic Variables */
+:root[data-theme="dark"] {
+    --color-brand-primary: #38BDF8;
+    --color-status-success: #34D399;
+    --color-status-warning: #FBBF24;
+    --color-status-danger: #F87171;
+
+    --color-surface-page: #0F172A;
+    --color-surface-card: #1E293B;
+    --color-surface-muted: #111827;
+    --color-border-subtle: #334155;
+    --color-text-primary: #F1F5F9;
+    --color-text-muted: #94A3B8;
+    --color-input-bg: #0F172A;
+    --color-table-stripe: #1E293B;
+    color-scheme: dark;
+}
+
+:root[data-theme="dark"] body {
+    background-color: var(--color-surface-page);
+    color: var(--color-text-primary);
+}
+
+:root[data-theme="dark"] .top-row {
+    background-color: var(--color-surface-muted);
+    border-bottom-color: var(--color-border-subtle);
+}
+
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .modal-content {
+    background-color: var(--color-surface-card);
+    border-color: var(--color-border-subtle);
+    color: var(--color-text-primary);
+}
+
+:root[data-theme="dark"] .card-header.bg-white,
+:root[data-theme="dark"] .table.bg-white,
+:root[data-theme="dark"] .table-light {
+    background-color: var(--color-surface-muted) !important;
+    color: var(--color-text-primary) !important;
+    border-color: var(--color-border-subtle);
+}
+
+:root[data-theme="dark"] .table {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-subtle);
+}
+
+:root[data-theme="dark"] .form-control,
+:root[data-theme="dark"] .form-select {
+    background-color: var(--color-input-bg);
+    border-color: var(--color-border-subtle);
+    color: var(--color-text-primary);
+}
+
+:root[data-theme="dark"] .text-muted {
+    color: var(--color-text-muted) !important;
+}
+
+:root[data-theme="dark"] body.mode-elderly {
+    background-color: var(--color-surface-page);
+}
+
 /* User Preference Overrides (strictly client-side visual only; never alters RBAC) */
 body.mode-elderly {
     --font-size-base: 19px;
     --touch-target-min: 56px;
     font-size: var(--font-size-base);
-    background-color: #FFFFFF;
+    background-color: var(--color-surface-page);
 }
 
 body.mode-elderly .btn,
@@ -136,6 +204,17 @@ h1:focus {
 }
 
 @media print {
+    :root,
+    :root[data-theme="dark"],
+    body,
+    .card,
+    .modal-content,
+    .table {
+        background: #ffffff !important;
+        color: #000000 !important;
+        color-scheme: light !important;
+    }
+
     body * {
         visibility: hidden;
     }
