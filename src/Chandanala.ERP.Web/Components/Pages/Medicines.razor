@@ -1,4 +1,4 @@
-﻿@page "/medicines"
+@page "/medicines"
 @rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.EntityFrameworkCore
@@ -15,7 +15,10 @@
 @inject ICatalogDbContext CatalogDb
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<Medicines> Logger
-<h3 class="mb-4">Medicine Master</h3>
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Web
+@inject IStringLocalizer<SharedResources> L
+<h3 class="mb-4">@L["Med_Title"]</h3>
 @if (!string.IsNullOrWhiteSpace(message))
 {
     <div class="alert @(message.Contains("Successfully") ? "alert-success" : "alert-danger") alert-dismissible fade show">
@@ -25,7 +28,7 @@
 }
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-primary text-white">
-        <strong>@(editingId is null ? "Add" : "Update") Medicine</strong>
+        <strong>@(editingId is null ? L["Med_AddTitle"] : L["Med_UpdateTitle"])</strong>
     </div>
     <div class="card-body">
         <EditForm Model="@form" OnValidSubmit="SaveMedicine" FormName="MedicineForm">
@@ -167,12 +170,12 @@
             <hr />
             <div class="mt-3">
                 <button type="submit" class="btn btn-primary" disabled="@isSaving">
-                    @(isSaving ? "Saving..." : (editingId is null ? "Save Medicine" : "Update Medicine"))
+                    @(isSaving ? L["Pur_Saving"] : (editingId is null ? L["Med_Save"] : L["Med_Update"]))
                 </button>
                 @if (editingId is not null)
                 {
                     <button type="button" class="btn btn-secondary ms-2" @onclick="ClearForm">
-                        Cancel
+                        @L["Pur_Cancel"]
                     </button>
                 }
             </div>
@@ -181,10 +184,10 @@
 </div>
 <div class="card shadow-sm">
     <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <strong>Medicine List (@FilteredMedicines.Count() total)</strong>
+        <strong>@L["Med_ListTitle"] (@FilteredMedicines.Count() total)</strong>
         <div style="min-width: 280px;">
             <input class="form-control"
-                   placeholder="Search Code / Brand / Generic / Barcode..."
+                   placeholder="@L["Med_SearchPlaceholder"]"
                    value="@searchText"
                    @oninput="OnSearchChanged" />
         </div>
@@ -206,7 +209,7 @@
         }
         else if (!FilteredMedicines.Any())
         {
-            <p class="text-muted mb-0">No medicines found.</p>
+            <p class="text-muted mb-0">@L["Med_Empty"]</p>
         }
         else
         {
@@ -241,25 +244,25 @@
                                 <td>
                                     @if (m.IsDiscontinued)
                                     {
-                                        <span class="badge bg-danger">Discontinued</span>
+                                        <span class="badge bg-danger">@L["Med_Discontinued"]</span>
                                     }
                                     else if (m.IsActive)
                                     {
-                                        <span class="badge bg-success">Active</span>
+                                        <span class="badge bg-success">@L["Med_Active"]</span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-secondary">Inactive</span>
+                                        <span class="badge bg-secondary">@L["Med_Inactive"]</span>
                                     }
                                 </td>
                                 <td class="text-nowrap">
                                     <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => EditMedicine(m)">
-                                        Edit
+                                        @L["Pur_Edit"]
                                     </button>
                                     @if (!m.IsDiscontinued)
                                     {
                                         <button class="btn btn-sm btn-outline-danger" @onclick="() => DiscontinueMedicine(m)">
-                                            Discontinue
+                                            @L["Med_Discontinue"]
                                         </button>
                                     }
                                 </td>
@@ -273,7 +276,7 @@
                 <nav>
                     <ul class="pagination mb-0">
                         <li class="page-item @(currentPage == 1 ? "disabled" : "")">
-                            <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">Previous</button>
+                            <button class="page-link" @onclick="() => GoToPage(currentPage - 1)">@L["Med_Previous"]</button>
                         </li>
                         @for (int i = 1; i <= totalPages; i++)
                         {
@@ -283,7 +286,7 @@
                             </li>
                         }
                         <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
-                            <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">Next</button>
+                            <button class="page-link" @onclick="() => GoToPage(currentPage + 1)">@L["Med_Next"]</button>
                         </li>
                     </ul>
                 </nav>
