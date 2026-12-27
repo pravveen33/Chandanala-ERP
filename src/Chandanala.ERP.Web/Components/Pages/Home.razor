@@ -2,83 +2,231 @@
 
 @using Microsoft.EntityFrameworkCore
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Inventory.Services
+@using Chandanala.ERP.Domain.Operations.Entities
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
+@inject ILogger<Home> Logger
 
 <PageTitle>Home</PageTitle>
 
-<h3 class="mb-4">Chandanala ERP — Overview</h3>
+<h3 class="mb-3">Chandanala ERP — Overview</h3>
 
-<h5 class="mb-3">Stock Alerts</h5>
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
+
 <div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <a href="/stock?filter=low-stock" class="text-decoration-none">
+    <div class="col-6 col-lg-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Active Medicines</div>
+                <div class="fs-4 fw-bold">@activeMedicinesCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="/reorder" class="text-decoration-none">
             <div class="card border-info shadow-sm h-100">
-                <div class="card-body d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-muted small">Low Stock</div>
-                        <div class="fs-3 fw-bold text-dark">@lowStockCount</div>
-                    </div>
-                    <span class="badge bg-info text-dark">View</span>
+                <div class="card-body">
+                    <div class="text-muted small">Low Stock Alerts</div>
+                    <div class="fs-4 fw-bold text-dark">@lowStockCount</div>
                 </div>
             </div>
         </a>
     </div>
-    <div class="col-md-4">
+    <div class="col-6 col-lg-3">
         <a href="/stock?filter=near-expiry" class="text-decoration-none">
             <div class="card border-warning shadow-sm h-100">
-                <div class="card-body d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-muted small">Near Expiry (90d)</div>
-                        <div class="fs-3 fw-bold text-dark">@nearExpiryCount</div>
-                    </div>
-                    <span class="badge bg-warning text-dark">View</span>
+                <div class="card-body">
+                    <div class="text-muted small">Expiring Soon (90d)</div>
+                    <div class="fs-4 fw-bold text-dark">@nearExpiryCount</div>
                 </div>
             </div>
         </a>
     </div>
-    <div class="col-md-4">
-        <a href="/stock?filter=expired" class="text-decoration-none">
-            <div class="card border-danger shadow-sm h-100">
-                <div class="card-body d-flex justify-content-between align-items-center">
-                    <div>
-                        <div class="text-muted small">Expired Batches</div>
-                        <div class="fs-3 fw-bold text-danger">@expiredCount</div>
-                    </div>
-                    <span class="badge bg-danger">View</span>
+    <div class="col-6 col-lg-3">
+        <a href="/sales-summary" class="text-decoration-none">
+            <div class="card border-success shadow-sm h-100">
+                <div class="card-body">
+                    <div class="text-muted small">Today's Revenue</div>
+                    <div class="fs-4 fw-bold text-success">&#8377;@todayRevenue.ToString("N2")</div>
                 </div>
             </div>
         </a>
     </div>
 </div>
 
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Top 5 Low Stock Alerts</strong>
+                <a href="/reorder" class="small text-decoration-none">View All &rarr;</a>
+            </div>
+            <div class="card-body p-0">
+                @if (topLowStock.Count == 0)
+                {
+                    <p class="text-muted small p-3 mb-0">No low-stock medicines right now.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th class="text-end">Avail</th>
+                                    <th class="text-end">Reorder</th>
+                                    <th class="text-end">Suggest</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in topLowStock)
+                                {
+                                    <tr>
+                                        <td>@item.MedicineName</td>
+                                        <td class="text-end">@item.Available</td>
+                                        <td class="text-end">@item.Threshold</td>
+                                        <td class="text-end fw-semibold">@item.SuggestedQty</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Top 5 Expiry Alerts (@expiredCount expired)</strong>
+                <a href="/stock" class="small text-decoration-none">View All &rarr;</a>
+            </div>
+            <div class="card-body p-0">
+                @if (topExpiryAlerts.Count == 0)
+                {
+                    <p class="text-muted small p-3 mb-0">No expired or near-expiry batches.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Medicine</th>
+                                    <th>Batch</th>
+                                    <th>Expiry</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in topExpiryAlerts)
+                                {
+                                    <tr class="@(item.IsExpired ? "table-danger" : "table-warning")">
+                                        <td>@item.MedicineName</td>
+                                        <td>@item.BatchNumber</td>
+                                        <td>@item.ExpiryDate.ToString("dd-MMM-yyyy")</td>
+                                        <td>
+                                            <span class="badge @(item.IsExpired ? "bg-danger" : "bg-warning text-dark")">
+                                                @(item.IsExpired ? "Expired" : "Near Expiry")
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
 @code {
+    private sealed record LowStockAlertRow(string MedicineName, int Available, int Threshold, int SuggestedQty);
+    private sealed record ExpiryAlertRow(string MedicineName, string BatchNumber, DateOnly ExpiryDate, bool IsExpired);
+
+    private int activeMedicinesCount;
     private int lowStockCount;
     private int nearExpiryCount;
     private int expiredCount;
+    private decimal todayRevenue;
+    private string errorMessage = string.Empty;
+    private List<LowStockAlertRow> topLowStock = [];
+    private List<ExpiryAlertRow> topExpiryAlerts = [];
 
     protected override async Task OnInitializedAsync()
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
-        var nearExpiryCutoff = today.AddDays(90);
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
 
-        var activeBatches = await OperationsDb.Batches.AsNoTracking()
-            .Where(b => b.IsActive)
-            .Select(b => new { b.MedicineId, b.QuantityAvailable, b.ExpiryDate })
-            .ToListAsync();
+            var medicines = await CatalogDb.Medicines.AsNoTracking()
+                .Where(m => m.IsActive)
+                .Select(m => new { m.Id, m.BrandName, m.ReorderLevel, m.MinimumStock, m.MaximumStock })
+                .ToListAsync();
 
-        var medicineThresholds = await CatalogDb.Medicines.AsNoTracking()
-            .Where(m => m.IsActive)
-            .Select(m => new { m.Id, Threshold = m.ReorderLevel > 0 ? m.ReorderLevel : m.MinimumStock })
-            .ToDictionaryAsync(m => m.Id, m => m.Threshold);
+            var medicineNames = medicines.ToDictionary(m => m.Id, m => m.BrandName);
+            activeMedicinesCount = medicines.Count;
 
-        expiredCount = activeBatches.Count(b => b.ExpiryDate < today);
-        nearExpiryCount = activeBatches.Count(b => b.ExpiryDate >= today && b.ExpiryDate <= nearExpiryCutoff);
-        lowStockCount = activeBatches.Count(b =>
-            b.QuantityAvailable > 0
-            && medicineThresholds.TryGetValue(b.MedicineId, out var threshold)
-            && threshold > 0
-            && b.QuantityAvailable <= threshold);
+            var activeBatches = await OperationsDb.Batches.AsNoTracking()
+                .Where(b => b.IsActive)
+                .ToListAsync();
+
+            var stockByMedicine = activeBatches
+                .Where(b => !FefoBatchSelector.IsExpired(b, today) && b.QuantityAvailable > 0)
+                .GroupBy(b => b.MedicineId)
+                .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityAvailable));
+
+            var lowStockItems = medicines
+                .Select(m =>
+                {
+                    var available = stockByMedicine.TryGetValue(m.Id, out var qty) ? qty : 0;
+                    var eval = ReorderPointEvaluator.Evaluate(available, m.ReorderLevel, m.MinimumStock, m.MaximumStock);
+                    return new { m.BrandName, Eval = eval };
+                })
+                .Where(x => x.Eval.NeedsReorder)
+                .OrderBy(x => x.Eval.AvailableQuantity)
+                .ThenBy(x => x.BrandName)
+                .ToList();
+
+            lowStockCount = lowStockItems.Count;
+            topLowStock = lowStockItems
+                .Take(5)
+                .Select(x => new LowStockAlertRow(
+                    x.BrandName,
+                    x.Eval.AvailableQuantity,
+                    x.Eval.Threshold,
+                    x.Eval.SuggestedOrderQuantity))
+                .ToList();
+
+            var orderedBatches = FefoBatchSelector.OrderByFefo(activeBatches);
+            expiredCount = orderedBatches.Count(b => FefoBatchSelector.IsExpired(b, today));
+            nearExpiryCount = orderedBatches.Count(b => FefoBatchSelector.IsNearExpiry(b, today));
+
+            topExpiryAlerts = orderedBatches
+                .Where(b => FefoBatchSelector.IsExpired(b, today) || FefoBatchSelector.IsNearExpiry(b, today))
+                .Take(5)
+                .Select(b => new ExpiryAlertRow(
+                    medicineNames.TryGetValue(b.MedicineId, out var name) ? name : "Unknown",
+                    b.BatchNumber,
+                    b.ExpiryDate,
+                    FefoBatchSelector.IsExpired(b, today)))
+                .ToList();
+
+            todayRevenue = await OperationsDb.Sales.AsNoTracking()
+                .Where(s => s.SaleDate == today && s.Status == SaleStatus.Completed)
+                .SumAsync(s => s.GrandTotal);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load dashboard overview.");
+            errorMessage = "Failed to load dashboard overview. Please try again or contact support.";
+        }
     }
 }

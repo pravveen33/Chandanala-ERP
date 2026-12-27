@@ -1,0 +1,204 @@
+@implements IDisposable
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.JSInterop
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Inventory.Services
+@inject ICatalogDbContext CatalogDb
+@inject IOperationsDbContext OperationsDb
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ILogger<QuickSearchBar> Logger
+
+<div class="d-flex align-items-center gap-2">
+    <button type="button"
+            class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-1"
+            aria-label="Quick search (Ctrl+K)"
+            @onclick="OpenModal">
+        <span>Search</span>
+        <kbd class="small bg-light text-dark border px-1">Ctrl+K</kbd>
+    </button>
+
+    <a href="/stock?filter=near-expiry"
+       class="btn btn-sm btn-outline-secondary position-relative"
+       aria-label="@($"Alerts: {totalAlertCount} items requiring attention")">
+        <span aria-hidden="true">&#128276;</span>
+        @if (totalAlertCount > 0)
+        {
+            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                @(totalAlertCount > 99 ? "99+" : totalAlertCount.ToString())
+            </span>
+        }
+    </a>
+</div>
+
+@if (isOpen)
+{
+    <div class="modal-backdrop fade show" @onclick="CloseModal"></div>
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true" aria-label="Quick jump navigation">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header py-2">
+                    <input type="search"
+                           class="form-control form-control-sm border-0"
+                           placeholder="Jump to module (Sales, Stock, Reorder, Purchases, Medicines, Suppliers, Settings)..."
+                           aria-label="Search modules"
+                           value="@query"
+                           @oninput="OnQueryChanged"
+                           @onkeydown="OnInputKeyDown" />
+                    <button type="button" class="btn-close ms-2" aria-label="Close quick search" @onclick="CloseModal"></button>
+                </div>
+                <div class="list-group list-group-flush">
+                    @if (FilteredRoutes.Count == 0)
+                    {
+                        <div class="list-group-item text-muted small">No matching routes found.</div>
+                    }
+                    else
+                    {
+                        @foreach (var item in FilteredRoutes)
+                        {
+                            <button type="button"
+                                    class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
+                                    @onclick="() => NavigateTo(item.Href)">
+                                <span>@item.Label</span>
+                                <small class="text-muted">@item.Href</small>
+                            </button>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private sealed record QuickRoute(string Label, string Href, string Keywords);
+
+    private static readonly QuickRoute[] Routes =
+    [
+        new("Dashboard / Home", "/", "home overview kpi"),
+        new("Sales / Billing", "/sales", "pos billing invoice"),
+        new("Stock & Batch Ledger", "/stock", "inventory fefo batch expiry"),
+        new("Reorder List", "/reorder", "low stock shortage reorder"),
+        new("Purchases", "/purchases", "procurement grn bill"),
+        new("Medicines", "/medicines", "catalog drug master"),
+        new("Suppliers", "/suppliers", "vendor distributor"),
+        new("Settlement Vouchers", "/finance/settlement-vouchers", "payment receipt finance"),
+        new("Statutory Registers", "/compliance/statutory-registers", "schedule h1 x compliance"),
+        new("Feature Modules", "/settings/modules", "settings toggle ai")
+    ];
+
+    private DotNetObjectReference<QuickSearchBar>? _dotNetRef;
+    private bool isOpen;
+    private string query = string.Empty;
+    private int totalAlertCount;
+
+    private IReadOnlyList<QuickRoute> FilteredRoutes => string.IsNullOrWhiteSpace(query)
+        ? Routes
+        : Routes.Where(r =>
+            r.Label.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+            || r.Href.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)
+            || r.Keywords.Contains(query.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            var activeBatches = await OperationsDb.Batches.AsNoTracking()
+                .Where(b => b.IsActive)
+                .ToListAsync();
+
+            var medicines = await CatalogDb.Medicines.AsNoTracking()
+                .Where(m => m.IsActive)
+                .Select(m => new { m.Id, m.ReorderLevel, m.MinimumStock })
+                .ToListAsync();
+
+            var stockByMedicine = activeBatches
+                .Where(b => !FefoBatchSelector.IsExpired(b, today) && b.QuantityAvailable > 0)
+                .GroupBy(b => b.MedicineId)
+                .ToDictionary(g => g.Key, g => g.Sum(b => b.QuantityAvailable));
+
+            var lowStockCount = medicines.Count(m =>
+            {
+                var available = stockByMedicine.TryGetValue(m.Id, out var qty) ? qty : 0;
+                return ReorderPointEvaluator.IsLowStock(available, m.ReorderLevel, m.MinimumStock);
+            });
+
+            var expiringSoonCount = activeBatches.Count(b => FefoBatchSelector.IsNearExpiry(b, today));
+            totalAlertCount = lowStockCount + expiringSoonCount;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to compute top-bar alert badge count.");
+            totalAlertCount = 0;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            _dotNetRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("chandanalaQuickSearch.register", _dotNetRef);
+        }
+        catch (JSException)
+        {
+            // Ignore interop timing failures during prerender/disconnect.
+        }
+    }
+
+    [JSInvokable]
+    public Task OpenModal()
+    {
+        isOpen = true;
+        query = string.Empty;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task CloseModal()
+    {
+        if (!isOpen)
+            return Task.CompletedTask;
+
+        isOpen = false;
+        query = string.Empty;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void OnQueryChanged(ChangeEventArgs e)
+    {
+        query = e.Value?.ToString() ?? string.Empty;
+    }
+
+    private void OnInputKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && FilteredRoutes.Count > 0)
+        {
+            NavigateTo(FilteredRoutes[0].Href);
+        }
+        else if (e.Key == "Escape")
+        {
+            isOpen = false;
+            query = string.Empty;
+        }
+    }
+
+    private void NavigateTo(string href)
+    {
+        isOpen = false;
+        query = string.Empty;
+        Navigation.NavigateTo(href);
+    }
+
+    public void Dispose()
+    {
+        _ = JS.InvokeVoidAsync("chandanalaQuickSearch.unregister");
+        _dotNetRef?.Dispose();
+    }
+}
