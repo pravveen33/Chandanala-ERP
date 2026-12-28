@@ -170,6 +170,7 @@ using (var scope = app.Services.CreateScope())
     // Seed master data
     await MasterDataSeeder.SeedAsync(catalogDbContext);
     await MedicineCategorySeeder.SeedAsync(catalogDbContext);
+    await MedicineClassificationSeeder.SeedAsync(catalogDbContext);
 }
 // ======================================================
 // HTTP Pipeline

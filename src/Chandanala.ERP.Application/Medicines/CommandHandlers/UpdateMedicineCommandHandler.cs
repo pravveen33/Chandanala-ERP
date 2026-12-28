@@ -43,7 +43,10 @@ public sealed class UpdateMedicineCommandHandler
             command.StorageConditionId,
             command.MedicineScheduleId,
             command.RackId,
-            command.ShelfId);
+            command.ShelfId,
+            command.RouteOfAdministrationId,
+            command.ReleaseTypeId,
+            command.PackagingTypeId);
         medicine.UpdateDetails(
             command.GenericName,
             command.HsnCode,

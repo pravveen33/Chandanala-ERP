@@ -28,4 +28,7 @@ public sealed record UpdateMedicineCommand(
     string? Composition = null,
     string? Division = null,
     decimal? WholesalePrice = null,
-    ProductStatus Status = ProductStatus.Active);
+    ProductStatus Status = ProductStatus.Active,
+    Guid? RouteOfAdministrationId = null,
+    Guid? ReleaseTypeId = null,
+    Guid? PackagingTypeId = null);

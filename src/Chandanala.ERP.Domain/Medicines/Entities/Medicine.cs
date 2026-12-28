@@ -28,6 +28,9 @@ public sealed class Medicine : AuditableEntity
     public Guid ManufacturerId { get; private set; }
     public Guid CategoryId { get; private set; }
     public Guid DosageFormId { get; private set; }
+    public Guid? RouteOfAdministrationId { get; private set; }
+    public Guid? ReleaseTypeId { get; private set; }
+    public Guid? PackagingTypeId { get; private set; }
     public Guid PackTypeId { get; private set; }
     public Guid? PackSizeId { get; private set; }
     public Guid UnitOfMeasureId { get; private set; }
@@ -93,7 +96,10 @@ public sealed class Medicine : AuditableEntity
         Guid storageConditionId,
         Guid medicineScheduleId,
         Guid? rackId = null,
-        Guid? shelfId = null)
+        Guid? shelfId = null,
+        Guid? routeOfAdministrationId = null,
+        Guid? releaseTypeId = null,
+        Guid? packagingTypeId = null)
     {
         ManufacturerId = manufacturerId;
         CategoryId = categoryId;
@@ -105,6 +111,9 @@ public sealed class Medicine : AuditableEntity
         MedicineScheduleId = medicineScheduleId;
         RackId = rackId;
         ShelfId = shelfId;
+        RouteOfAdministrationId = routeOfAdministrationId;
+        ReleaseTypeId = releaseTypeId;
+        PackagingTypeId = packagingTypeId;
     }
     public void UpdateDetails(
         string genericName,

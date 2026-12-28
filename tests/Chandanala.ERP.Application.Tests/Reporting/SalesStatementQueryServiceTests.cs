@@ -170,6 +170,9 @@ public sealed class SalesStatementQueryServiceTests
         public DbSet<Category> Categories { get; } = new InMemoryDbSet<Category>();
         public DbSet<Manufacturer> Manufacturers { get; } = new InMemoryDbSet<Manufacturer>();
         public DbSet<DosageForm> DosageForms { get; } = new InMemoryDbSet<DosageForm>();
+        public DbSet<RouteOfAdministration> RoutesOfAdministration { get; } = new InMemoryDbSet<RouteOfAdministration>();
+        public DbSet<ReleaseType> ReleaseTypes { get; } = new InMemoryDbSet<ReleaseType>();
+        public DbSet<PackagingType> PackagingTypes { get; } = new InMemoryDbSet<PackagingType>();
         public DbSet<MedicineBatch> MedicineBatches { get; } = new InMemoryDbSet<MedicineBatch>();
         public DbSet<PackType> PackTypes { get; } = new InMemoryDbSet<PackType>();
         public DbSet<PackSize> PackSizes { get; } = new InMemoryDbSet<PackSize>();

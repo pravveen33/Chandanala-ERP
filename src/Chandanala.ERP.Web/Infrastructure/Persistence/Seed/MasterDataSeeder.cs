@@ -45,6 +45,18 @@ public static class MasterDataSeeder
         ("KEEP_DRY", "Keep Dry / Away from Moisture")
     ];
 
+    private static readonly (string Code, string Name)[] ScheduleDefinitions =
+    [
+        ("NON_SCHED", "Non-Scheduled (OTC)"),
+        ("H", "Schedule H"),
+        ("H1", "Schedule H1"),
+        ("G", "Schedule G"),
+        ("X", "Schedule X (NDPS / Restricted)"),
+        ("C", "Schedule C"),
+        ("C1", "Schedule C1"),
+        ("K", "Schedule K")
+    ];
+
     private static readonly (string Code, string DisplayName, decimal Quantity, string Unit, int DisplayOrder)[] PackSizeDefinitions =
     [
         ("1X1", "1*1", 1m, "UNIT", 1),
@@ -128,6 +140,19 @@ public static class MasterDataSeeder
             if (!existingStorageCodes.Contains(code))
             {
                 db.StorageConditions.Add(StorageCondition.Create(code, name));
+            }
+        }
+
+        // Idempotent code-based MedicineSchedule seeding
+        var existingScheduleCodes = new HashSet<string>(
+            await db.MedicineSchedules.AsNoTracking().Select(s => s.Code).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (code, name) in ScheduleDefinitions)
+        {
+            if (!existingScheduleCodes.Contains(code))
+            {
+                db.MedicineSchedules.Add(MedicineSchedule.Create(code, name));
             }
         }
 

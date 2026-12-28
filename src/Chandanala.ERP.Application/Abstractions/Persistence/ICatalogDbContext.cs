@@ -13,6 +13,12 @@ public interface ICatalogDbContext
 
     DbSet<DosageForm> DosageForms { get; }
 
+    DbSet<RouteOfAdministration> RoutesOfAdministration { get; }
+
+    DbSet<ReleaseType> ReleaseTypes { get; }
+
+    DbSet<PackagingType> PackagingTypes { get; }
+
     DbSet<MedicineBatch> MedicineBatches { get; }
 
     DbSet<PackType> PackTypes { get; }
