@@ -13,6 +13,9 @@ public sealed class CatalogDbContext : DbContext, ICatalogDbContext
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
     public DbSet<DosageForm> DosageForms => Set<DosageForm>();
+    public DbSet<RouteOfAdministration> RoutesOfAdministration => Set<RouteOfAdministration>();
+    public DbSet<ReleaseType> ReleaseTypes => Set<ReleaseType>();
+    public DbSet<PackagingType> PackagingTypes => Set<PackagingType>();
     public DbSet<MedicineSchedule> MedicineSchedules => Set<MedicineSchedule>();
     public DbSet<StorageCondition> StorageConditions => Set<StorageCondition>();
     public DbSet<PackType> PackTypes => Set<PackType>();

@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
@@ -27,6 +27,9 @@ public sealed class GetMedicineByIdQueryHandler
                 ManufacturerId = m.ManufacturerId,
                 CategoryId = m.CategoryId,
                 DosageFormId = m.DosageFormId,
+                RouteOfAdministrationId = m.RouteOfAdministrationId,
+                ReleaseTypeId = m.ReleaseTypeId,
+                PackagingTypeId = m.PackagingTypeId,
                 PackTypeId = m.PackTypeId,
                 PackSizeId = m.PackSizeId,
                 UnitOfMeasureId = m.UnitOfMeasureId,

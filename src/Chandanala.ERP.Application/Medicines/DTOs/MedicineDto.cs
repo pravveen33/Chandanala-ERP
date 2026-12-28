@@ -17,6 +17,9 @@ public sealed class MedicineDto
     public Guid ManufacturerId { get; init; }
     public Guid CategoryId { get; init; }
     public Guid DosageFormId { get; init; }
+    public Guid? RouteOfAdministrationId { get; init; }
+    public Guid? ReleaseTypeId { get; init; }
+    public Guid? PackagingTypeId { get; init; }
     public Guid PackTypeId { get; init; }
     public Guid? PackSizeId { get; init; }
     public Guid UnitOfMeasureId { get; init; }

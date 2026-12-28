@@ -287,6 +287,9 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.Property<Guid>("PackTypeId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PackagingTypeId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("PharmacistValidationRequired")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -299,6 +302,9 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("ReleaseTypeId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Remarks")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -308,6 +314,9 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
 
                     b.Property<bool>("RequiresPrescription")
                         .HasColumnType("boolean");
+
+                    b.Property<Guid?>("RouteOfAdministrationId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("ShelfId")
                         .HasColumnType("uuid");
@@ -525,6 +534,50 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.ToTable("PackTypes", "catalog");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.PackagingType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("PackagingType", "catalog");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.ProductCodeSequence", b =>
                 {
                     b.Property<Guid>("Id")
@@ -557,6 +610,94 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                         .IsUnique();
 
                     b.ToTable("product_code_sequences", "catalog");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.ReleaseType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("ReleaseType", "catalog");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.RouteOfAdministration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("RouteOfAdministration", "catalog");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.StorageCondition", b =>

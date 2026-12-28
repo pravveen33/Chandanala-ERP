@@ -46,7 +46,10 @@
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Barcode</label>
-                    <InputText class="form-control" @bind-Value="form.Barcode" />
+                    <div class="input-group">
+                        <InputText class="form-control" @bind-Value="form.Barcode" placeholder="Scan or generate" />
+                        <button type="button" class="btn btn-outline-secondary" @onclick="GenerateBarcode" title="Auto-generate internal EAN-13 barcode">Generate</button>
+                    </div>
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Brand Name *</label>
@@ -101,10 +104,20 @@
                     </select>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Pack Type</label>
-                    <select class="form-select" @bind="form.PackTypeId">
-                        <option value="@Guid.Empty">Select</option>
-                        @foreach (var item in packTypes)
+                    <label class="form-label">Release Type</label>
+                    <select class="form-select" @bind="form.ReleaseTypeId">
+                        <option value="">Select</option>
+                        @foreach (var item in releaseTypes)
+                        {
+                            <option value="@item.Id">@item.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Packaging Type</label>
+                    <select class="form-select" @bind="form.PackagingTypeId">
+                        <option value="">Select</option>
+                        @foreach (var item in packagingTypes)
                         {
                             <option value="@item.Id">@item.Name</option>
                         }
@@ -112,13 +125,20 @@
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Pack Size</label>
-                    <select class="form-select" @bind="form.PackSizeId">
-                        <option value="">Select</option>
-                        @foreach (var item in packSizes)
-                        {
-                            <option value="@item.Id">@item.Name</option>
-                        }
-                    </select>
+                    <div class="input-group">
+                        <select class="form-select" @bind="form.PackSizeId">
+                            <option value="">Select</option>
+                            @foreach (var item in packSizes)
+                            {
+                                <option value="@item.Id">@item.Name</option>
+                            }
+                        </select>
+                        <input type="number" class="form-control" style="max-width: 62px;" min="1" max="9" title="Outer count (1–9)" aria-label="Pack outer count 1 to 9" @bind="customPackMultiplier" />
+                        <span class="input-group-text px-2">x</span>
+                        <input type="number" class="form-control" style="max-width: 78px;" min="1" max="999" title="Units per pack (1–999)" aria-label="Pack units 1 to 999" @bind="customPackUnits" />
+                        <button type="button" class="btn btn-outline-secondary" @onclick="ApplyCustomPackSizeAsync" title="Select or create pack size">Set</button>
+                    </div>
+                    <div class="form-text">Custom: <code>@(customPackMultiplier)x@(customPackUnits)</code> (1–9 x 1–999)</div>
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Unit of Measure</label>
@@ -378,6 +398,9 @@
         public Guid ManufacturerId { get; set; }
         public Guid CategoryId { get; set; }
         public Guid DosageFormId { get; set; }
+        public Guid? RouteOfAdministrationId { get; set; }
+        public Guid? ReleaseTypeId { get; set; }
+        public Guid? PackagingTypeId { get; set; }
         public Guid PackTypeId { get; set; }
         public Guid? PackSizeId { get; set; }
         public Guid UnitOfMeasureId { get; set; }
@@ -406,12 +429,74 @@
     private List<LookupItem> manufacturers = new();
     private List<LookupItem> categories = new();
     private List<LookupItem> dosageForms = new();
+    private List<LookupItem> routesOfAdministration = new();
+    private List<LookupItem> releaseTypes = new();
+    private List<LookupItem> packagingTypes = new();
     private List<LookupItem> packTypes = new();
     private List<LookupItem> packSizes = new();
     private List<LookupItem> unitOfMeasures = new();
     private List<LookupItem> medicineSchedules = new();
     private List<LookupItem> storageConditions = new();
     private Guid defaultStorageConditionId = Guid.Empty;
+    private int customPackMultiplier = 1;
+    private int customPackUnits = 10;
+    private void GenerateBarcode()
+    {
+        var existing = new HashSet<string>(
+            medicines.Select(m => m.Barcode?.Trim() ?? string.Empty).Where(b => b.Length > 0),
+            StringComparer.OrdinalIgnoreCase);
+        for (var attempt = 0; attempt < 25; attempt++)
+        {
+            var body = "200" + Random.Shared.Next(0, 1_000_000_000).ToString("D9");
+            var sum = 0;
+            for (var i = 0; i < 12; i++)
+            {
+                var digit = body[i] - '0';
+                sum += (i % 2 == 0) ? digit : digit * 3;
+            }
+            var check = (10 - (sum % 10)) % 10;
+            var candidate = body + check;
+            if (!existing.Contains(candidate))
+            {
+                form.Barcode = candidate;
+                return;
+            }
+        }
+    }
+    private async Task ApplyCustomPackSizeAsync()
+    {
+        var mult = Math.Clamp(customPackMultiplier, 1, 9);
+        var units = Math.Clamp(customPackUnits, 1, 999);
+        customPackMultiplier = mult;
+        customPackUnits = units;
+        var code = $"{mult}X{units}";
+        var displayName = $"{mult}*{units}";
+        var existing = await CatalogDb.PackSizes.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Code == code);
+        if (existing is null)
+        {
+            var created = new PackSize
+            {
+                Id = Guid.NewGuid(),
+                Code = code,
+                DisplayName = displayName,
+                Quantity = mult * units,
+                Unit = "UNIT",
+                DisplayOrder = 1000 + units,
+                IsActive = true
+            };
+            CatalogDb.PackSizes.Add(created);
+            await CatalogDb.SaveChangesAsync();
+            existing = created;
+            packSizes = await CatalogDb.PackSizes.AsNoTracking()
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.DisplayOrder)
+                .ThenBy(x => x.DisplayName)
+                .Select(x => new LookupItem(x.Id, x.DisplayName))
+                .ToListAsync();
+        }
+        form.PackSizeId = existing.Id;
+    }
     private IEnumerable<string> DistinctBrandNames =>
         medicines.Select(m => m.BrandName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
     private IEnumerable<string> DistinctGenericNames =>
@@ -473,6 +558,12 @@
             categories = await CatalogDb.Categories.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
             dosageForms = await CatalogDb.DosageForms.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            routesOfAdministration = await CatalogDb.RoutesOfAdministration.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            releaseTypes = await CatalogDb.ReleaseTypes.AsNoTracking()
+                .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            packagingTypes = await CatalogDb.PackagingTypes.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
             packTypes = await CatalogDb.PackTypes.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
@@ -628,7 +719,10 @@
                     Composition: form.Composition,
                     Division: form.Division,
                     WholesalePrice: form.WholesalePrice,
-                    Status: form.Status);
+                    Status: form.Status,
+                    RouteOfAdministrationId: form.RouteOfAdministrationId,
+                    ReleaseTypeId: form.ReleaseTypeId,
+                    PackagingTypeId: form.PackagingTypeId);
                 await CreateMedicineHandler.HandleAsync(command);
                 message = "Medicine Saved Successfully.";
             }
@@ -658,7 +752,10 @@
                     Composition: form.Composition,
                     Division: form.Division,
                     WholesalePrice: form.WholesalePrice,
-                    Status: form.Status);
+                    Status: form.Status,
+                    RouteOfAdministrationId: form.RouteOfAdministrationId,
+                    ReleaseTypeId: form.ReleaseTypeId,
+                    PackagingTypeId: form.PackagingTypeId);
                 var updated = await UpdateMedicineHandler.HandleAsync(command);
                 message = updated
                     ? "Medicine Updated Successfully."
@@ -688,6 +785,9 @@
             ManufacturerId = selected.ManufacturerId,
             CategoryId = selected.CategoryId,
             DosageFormId = selected.DosageFormId,
+            RouteOfAdministrationId = selected.RouteOfAdministrationId,
+            ReleaseTypeId = selected.ReleaseTypeId,
+            PackagingTypeId = selected.PackagingTypeId,
             PackTypeId = selected.PackTypeId,
             PackSizeId = selected.PackSizeId,
             UnitOfMeasureId = selected.UnitOfMeasureId,
