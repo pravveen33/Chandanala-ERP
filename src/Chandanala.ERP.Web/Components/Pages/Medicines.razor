@@ -7,6 +7,7 @@
 @using Chandanala.ERP.Application.Medicines.Commands
 @using Chandanala.ERP.Application.Medicines.CommandHandlers
 @using Chandanala.ERP.Application.Medicines.DTOs
+@using Chandanala.ERP.Application.Medicines.Services
 @using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Application.Medicines.QueryHandlers
 @inject GetMedicinesQueryHandler GetMedicinesHandler
@@ -37,9 +38,11 @@
             <ValidationSummary />
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Medicine Code *</label>
-                    <InputText class="form-control" @bind-Value="form.MedicineCode" disabled="@(editingId is not null)" />
-                    <ValidationMessage For="@(() => form.MedicineCode)" />
+                    <label class="form-label">Medicine Code</label>
+                    <InputText class="form-control"
+                               @bind-Value="form.MedicineCode"
+                               placeholder="@(editingId is null ? "Auto-generated on save" : "")"
+                               disabled />
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Barcode</label>
@@ -193,6 +196,33 @@
                     </div>
                 </div>
             </div>
+            @if (compositeDuplicates.Count > 0)
+            {
+                <div class="alert alert-warning mt-3" role="alert">
+                    <strong>Potential duplicate product(s) found:</strong>
+                    <ul class="mb-2 mt-1">
+                        @foreach (var dup in compositeDuplicates)
+                        {
+                            <li>
+                                <code>@dup.MedicineCode</code> &mdash; @dup.BrandName
+                                @if (!string.IsNullOrWhiteSpace(dup.Strength))
+                                {
+                                    <span> (@dup.Strength)</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               id="ackDuplicateWarning"
+                               @bind="duplicateWarningAcknowledged" />
+                        <label class="form-check-label" for="ackDuplicateWarning">
+                            I have reviewed the existing product(s) above and want to save this as a separate record.
+                        </label>
+                    </div>
+                </div>
+            }
             <hr />
             <div class="mt-3">
                 <button type="submit" class="btn btn-primary" disabled="@isSaving">
@@ -327,7 +357,6 @@
     private sealed record LookupItem(Guid Id, string Name);
     private sealed class MedicineFormModel
     {
-        [Required(ErrorMessage = "Medicine Code is required.")]
         public string MedicineCode { get; set; } = string.Empty;
         public string Barcode { get; set; } = string.Empty;
         [Required(ErrorMessage = "Brand Name is required.")]
@@ -372,6 +401,8 @@
     private List<LookupItem> storageConditions = new();
     private string searchText = string.Empty;
     private string message = string.Empty;
+    private IReadOnlyList<MedicineDuplicateCandidate> compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
+    private bool duplicateWarningAcknowledged = false;
     private bool isSaving = false;
     private bool isLoading = true;
     private Guid? editingId = null;
@@ -480,31 +511,45 @@
         try
         {
             bool isNew = editingId is null;
-            if (isNew)
+            var candidate = new MedicineDuplicateCandidate(
+                Id: editingId ?? Guid.Empty,
+                MedicineCode: form.MedicineCode.Trim(),
+                BrandName: form.BrandName.Trim(),
+                Barcode: form.Barcode,
+                ManufacturerId: form.ManufacturerId,
+                Strength: form.Strength,
+                DosageFormId: form.DosageFormId,
+                PackSizeId: form.PackSizeId);
+            var existingCandidates = medicines.Select(m => new MedicineDuplicateCandidate(
+                Id: m.Id,
+                MedicineCode: m.MedicineCode,
+                BrandName: m.BrandName,
+                Barcode: m.Barcode,
+                ManufacturerId: m.ManufacturerId,
+                Strength: m.Strength,
+                DosageFormId: m.DosageFormId,
+                PackSizeId: m.PackSizeId));
+            var duplicateResult = MedicineDuplicateDetector.Detect(
+                candidate,
+                existingCandidates,
+                excludeMedicineId: isNew ? null : editingId);
+            if (duplicateResult.HasHardBlock)
             {
-                var duplicateCode = medicines.Any(m =>
-                    string.Equals(m.MedicineCode, form.MedicineCode.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (duplicateCode)
-                {
-                    message = "A medicine with this Medicine Code already exists.";
-                    return;
-                }
+                compositeDuplicates = duplicateResult.CompositeMatches;
+                message = $"A medicine with this Barcode already exists ({duplicateResult.BarcodeMatch!.MedicineCode} - {duplicateResult.BarcodeMatch.BrandName}).";
+                return;
             }
-            if (!string.IsNullOrWhiteSpace(form.Barcode))
+            if (isNew && duplicateResult.HasWarnings && !duplicateWarningAcknowledged)
             {
-                var duplicateBarcode = medicines.Any(m =>
-                    (isNew || m.Id != editingId) &&
-                    string.Equals(m.Barcode, form.Barcode.Trim(), StringComparison.OrdinalIgnoreCase));
-                if (duplicateBarcode)
-                {
-                    message = "A medicine with this Barcode already exists.";
-                    return;
-                }
+                compositeDuplicates = duplicateResult.CompositeMatches;
+                message = "Potential duplicate product(s) detected. Please review the warning below before saving.";
+                return;
             }
+            compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
             if (isNew)
             {
                 var command = new CreateMedicineCommand(
-                    MedicineCode: form.MedicineCode.Trim(),
+                    MedicineCode: string.Empty,
                     BrandName: form.BrandName.Trim(),
                     GenericName: form.GenericName.Trim(),
                     Barcode: form.Barcode,
@@ -606,6 +651,8 @@
             Status = selected.Status
         };
         editingId = selected.Id;
+        compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
+        duplicateWarningAcknowledged = false;
         message = string.Empty;
     }
     private async Task DiscontinueMedicine(MedicineDto selected)
@@ -641,6 +688,8 @@
     {
         form = new MedicineFormModel();
         editingId = null;
+        compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
+        duplicateWarningAcknowledged = false;
     }
 }
 
