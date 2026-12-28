@@ -1,5 +1,6 @@
 @page "/purchases"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Finance.Services
@@ -25,6 +26,9 @@
     <div>
         <h3 class="mb-0">@L["Pur_Title"]</h3>
         <small class="text-muted">@L["Pur_Subtitle"]</small>
+        <div class="small text-muted mt-1" aria-label="Keyboard shortcuts">
+            <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd>/<kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Save GRN &middot; <kbd>Esc</kbd> Clear
+        </div>
     </div>
     <div class="btn-toolbar gap-2">
         <button class="btn btn-primary" @onclick="NewPurchase">@L["Pur_NewGrn"]</button>
@@ -124,7 +128,7 @@
                                 var item = items[index];
                                 <tr>
                                     <td>
-                                        <select class="form-select form-select-sm" value="@item.MedicineId" @onchange="e => OnMedicineChanged(item, e)">
+                                        <select id="@($"purchase-medicine-select-{index}")" class="form-select form-select-sm" value="@item.MedicineId" @onchange="e => OnMedicineChanged(item, e)">
                                             <option value="0">-- Medicine --</option>
                                             @foreach (var medicine in medicines)
                                             {
@@ -292,6 +296,61 @@
     private decimal Discount => items.Sum(i => (i.Quantity * i.PurchaseRate) * (i.DiscountPercentage / 100m));
     private decimal Gst => items.Sum(i => ((i.Quantity * i.PurchaseRate) * (1 - i.DiscountPercentage / 100m)) * (i.GSTPercentage / 100m));
     private decimal GrandTotal => Subtotal - Discount + Gst + purchase.OtherCharges + purchase.RoundOff;
+
+    private DotNetObjectReference<Purchases>? _shortcutsRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _shortcutsRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("chandanalaBillingShortcuts.register", _shortcutsRef);
+        }
+    }
+
+    [JSInvokable]
+    public async Task HandleBillingShortcut(string action)
+    {
+        switch (action)
+        {
+            case "focus-search":
+                await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#purchase-medicine-select-0");
+                break;
+            case "add-line":
+                AddItem();
+                StateHasChanged();
+                await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", $"#purchase-medicine-select-{items.Count - 1}");
+                break;
+            case "hold":
+            case "save":
+                if (!isSaving)
+                {
+                    await SaveAsync();
+                    StateHasChanged();
+                }
+                break;
+            case "escape":
+                validationMessage = string.Empty;
+                ClearMessage();
+                StateHasChanged();
+                break;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("chandanalaBillingShortcuts.unregister");
+        }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        finally
+        {
+            _shortcutsRef?.Dispose();
+            _shortcutsRef = null;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
