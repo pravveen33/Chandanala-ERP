@@ -1,14 +1,19 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.Commands;
+using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Domain.Medicines.Entities;
 namespace Chandanala.ERP.Application.Medicines.CommandHandlers;
 
 public sealed class CreateMedicineCommandHandler
 {
     private readonly ICatalogDbContext _catalog;
-    public CreateMedicineCommandHandler(ICatalogDbContext catalog)
+    private readonly IProductCodeGenerator? _codeGenerator;
+    public CreateMedicineCommandHandler(
+        ICatalogDbContext catalog,
+        IProductCodeGenerator? codeGenerator = null)
     {
         _catalog = catalog;
+        _codeGenerator = codeGenerator;
     }
     public async Task<Guid> HandleAsync(
         string medicineCode,
@@ -16,8 +21,9 @@ public sealed class CreateMedicineCommandHandler
         string genericName,
         CancellationToken cancellationToken = default)
     {
+        var resolvedCode = await ResolveMedicineCodeAsync(medicineCode, cancellationToken);
         var medicine = Medicine.Create(
-            medicineCode,
+            resolvedCode,
             brandName,
             genericName);
         await _catalog.Medicines.AddAsync(medicine, cancellationToken);
@@ -28,8 +34,9 @@ public sealed class CreateMedicineCommandHandler
         CreateMedicineCommand command,
         CancellationToken cancellationToken = default)
     {
+        var resolvedCode = await ResolveMedicineCodeAsync(command.MedicineCode, cancellationToken);
         var medicine = Medicine.Create(
-            command.MedicineCode,
+            resolvedCode,
             command.BrandName,
             command.GenericName);
         medicine.ChangeBarcode(command.Barcode);
@@ -63,5 +70,19 @@ public sealed class CreateMedicineCommandHandler
         await _catalog.Medicines.AddAsync(medicine, cancellationToken);
         await _catalog.SaveChangesAsync(cancellationToken);
         return medicine.Id;
+    }
+    private async Task<string> ResolveMedicineCodeAsync(
+        string? medicineCode,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(medicineCode))
+        {
+            return medicineCode.Trim();
+        }
+        if (_codeGenerator is null)
+        {
+            throw new InvalidOperationException("Medicine code is required when no product code generator is configured.");
+        }
+        return await _codeGenerator.NextProductCodeAsync(cancellationToken: cancellationToken);
     }
 }

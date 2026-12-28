@@ -525,6 +525,40 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                     b.ToTable("PackTypes", "catalog");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.ProductCodeSequence", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("NextNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Prefix")
+                        .IsUnique();
+
+                    b.ToTable("product_code_sequences", "catalog");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Medicines.Entities.StorageCondition", b =>
                 {
                     b.Property<Guid>("Id")

@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<
             IMedicineService,
             Chandanala.ERP.Infrastructure.Medicines.Services.MedicineService>();
+        services.AddScoped<IProductCodeGenerator, ProductCodeGenerator>();
         return services;
     }
 }
