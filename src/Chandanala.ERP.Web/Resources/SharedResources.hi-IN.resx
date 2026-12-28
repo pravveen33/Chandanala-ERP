@@ -405,4 +405,64 @@
   <data name="Stmt_DistinctProducts" xml:space="preserve"><value>अलग उत्पाद</value></data>
   <data name="Stmt_PrescribedProducts" xml:space="preserve"><value>लिखी गई दवाइयाँ</value></data>
   <data name="Stmt_DoctorNote" xml:space="preserve"><value>डॉक्टर मास्टर जुड़ने तक फ़्री-टेक्स्ट Sale.DoctorName के आधार पर समूहित।</value></data>
+  <data name="Cust_NavTitle" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Cust_Title" xml:space="preserve"><value>ग्राहक</value></data>
+  <data name="Cust_Subtitle" xml:space="preserve"><value>रिटेल व थोक ग्राहक निर्देशिका, GST/DL अनुपालन व क्रेडिट प्रोफ़ाइल</value></data>
+  <data name="Cust_AddCustomer" xml:space="preserve"><value>ग्राहक जोड़ें</value></data>
+  <data name="Cust_EditCustomer" xml:space="preserve"><value>ग्राहक संपादित करें</value></data>
+  <data name="Cust_TotalCount" xml:space="preserve"><value>कुल ग्राहक</value></data>
+  <data name="Cust_RetailCount" xml:space="preserve"><value>रिटेल</value></data>
+  <data name="Cust_WholesaleCount" xml:space="preserve"><value>थोक</value></data>
+  <data name="Cust_TotalOutstanding" xml:space="preserve"><value>क्रेडिट बकाया</value></data>
+  <data name="Cust_Type" xml:space="preserve"><value>प्रकार</value></data>
+  <data name="Cust_All" xml:space="preserve"><value>सभी</value></data>
+  <data name="Cust_Retail" xml:space="preserve"><value>रिटेल</value></data>
+  <data name="Cust_Wholesale" xml:space="preserve"><value>थोक</value></data>
+  <data name="Cust_AccountType" xml:space="preserve"><value>खाता</value></data>
+  <data name="Cust_Cash" xml:space="preserve"><value>नकद</value></data>
+  <data name="Cust_Credit" xml:space="preserve"><value>क्रेडिट</value></data>
+  <data name="Cust_Status" xml:space="preserve"><value>स्थिति</value></data>
+  <data name="Cust_Active" xml:space="preserve"><value>सक्रिय</value></data>
+  <data name="Cust_Inactive" xml:space="preserve"><value>निष्क्रिय</value></data>
+  <data name="Cust_Search" xml:space="preserve"><value>खोजें</value></data>
+  <data name="Cust_SearchPlaceholder" xml:space="preserve"><value>नाम, फ़ोन, कोड या GSTIN...</value></data>
+  <data name="Cust_Reset" xml:space="preserve"><value>रीसेट</value></data>
+  <data name="Cust_Loading" xml:space="preserve"><value>ग्राहक लोड हो रहे हैं...</value></data>
+  <data name="Cust_Empty" xml:space="preserve"><value>चयनित फ़िल्टर से कोई ग्राहक नहीं मिला।</value></data>
+  <data name="Cust_Code" xml:space="preserve"><value>कोड</value></data>
+  <data name="Cust_Name" xml:space="preserve"><value>नाम</value></data>
+  <data name="Cust_Phone" xml:space="preserve"><value>फ़ोन</value></data>
+  <data name="Cust_Email" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="Cust_ContactPerson" xml:space="preserve"><value>संपर्क व्यक्ति</value></data>
+  <data name="Cust_Gstin" xml:space="preserve"><value>GSTIN</value></data>
+  <data name="Cust_DrugLicense" xml:space="preserve"><value>ड्रग लाइसेंस सं.</value></data>
+  <data name="Cust_DlRetentionDate" xml:space="preserve"><value>DL रिटेंशन तिथि</value></data>
+  <data name="Cust_Rule63Hint" xml:space="preserve"><value>नियम 63: 5-वर्षीय रिटेंशन शुल्क तिथि</value></data>
+  <data name="Cust_DlDocumentRef" xml:space="preserve"><value>DL दस्तावेज़ संदर्भ</value></data>
+  <data name="Cust_DocPlaceholder" xml:space="preserve"><value>पथ या संदर्भ</value></data>
+  <data name="Cust_Outstanding" xml:space="preserve"><value>बकाया</value></data>
+  <data name="Cust_Actions" xml:space="preserve"><value>क्रियाएँ</value></data>
+  <data name="Cust_Edit" xml:space="preserve"><value>संपादित करें</value></data>
+  <data name="Cust_Activate" xml:space="preserve"><value>सक्रिय करें</value></data>
+  <data name="Cust_Deactivate" xml:space="preserve"><value>निष्क्रिय करें</value></data>
+  <data name="Cust_SectionAccount" xml:space="preserve"><value>खाता व लाइसेंस विवरण</value></data>
+  <data name="Cust_SectionLocation" xml:space="preserve"><value>स्थान विवरण</value></data>
+  <data name="Cust_SectionCredit" xml:space="preserve"><value>क्रेडिट व दस्तावेज़</value></data>
+  <data name="Cust_Address1" xml:space="preserve"><value>पता पंक्ति 1</value></data>
+  <data name="Cust_Address2" xml:space="preserve"><value>पता पंक्ति 2</value></data>
+  <data name="Cust_City" xml:space="preserve"><value>शहर</value></data>
+  <data name="Cust_District" xml:space="preserve"><value>ज़िला</value></data>
+  <data name="Cust_State" xml:space="preserve"><value>राज्य</value></data>
+  <data name="Cust_Pincode" xml:space="preserve"><value>पिनकोड</value></data>
+  <data name="Cust_StateCode" xml:space="preserve"><value>राज्य कोड</value></data>
+  <data name="Cust_DeliveryAddress" xml:space="preserve"><value>डिलीवरी पता</value></data>
+  <data name="Cust_CreditLimit" xml:space="preserve"><value>क्रेडिट सीमा (₹)</value></data>
+  <data name="Cust_PaymentTerms" xml:space="preserve"><value>भुगतान अवधि (दिन)</value></data>
+  <data name="Cust_Remarks" xml:space="preserve"><value>टिप्पणी</value></data>
+  <data name="Cust_Save" xml:space="preserve"><value>ग्राहक सहेजें</value></data>
+  <data name="Cust_Cancel" xml:space="preserve"><value>रद्द करें</value></data>
+  <data name="Cust_Saved" xml:space="preserve"><value>ग्राहक सफलतापूर्वक सहेजा गया।</value></data>
+  <data name="Cust_RequiredFields" xml:space="preserve"><value>नाम और फ़ोन आवश्यक हैं।</value></data>
+  <data name="Cust_LoadError" xml:space="preserve"><value>ग्राहक लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
+  <data name="Cust_SaveError" xml:space="preserve"><value>ग्राहक विवरण सहेजे नहीं जा सके।</value></data>
 </root>

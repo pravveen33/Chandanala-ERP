@@ -1,0 +1,603 @@
+@page "/customers"
+@rendermode InteractiveServer
+
+@using System.Globalization
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Ledgers
+@using Chandanala.ERP.Domain.Common.ValueObjects
+@using Chandanala.ERP.Domain.Customers.Entities
+@using Chandanala.ERP.Domain.Customers.Enums
+@using Chandanala.ERP.Web
+
+@inject ICoreDbContext CoreDb
+@inject IPartyLedgerService PartyLedgerService
+@inject IStringLocalizer<SharedResources> L
+@inject ILogger<Customers> Logger
+
+<PageTitle>@L["Cust_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: var(--color-brand-primary);">@L["Cust_Title"]</h3>
+        <div class="text-muted small">@L["Cust_Subtitle"]</div>
+    </div>
+    <button type="button" class="btn btn-sm btn-primary" @onclick="OpenAddModal">
+        + @L["Cust_AddCustomer"]
+    </button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(statusMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+        @statusMessage
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => statusMessage = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger py-2 small" role="alert">@errorMessage</div>
+}
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-3">
+    <div class="col">
+        <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid var(--color-brand-primary) !important;">
+            <div class="card-body py-2">
+                <div class="text-muted small">@L["Cust_TotalCount"]</div>
+                <div class="fs-5 fw-bold">@allCustomers.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid var(--color-status-success) !important;">
+            <div class="card-body py-2">
+                <div class="text-muted small">@L["Cust_RetailCount"]</div>
+                <div class="fs-5 fw-bold">@allCustomers.Count(c => c.CustomerType == CustomerType.Retail)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid #0A5FFF !important;">
+            <div class="card-body py-2">
+                <div class="text-muted small">@L["Cust_WholesaleCount"]</div>
+                <div class="fs-5 fw-bold">@allCustomers.Count(c => c.CustomerType == CustomerType.Wholesale)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="card shadow-sm h-100 border-0" style="border-top: 3px solid var(--color-status-warning) !important;">
+            <div class="card-body py-2">
+                <div class="text-muted small">@L["Cust_TotalOutstanding"]</div>
+                <div class="fs-5 fw-bold">@FormatInr(totalOutstanding)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">@L["Cust_Type"]</label>
+                <select class="form-select form-select-sm" @bind="filterType">
+                    <option value="">@L["Cust_All"]</option>
+                    <option value="@CustomerType.Retail">@L["Cust_Retail"]</option>
+                    <option value="@CustomerType.Wholesale">@L["Cust_Wholesale"]</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">@L["Cust_AccountType"]</label>
+                <select class="form-select form-select-sm" @bind="filterAccount">
+                    <option value="">@L["Cust_All"]</option>
+                    <option value="@CustomerAccountType.Cash">@L["Cust_Cash"]</option>
+                    <option value="@CustomerAccountType.Credit">@L["Cust_Credit"]</option>
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">@L["Cust_Status"]</label>
+                <select class="form-select form-select-sm" @bind="filterStatus">
+                    <option value="">@L["Cust_All"]</option>
+                    <option value="active">@L["Cust_Active"]</option>
+                    <option value="inactive">@L["Cust_Inactive"]</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small mb-1">@L["Cust_Search"]</label>
+                <input type="text" class="form-control form-control-sm" @bind="searchText" @bind:event="oninput"
+                       placeholder="@L["Cust_SearchPlaceholder"]" />
+            </div>
+            <div class="col-6 col-md-1 d-grid">
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearFilters">@L["Cust_Reset"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">@L["Cust_Loading"]</div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>@L["Cust_Code"]</th>
+                            <th>@L["Cust_Name"]</th>
+                            <th>@L["Cust_Type"]</th>
+                            <th>@L["Cust_Phone"]</th>
+                            <th>@L["Cust_Gstin"]</th>
+                            <th>@L["Cust_AccountType"]</th>
+                            <th class="text-end">@L["Cust_Outstanding"]</th>
+                            <th>@L["Cust_Status"]</th>
+                            <th class="text-end">@L["Cust_Actions"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (FilteredCustomers.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="9" class="text-center text-muted py-4">@L["Cust_Empty"]</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var c in FilteredCustomers)
+                            {
+                                var balance = balancesByCustomer.TryGetValue(c.Id, out var bal) ? bal : 0m;
+                                <tr>
+                                    <td class="fw-semibold">@c.CustomerCode</td>
+                                    <td>@c.FullName</td>
+                                    <td>
+                                        <span class="badge @(c.CustomerType == CustomerType.Wholesale ? "bg-primary" : "bg-secondary")">
+                                            @c.CustomerType
+                                        </span>
+                                    </td>
+                                    <td>@c.PhoneNumber.Value</td>
+                                    <td>@(c.Gstin ?? "-")</td>
+                                    <td>@c.AccountType</td>
+                                    <td class="text-end">@FormatInr(balance)</td>
+                                    <td>
+                                        <span class="badge @(c.IsActive ? "bg-success" : "bg-secondary")">
+                                            @(c.IsActive ? L["Cust_Active"] : L["Cust_Inactive"])
+                                        </span>
+                                    </td>
+                                    <td class="text-end text-nowrap">
+                                        <button type="button" class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenEditModal(c)">
+                                            @L["Cust_Edit"]
+                                        </button>
+                                        <button type="button" class="btn btn-sm @(c.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                                @onclick="() => ToggleActiveAsync(c)">
+                                            @(c.IsActive ? L["Cust_Deactivate"] : L["Cust_Activate"])
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.45);" role="dialog" aria-modal="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header py-2">
+                    <h5 class="modal-title" style="color: var(--color-brand-primary);">
+                        @(editingId.HasValue ? L["Cust_EditCustomer"] : L["Cust_AddCustomer"])
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CloseModal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrWhiteSpace(modalError))
+                    {
+                        <div class="alert alert-danger py-2 small">@modalError</div>
+                    }
+
+                    <div class="card mb-3">
+                        <div class="card-header py-2 fw-semibold small">@L["Cust_SectionAccount"]</div>
+                        <div class="card-body py-2">
+                            <div class="row g-2">
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">@L["Cust_Code"]</label>
+                                    <input type="text" class="form-control form-control-sm" value="@form.CustomerCode" readonly />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">@L["Cust_Type"]</label>
+                                    <select class="form-select form-select-sm" @bind="form.CustomerType">
+                                        <option value="@CustomerType.Retail">@L["Cust_Retail"]</option>
+                                        <option value="@CustomerType.Wholesale">@L["Cust_Wholesale"]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small mb-1">@L["Cust_Phone"] *</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.Phone" maxlength="20" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_Name"] *</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.FullName" maxlength="200" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_Email"]</label>
+                                    <input type="email" class="form-control form-control-sm" @bind="form.Email" maxlength="256" />
+                                </div>
+                                @if (form.CustomerType == CustomerType.Wholesale)
+                                {
+                                    <div class="col-md-6">
+                                        <label class="form-label small mb-1">@L["Cust_ContactPerson"]</label>
+                                        <input type="text" class="form-control form-control-sm" @bind="form.ContactPerson" maxlength="150" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small mb-1">@L["Cust_Gstin"]</label>
+                                        <input type="text" class="form-control form-control-sm" value="@form.Gstin" @onchange="OnGstinChanged" maxlength="15" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small mb-1">@L["Cust_DrugLicense"]</label>
+                                        <input type="text" class="form-control form-control-sm" @bind="form.DrugLicenseNumber" maxlength="100" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small mb-1">@L["Cust_DlRetentionDate"]</label>
+                                        <input type="date" class="form-control form-control-sm" @bind="form.DrugLicenseRetentionDueDate" />
+                                        <div class="form-text">@L["Cust_Rule63Hint"]</div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-header py-2 fw-semibold small">@L["Cust_SectionLocation"]</div>
+                        <div class="card-body py-2">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_Address1"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.AddressLine1" maxlength="200" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_Address2"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.AddressLine2" maxlength="200" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_City"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.City" maxlength="100" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_District"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.District" maxlength="100" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_State"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.State" maxlength="100" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_Pincode"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.Pincode" maxlength="20" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_StateCode"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.StateCode" maxlength="2" />
+                                </div>
+                                <div class="col-md-9">
+                                    <label class="form-label small mb-1">@L["Cust_DeliveryAddress"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.DeliveryAddress" maxlength="500" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header py-2 fw-semibold small">@L["Cust_SectionCredit"]</div>
+                        <div class="card-body py-2">
+                            <div class="row g-2">
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_AccountType"]</label>
+                                    <select class="form-select form-select-sm" @bind="form.AccountType">
+                                        <option value="@CustomerAccountType.Cash">@L["Cust_Cash"]</option>
+                                        <option value="@CustomerAccountType.Credit">@L["Cust_Credit"]</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_CreditLimit"]</label>
+                                    <input type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="form.CreditLimit" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_PaymentTerms"]</label>
+                                    <input type="number" min="0" class="form-control form-control-sm" @bind="form.PaymentTermsDays" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small mb-1">@L["Cust_Outstanding"]</label>
+                                    <input type="text" class="form-control form-control-sm" value="@FormatInr(form.ReadOnlyOutstanding)" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_DlDocumentRef"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.DrugLicenseDocumentPath" maxlength="500" placeholder="@L["Cust_DocPlaceholder"]" />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small mb-1">@L["Cust_Remarks"]</label>
+                                    <input type="text" class="form-control form-control-sm" @bind="form.Remarks" maxlength="500" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="CloseModal" disabled="@isSaving">@L["Cust_Cancel"]</button>
+                    <button type="button" class="btn btn-sm btn-primary" @onclick="SaveAsync" disabled="@isSaving">@L["Cust_Save"]</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly CultureInfo InrCulture = CultureInfo.GetCultureInfo("en-IN");
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool showModal;
+    private Guid? editingId;
+    private string? statusMessage;
+    private string? errorMessage;
+    private string? modalError;
+
+    private string filterType = string.Empty;
+    private string filterAccount = string.Empty;
+    private string filterStatus = string.Empty;
+    private string searchText = string.Empty;
+
+    private List<Customer> allCustomers = [];
+    private Dictionary<Guid, decimal> balancesByCustomer = new();
+    private decimal totalOutstanding;
+    private CustomerFormModel form = new();
+
+    private List<Customer> FilteredCustomers => allCustomers
+        .Where(c => string.IsNullOrEmpty(filterType)
+            || (Enum.TryParse<CustomerType>(filterType, out var ct) && c.CustomerType == ct))
+        .Where(c => string.IsNullOrEmpty(filterAccount)
+            || (Enum.TryParse<CustomerAccountType>(filterAccount, out var at) && c.AccountType == at))
+        .Where(c => string.IsNullOrEmpty(filterStatus)
+            || (filterStatus == "active" && c.IsActive)
+            || (filterStatus == "inactive" && !c.IsActive))
+        .Where(c => string.IsNullOrWhiteSpace(searchText)
+            || c.FullName.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || c.CustomerCode.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || c.PhoneNumber.Value.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase)
+            || (c.Gstin?.Contains(searchText.Trim(), StringComparison.OrdinalIgnoreCase) ?? false))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCustomersAsync();
+    }
+
+    private async Task LoadCustomersAsync()
+    {
+        try
+        {
+            errorMessage = null;
+            allCustomers = await CoreDb.Customers
+                .OrderBy(c => c.FullName)
+                .ToListAsync();
+
+            balancesByCustomer.Clear();
+            totalOutstanding = 0m;
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            foreach (var customer in allCustomers.Where(c => c.AccountType == CustomerAccountType.Credit && c.IsActive))
+            {
+                try
+                {
+                    var ledger = await PartyLedgerService.GetCustomerLedgerAsync(
+                        customer.Id, today.AddYears(-1), today);
+                    balancesByCustomer[customer.Id] = ledger.ClosingBalance;
+                    totalOutstanding += ledger.ClosingBalance;
+                }
+                catch
+                {
+                    balancesByCustomer[customer.Id] = 0m;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to load customers.");
+            errorMessage = L["Cust_LoadError"];
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void OpenAddModal()
+    {
+        editingId = null;
+        modalError = null;
+        form = new CustomerFormModel
+        {
+            CustomerCode = $"CUST-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString("N")[..4].ToUpperInvariant()}",
+            State = "Telangana",
+            StateCode = Customer.DefaultTelanganaStateCode
+        };
+        showModal = true;
+    }
+
+    private void OpenEditModal(Customer customer)
+    {
+        editingId = customer.Id;
+        modalError = null;
+        form = new CustomerFormModel
+        {
+            CustomerCode = customer.CustomerCode,
+            CustomerType = customer.CustomerType,
+            AccountType = customer.AccountType,
+            FullName = customer.FullName,
+            ContactPerson = customer.ContactPerson,
+            Phone = customer.PhoneNumber.Value,
+            Email = customer.Email?.Value,
+            Gstin = customer.Gstin,
+            StateCode = customer.StateCode,
+            DrugLicenseNumber = customer.DrugLicenseNumber,
+            DrugLicenseRetentionDueDate = customer.DrugLicenseRetentionDueDate,
+            DrugLicenseDocumentPath = customer.DrugLicenseDocumentPath,
+            AddressLine1 = customer.Address?.Line1,
+            AddressLine2 = customer.Address?.Line2,
+            City = customer.Address?.City,
+            District = customer.District,
+            State = customer.Address?.State,
+            Pincode = customer.Address?.PostalCode,
+            DeliveryAddress = customer.DeliveryAddress,
+            CreditLimit = customer.CreditLimit,
+            PaymentTermsDays = customer.PaymentTermsDays,
+            Remarks = customer.Remarks,
+            ReadOnlyOutstanding = balancesByCustomer.TryGetValue(customer.Id, out var bal) ? bal : 0m
+        };
+        showModal = true;
+    }
+
+    private void OnGstinChanged(ChangeEventArgs e)
+    {
+        form.Gstin = e.Value?.ToString();
+        form.StateCode = Customer.DeriveStateCode(form.Gstin, form.StateCode);
+    }
+
+    private async Task SaveAsync()
+    {
+        modalError = null;
+        statusMessage = null;
+
+        if (string.IsNullOrWhiteSpace(form.FullName) || string.IsNullOrWhiteSpace(form.Phone))
+        {
+            modalError = L["Cust_RequiredFields"];
+            return;
+        }
+
+        isSaving = true;
+        try
+        {
+            var phone = new PhoneNumber(form.Phone.Trim());
+            var email = string.IsNullOrWhiteSpace(form.Email) ? null : new EmailAddress(form.Email.Trim());
+            Address? address = null;
+            if (!string.IsNullOrWhiteSpace(form.AddressLine1) || !string.IsNullOrWhiteSpace(form.City))
+            {
+                address = new Address(
+                    form.AddressLine1 ?? string.Empty,
+                    form.AddressLine2,
+                    form.City ?? string.Empty,
+                    form.State ?? string.Empty,
+                    form.Pincode ?? string.Empty);
+            }
+
+            if (editingId.HasValue)
+            {
+                var entity = await CoreDb.Customers.FirstOrDefaultAsync(c => c.Id == editingId.Value);
+                if (entity is null)
+                {
+                    modalError = L["Cust_SaveError"];
+                    return;
+                }
+
+                entity.UpdateProfile(
+                    form.CustomerType, form.AccountType, form.FullName, form.ContactPerson,
+                    phone, email, form.Gstin, form.StateCode, form.DrugLicenseNumber,
+                    form.DrugLicenseRetentionDueDate, form.DrugLicenseDocumentPath,
+                    address, form.District, form.DeliveryAddress,
+                    form.CreditLimit, form.PaymentTermsDays, form.Remarks);
+            }
+            else
+            {
+                var entity = new Customer(form.CustomerCode, form.FullName.Trim(), phone, email, address);
+                entity.UpdateProfile(
+                    form.CustomerType, form.AccountType, form.FullName, form.ContactPerson,
+                    phone, email, form.Gstin, form.StateCode, form.DrugLicenseNumber,
+                    form.DrugLicenseRetentionDueDate, form.DrugLicenseDocumentPath,
+                    address, form.District, form.DeliveryAddress,
+                    form.CreditLimit, form.PaymentTermsDays, form.Remarks);
+                CoreDb.Customers.Add(entity);
+            }
+
+            await CoreDb.SaveChangesAsync();
+            showModal = false;
+            editingId = null;
+            statusMessage = L["Cust_Saved"];
+            await LoadCustomersAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or ArgumentOutOfRangeException)
+        {
+            modalError = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to save customer.");
+            modalError = L["Cust_SaveError"];
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private async Task ToggleActiveAsync(Customer customer)
+    {
+        if (customer.IsActive)
+            customer.Deactivate();
+        else
+            customer.Activate();
+
+        await CoreDb.SaveChangesAsync();
+        await LoadCustomersAsync();
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        editingId = null;
+        modalError = null;
+    }
+
+    private void ClearFilters()
+    {
+        filterType = string.Empty;
+        filterAccount = string.Empty;
+        filterStatus = string.Empty;
+        searchText = string.Empty;
+    }
+
+    private static string FormatInr(decimal amount) =>
+        string.Format(InrCulture, "₹ {0:#,##0.00}", amount);
+
+    private sealed class CustomerFormModel
+    {
+        public string CustomerCode { get; set; } = string.Empty;
+        public CustomerType CustomerType { get; set; } = CustomerType.Retail;
+        public CustomerAccountType AccountType { get; set; } = CustomerAccountType.Cash;
+        public string FullName { get; set; } = string.Empty;
+        public string? ContactPerson { get; set; }
+        public string Phone { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string? Gstin { get; set; }
+        public string StateCode { get; set; } = Customer.DefaultTelanganaStateCode;
+        public string? DrugLicenseNumber { get; set; }
+        public DateOnly? DrugLicenseRetentionDueDate { get; set; }
+        public string? DrugLicenseDocumentPath { get; set; }
+        public string? AddressLine1 { get; set; }
+        public string? AddressLine2 { get; set; }
+        public string? City { get; set; }
+        public string? District { get; set; }
+        public string? State { get; set; }
+        public string? Pincode { get; set; }
+        public string? DeliveryAddress { get; set; }
+        public decimal CreditLimit { get; set; }
+        public int PaymentTermsDays { get; set; }
+        public string? Remarks { get; set; }
+        public decimal ReadOnlyOutstanding { get; set; }
+    }
+}
