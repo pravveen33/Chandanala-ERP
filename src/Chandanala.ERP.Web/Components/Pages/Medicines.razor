@@ -50,12 +50,24 @@
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Brand Name *</label>
-                    <InputText class="form-control" @bind-Value="form.BrandName" />
+                    <InputText class="form-control" @bind-Value="form.BrandName" @oninput="OnBrandNameChanged" list="brand-names-list" />
+                    <datalist id="brand-names-list">
+                        @foreach (var brand in DistinctBrandNames)
+                        {
+                            <option value="@brand"></option>
+                        }
+                    </datalist>
                     <ValidationMessage For="@(() => form.BrandName)" />
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Generic Name *</label>
-                    <InputText class="form-control" @bind-Value="form.GenericName" />
+                    <InputText class="form-control" @bind-Value="form.GenericName" list="generic-names-list" />
+                    <datalist id="generic-names-list">
+                        @foreach (var generic in DistinctGenericNames)
+                        {
+                            <option value="@generic"></option>
+                        }
+                    </datalist>
                     <ValidationMessage For="@(() => form.GenericName)" />
                 </div>
                 <div class="col-md-4 mb-3">
@@ -399,6 +411,42 @@
     private List<LookupItem> unitOfMeasures = new();
     private List<LookupItem> medicineSchedules = new();
     private List<LookupItem> storageConditions = new();
+    private Guid defaultStorageConditionId = Guid.Empty;
+    private IEnumerable<string> DistinctBrandNames =>
+        medicines.Select(m => m.BrandName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
+    private IEnumerable<string> DistinctGenericNames =>
+        medicines.Select(m => m.GenericName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
+    private void OnBrandNameChanged(ChangeEventArgs e)
+    {
+        if (editingId is not null)
+        {
+            return;
+        }
+        var entered = e.Value?.ToString()?.Trim();
+        if (string.IsNullOrWhiteSpace(entered))
+        {
+            return;
+        }
+        var match = medicines.FirstOrDefault(m =>
+            string.Equals(m.BrandName, entered, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(form.GenericName) && !string.IsNullOrWhiteSpace(match.GenericName))
+        {
+            form.GenericName = match.GenericName;
+        }
+        if (form.ManufacturerId == Guid.Empty && match.ManufacturerId != Guid.Empty)
+        {
+            form.ManufacturerId = match.ManufacturerId;
+        }
+        if ((form.StorageConditionId == Guid.Empty || form.StorageConditionId == defaultStorageConditionId)
+            && match.StorageConditionId != Guid.Empty)
+        {
+            form.StorageConditionId = match.StorageConditionId;
+        }
+    }
     private string searchText = string.Empty;
     private string message = string.Empty;
     private IReadOnlyList<MedicineDuplicateCandidate> compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
@@ -439,6 +487,14 @@
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
             storageConditions = await CatalogDb.StorageConditions.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
+            defaultStorageConditionId = await CatalogDb.StorageConditions.AsNoTracking()
+                .Where(x => x.Code == "ROOM_TEMP")
+                .Select(x => (Guid?)x.Id)
+                .FirstOrDefaultAsync() ?? storageConditions.FirstOrDefault()?.Id ?? Guid.Empty;
+            if (editingId is null && form.StorageConditionId == Guid.Empty && defaultStorageConditionId != Guid.Empty)
+            {
+                form.StorageConditionId = defaultStorageConditionId;
+            }
         }
         catch (Exception ex)
         {
@@ -686,7 +742,10 @@
     }
     private void ClearForm()
     {
-        form = new MedicineFormModel();
+        form = new MedicineFormModel
+        {
+            StorageConditionId = defaultStorageConditionId
+        };
         editingId = null;
         compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
         duplicateWarningAcknowledged = false;
