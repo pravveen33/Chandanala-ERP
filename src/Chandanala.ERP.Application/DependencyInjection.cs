@@ -19,6 +19,7 @@ using Chandanala.ERP.Application.Medicines.QueryHandlers;
 using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Application.Operations.StockAdjustments;
 using Chandanala.ERP.Application.Reporting;
+using Chandanala.ERP.Application.Returns;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,7 @@ public static class DependencyInjection
         services.AddScoped<IStockAdjustmentService, StockAdjustmentService>();
         services.AddScoped<IWholesaleDraftOrderService, WholesaleDraftOrderService>();
         services.AddScoped<ISalesStatementQueryService, SalesStatementQueryService>();
+        services.AddScoped<IReturnOrchestrationService, ReturnOrchestrationService>();
         // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();

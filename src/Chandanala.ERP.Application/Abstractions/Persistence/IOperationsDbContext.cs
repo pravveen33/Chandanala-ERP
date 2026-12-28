@@ -10,5 +10,7 @@ public interface IOperationsDbContext
     DbSet<SaleItem> SaleItems { get; }
     DbSet<StockAdjustment> StockAdjustments { get; }
     DbSet<InvoiceSequence> InvoiceSequences { get; }
+    DbSet<SalesReturn> SalesReturns { get; }
+    DbSet<SalesReturnItem> SalesReturnItems { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

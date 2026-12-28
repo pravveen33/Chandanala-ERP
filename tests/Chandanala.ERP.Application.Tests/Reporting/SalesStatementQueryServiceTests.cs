@@ -161,6 +161,8 @@ public sealed class SalesStatementQueryServiceTests
         public DbSet<SaleItem> SaleItems { get; } = new InMemoryDbSet<SaleItem>();
         public DbSet<StockAdjustment> StockAdjustments { get; } = new InMemoryDbSet<StockAdjustment>();
         public DbSet<InvoiceSequence> InvoiceSequences { get; } = new InMemoryDbSet<InvoiceSequence>();
+        public DbSet<SalesReturn> SalesReturns { get; } = new InMemoryDbSet<SalesReturn>();
+        public DbSet<SalesReturnItem> SalesReturnItems { get; } = new InMemoryDbSet<SalesReturnItem>();
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
@@ -190,6 +192,8 @@ public sealed class SalesStatementQueryServiceTests
         public DbSet<SupplierChangeRequest> SupplierChangeRequests { get; } = new InMemoryDbSet<SupplierChangeRequest>();
         public DbSet<Purchase> Purchases { get; } = new InMemoryDbSet<Purchase>();
         public DbSet<PurchaseItem> PurchaseItems { get; } = new InMemoryDbSet<PurchaseItem>();
+        public DbSet<PurchaseReturn> PurchaseReturns { get; } = new InMemoryDbSet<PurchaseReturn>();
+        public DbSet<PurchaseReturnItem> PurchaseReturnItems { get; } = new InMemoryDbSet<PurchaseReturnItem>();
         public void SetOriginalRowVersion(Supplier entity, uint rowVersion) { }
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
