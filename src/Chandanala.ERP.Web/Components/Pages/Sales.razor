@@ -1,5 +1,6 @@
 @page "/sales"
 @rendermode InteractiveServer
+@implements IAsyncDisposable
 
 @using Microsoft.EntityFrameworkCore
 @using Chandanala.ERP.Domain.Medicines.Entities
@@ -35,7 +36,12 @@
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
 
-<h3 class="mb-4">@L["Sales_Title"]</h3>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h3 class="mb-0">@L["Sales_Title"]</h3>
+    <div class="small text-muted no-print" aria-label="Keyboard shortcuts">
+        <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd> Save &middot; <kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Complete Sale &middot; <kbd>Esc</kbd> Close
+    </div>
+</div>
 
 @if (!string.IsNullOrWhiteSpace(message))
 {
@@ -61,8 +67,8 @@
             <div class="card-body">
 
                 <div class="mb-3">
-                    <label class="form-label">@L["Sales_Medicine"]</label>
-                    <select class="form-select" value="@selectedMedicineId" @onchange="OnMedicineChanged">
+                    <label class="form-label" for="sales-medicine-select">@L["Sales_Medicine"]</label>
+                    <select id="sales-medicine-select" class="form-select" value="@selectedMedicineId" @onchange="OnMedicineChanged">
                         <option value="0">@L["Sales_SelectMedicine"]</option>
                         @foreach (var m in medicines)
                         {
@@ -443,6 +449,67 @@
     private decimal cartSubTotal => cart.Sum(l => l.Amount);
     private decimal cartTax => cart.Sum(l => l.GstAmount);
     private decimal cartNet => cart.Sum(l => l.NetAmount);
+
+    private DotNetObjectReference<Sales>? _shortcutsRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _shortcutsRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("chandanalaBillingShortcuts.register", _shortcutsRef);
+        }
+    }
+
+    [Microsoft.JSInterop.JSInvokable]
+    public async Task HandleBillingShortcut(string action)
+    {
+        switch (action)
+        {
+            case "focus-search":
+                await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#sales-medicine-select");
+                break;
+            case "add-line":
+                AddToCart();
+                StateHasChanged();
+                break;
+            case "hold":
+            case "save":
+                if (!isCheckingOut && cart.Any())
+                {
+                    await CompleteSale();
+                    StateHasChanged();
+                }
+                break;
+            case "escape":
+                if (previewInvoice is not null)
+                {
+                    CloseInvoicePreview();
+                }
+                else
+                {
+                    message = string.Empty;
+                    complianceWarning = string.Empty;
+                }
+                StateHasChanged();
+                break;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("chandanalaBillingShortcuts.unregister");
+        }
+        catch (Microsoft.JSInterop.JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+        finally
+        {
+            _shortcutsRef?.Dispose();
+            _shortcutsRef = null;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
