@@ -16,6 +16,7 @@ using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
 using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
 using Chandanala.ERP.Application.Medicines.CommandHandlers;
 using Chandanala.ERP.Application.Medicines.QueryHandlers;
+using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Application.Operations.StockAdjustments;
 using Chandanala.ERP.Application.Reporting;
 using FluentValidation;
@@ -51,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<ISettlementPostingService, SettlementPostingService>();
         services.AddScoped<INotePostingService, NotePostingService>();
         services.AddScoped<IStockAdjustmentService, StockAdjustmentService>();
+        services.AddScoped<IWholesaleDraftOrderService, WholesaleDraftOrderService>();
         services.AddScoped<ISalesStatementQueryService, SalesStatementQueryService>();
         // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
