@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.Commands;
 using Chandanala.ERP.Domain.Medicines.Entities;
 namespace Chandanala.ERP.Application.Medicines.CommandHandlers;
@@ -54,6 +54,12 @@ public sealed class CreateMedicineCommandHandler
             command.MinimumStock,
             command.MaximumStock,
             command.ReorderLevel);
+        medicine.UpdateProductAttributes(
+            command.Strength,
+            command.Composition,
+            command.Division,
+            command.WholesalePrice);
+        medicine.SetProductStatus(command.Status);
         await _catalog.Medicines.AddAsync(medicine, cancellationToken);
         await _catalog.SaveChangesAsync(cancellationToken);
         return medicine.Id;

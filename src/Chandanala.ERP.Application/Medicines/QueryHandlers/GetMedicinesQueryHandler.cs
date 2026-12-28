@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
@@ -22,6 +22,11 @@ public sealed class GetMedicinesQueryHandler
                 MedicineCode = m.MedicineCode,
                 BrandName = m.BrandName,
                 GenericName = m.GenericName,
+                Strength = m.Strength,
+                Composition = m.Composition,
+                Division = m.Division,
+                WholesalePrice = m.WholesalePrice,
+                Status = m.Status,
                 Barcode = m.Barcode,
                 ManufacturerId = m.ManufacturerId,
                 CategoryId = m.CategoryId,

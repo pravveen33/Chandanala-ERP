@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Compliance.Enums;
+using Chandanala.ERP.Domain.Compliance.Enums;
 using Chandanala.ERP.Domain.Medicines.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -17,11 +17,27 @@ public sealed class MedicineConfiguration : IEntityTypeConfiguration<Medicine>
             .IsUnique();
         builder.Property(x => x.Barcode)
             .HasMaxLength(20);
+        builder.HasIndex(x => x.Barcode)
+            .IsUnique()
+            .HasFilter("\"Barcode\" IS NOT NULL AND \"Barcode\" <> ''");
         builder.Property(x => x.BrandName)
             .HasMaxLength(200)
             .IsRequired();
         builder.Property(x => x.GenericName)
             .HasMaxLength(200)
+            .IsRequired();
+        builder.Property(x => x.Strength)
+            .HasMaxLength(100);
+        builder.Property(x => x.Composition)
+            .HasMaxLength(500);
+        builder.Property(x => x.Division)
+            .HasMaxLength(100);
+        builder.Property(x => x.WholesalePrice)
+            .HasPrecision(18, 2);
+        builder.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(ProductStatus.Active)
             .IsRequired();
         builder.Property(x => x.HsnCode)
             .HasMaxLength(20);

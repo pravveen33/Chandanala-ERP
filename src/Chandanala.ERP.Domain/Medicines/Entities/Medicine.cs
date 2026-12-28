@@ -1,6 +1,14 @@
-﻿using Chandanala.ERP.Domain.Common.Base;
+using Chandanala.ERP.Domain.Common.Base;
 using Chandanala.ERP.Domain.Compliance.Enums;
 namespace Chandanala.ERP.Domain.Medicines.Entities;
+
+public enum ProductStatus
+{
+    Draft = 0,
+    Active = 1,
+    Discontinued = 2,
+    Blocked = 3
+}
 
 public sealed class Medicine : AuditableEntity
 {
@@ -12,6 +20,11 @@ public sealed class Medicine : AuditableEntity
     public string Barcode { get; private set; } = string.Empty;
     public string BrandName { get; private set; } = string.Empty;
     public string GenericName { get; private set; } = string.Empty;
+    public string? Strength { get; private set; }
+    public string? Composition { get; private set; }
+    public string? Division { get; private set; }
+    public decimal? WholesalePrice { get; private set; }
+    public ProductStatus Status { get; private set; } = ProductStatus.Active;
     public Guid ManufacturerId { get; private set; }
     public Guid CategoryId { get; private set; }
     public Guid DosageFormId { get; private set; }
@@ -55,6 +68,7 @@ public sealed class Medicine : AuditableEntity
             MedicineCode = medicineCode.Trim(),
             BrandName = brandName.Trim(),
             GenericName = genericName.Trim(),
+            Status = ProductStatus.Active,
             IsActive = true,
             IsDiscontinued = false
         };
@@ -131,12 +145,57 @@ public sealed class Medicine : AuditableEntity
             throw new InvalidOperationException("Cannot add batches to a discontinued medicine.");
         _batches.Add(batch);
     }
-    public void Activate() => IsActive = true;
-    public void Deactivate() => IsActive = false;
+    public void Activate()
+    {
+        Status = ProductStatus.Active;
+        IsActive = true;
+        IsDiscontinued = false;
+    }
+    public void Deactivate()
+    {
+        Status = ProductStatus.Blocked;
+        IsActive = false;
+    }
     public void Discontinue()
     {
+        Status = ProductStatus.Discontinued;
         IsDiscontinued = true;
         IsActive = false;
+    }
+    public void SetProductStatus(ProductStatus status)
+    {
+        if (!Enum.IsDefined(status))
+            throw new ArgumentOutOfRangeException(nameof(status), $"Unsupported product status '{status}'.");
+        Status = status;
+        switch (status)
+        {
+            case ProductStatus.Active:
+                IsActive = true;
+                IsDiscontinued = false;
+                break;
+            case ProductStatus.Discontinued:
+                IsActive = false;
+                IsDiscontinued = true;
+                break;
+            case ProductStatus.Draft:
+            case ProductStatus.Blocked:
+                IsActive = false;
+                IsDiscontinued = false;
+                break;
+        }
+    }
+    public void UpdateProductAttributes(
+        string? strength,
+        string? composition,
+        string? division,
+        decimal? wholesalePrice)
+    {
+        if (wholesalePrice is < 0m)
+            throw new ArgumentOutOfRangeException(nameof(wholesalePrice), "Wholesale price cannot be negative.");
+        Strength = string.IsNullOrWhiteSpace(strength) ? null : strength.Trim();
+        Composition = string.IsNullOrWhiteSpace(composition) ? null : composition.Trim();
+        Division = string.IsNullOrWhiteSpace(division) ? null : division.Trim();
+        WholesalePrice = wholesalePrice;
     }
     public void UpdateRegulatoryClassification(
         ControlledSubstanceType controlledDrugClassification,

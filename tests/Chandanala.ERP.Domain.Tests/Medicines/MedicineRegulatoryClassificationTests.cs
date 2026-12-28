@@ -42,4 +42,48 @@ public sealed class MedicineRegulatoryClassificationTests
         Assert.Equal(effectiveDate, medicine.ClassificationEffectiveDate);
         Assert.Equal(RuleApprovalStatus.Verified, medicine.ClassificationVerificationStatus);
     }
+
+    [Fact]
+    public void UpdateProductAttributes_TrimsFieldsAndRejectsNegativeWholesalePrice()
+    {
+        var medicine = Medicine.Create("MED-003", "Augmentin 625", "Amoxycillin + Clavulanic Acid");
+        medicine.UpdateProductAttributes("  625 mg  ", "  Amoxycillin 500mg + Clav 125mg  ", "  Anti-Infective  ", 165.50m);
+
+        Assert.Equal("625 mg", medicine.Strength);
+        Assert.Equal("Amoxycillin 500mg + Clav 125mg", medicine.Composition);
+        Assert.Equal("Anti-Infective", medicine.Division);
+        Assert.Equal(165.50m, medicine.WholesalePrice);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            medicine.UpdateProductAttributes("625 mg", null, null, -0.01m));
+    }
+
+    [Fact]
+    public void SetProductStatus_SyncsIsActiveAndIsDiscontinuedFlags()
+    {
+        var medicine = Medicine.Create("MED-004", "Telma 40", "Telmisartan");
+        Assert.Equal(ProductStatus.Active, medicine.Status);
+        Assert.True(medicine.IsActive);
+        Assert.False(medicine.IsDiscontinued);
+
+        medicine.SetProductStatus(ProductStatus.Draft);
+        Assert.Equal(ProductStatus.Draft, medicine.Status);
+        Assert.False(medicine.IsActive);
+        Assert.False(medicine.IsDiscontinued);
+
+        medicine.SetProductStatus(ProductStatus.Blocked);
+        Assert.Equal(ProductStatus.Blocked, medicine.Status);
+        Assert.False(medicine.IsActive);
+        Assert.False(medicine.IsDiscontinued);
+
+        medicine.SetProductStatus(ProductStatus.Discontinued);
+        Assert.Equal(ProductStatus.Discontinued, medicine.Status);
+        Assert.False(medicine.IsActive);
+        Assert.True(medicine.IsDiscontinued);
+
+        medicine.SetProductStatus(ProductStatus.Active);
+        Assert.Equal(ProductStatus.Active, medicine.Status);
+        Assert.True(medicine.IsActive);
+        Assert.False(medicine.IsDiscontinued);
+    }
 }

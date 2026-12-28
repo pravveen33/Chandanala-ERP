@@ -276,7 +276,7 @@
             .ToListAsync();
 
         medicines = await CatalogDb.Medicines.AsNoTracking()
-            .Where(m => m.IsActive)
+            .Where(m => m.IsActive && m.Status == ProductStatus.Active)
             .OrderBy(m => m.BrandName)
             .ThenBy(m => m.GenericName)
             .ToListAsync();
