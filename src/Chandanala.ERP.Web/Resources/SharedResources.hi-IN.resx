@@ -371,4 +371,38 @@
   <data name="Pur_RegNonScheduled" xml:space="preserve"><value>नॉन-शेड्यूल्ड</value></data>
   <data name="Pur_RegNotSet" xml:space="preserve"><value>सेट नहीं</value></data>
   <data name="Pur_RegMissing" xml:space="preserve"><value>अनुपलब्ध</value></data>
+  <data name="Stmt_Title" xml:space="preserve"><value>बिक्री विवरण</value></data>
+  <data name="Stmt_From" xml:space="preserve"><value>से</value></data>
+  <data name="Stmt_To" xml:space="preserve"><value>तक</value></data>
+  <data name="Stmt_Search" xml:space="preserve"><value>खोजें</value></data>
+  <data name="Stmt_SearchPlaceholder" xml:space="preserve"><value>नाम या कोड फ़िल्टर करें...</value></data>
+  <data name="Stmt_Apply" xml:space="preserve"><value>लागू करें</value></data>
+  <data name="Stmt_Print" xml:space="preserve"><value>प्रिंट</value></data>
+  <data name="Stmt_TabProduct" xml:space="preserve"><value>उत्पाद-वार</value></data>
+  <data name="Stmt_TabCompany" xml:space="preserve"><value>कंपनी-वार</value></data>
+  <data name="Stmt_TabSupplier" xml:space="preserve"><value>आपूर्तिकर्ता-वार</value></data>
+  <data name="Stmt_TabDoctor" xml:space="preserve"><value>डॉक्टर-वार</value></data>
+  <data name="Stmt_Provisional" xml:space="preserve"><value>अनंतिम</value></data>
+  <data name="Stmt_Empty" xml:space="preserve"><value>चयनित फ़िल्टर के लिए कोई पूर्ण बिक्री नहीं मिली।</value></data>
+  <data name="Stmt_DateRangeError" xml:space="preserve"><value>प्रारंभ तिथि समाप्त तिथि से बाद की नहीं हो सकती।</value></data>
+  <data name="Stmt_Code" xml:space="preserve"><value>कोड</value></data>
+  <data name="Stmt_Brand" xml:space="preserve"><value>ब्रांड नाम</value></data>
+  <data name="Stmt_Generic" xml:space="preserve"><value>जेनेरिक नाम</value></data>
+  <data name="Stmt_QtySold" xml:space="preserve"><value>बिक्री मात्रा</value></data>
+  <data name="Stmt_Gross" xml:space="preserve"><value>सकल बिक्री</value></data>
+  <data name="Stmt_Discount" xml:space="preserve"><value>छूट</value></data>
+  <data name="Stmt_Gst" xml:space="preserve"><value>GST</value></data>
+  <data name="Stmt_NetSales" xml:space="preserve"><value>शुद्ध बिक्री</value></data>
+  <data name="Stmt_EstCost" xml:space="preserve"><value>अनुमानित लागत</value></data>
+  <data name="Stmt_EstMargin" xml:space="preserve"><value>अनुमानित मार्जिन</value></data>
+  <data name="Stmt_Manufacturer" xml:space="preserve"><value>निर्माता</value></data>
+  <data name="Stmt_SkusSold" xml:space="preserve"><value>बिके SKU</value></data>
+  <data name="Stmt_Supplier" xml:space="preserve"><value>आपूर्तिकर्ता</value></data>
+  <data name="Stmt_BatchesSold" xml:space="preserve"><value>बिके बैच</value></data>
+  <data name="Stmt_SupplierNote" xml:space="preserve"><value>बिना PurchaseId वाले बैच (ओपनिंग स्टॉक या मैन्युअल बैच) "Unassigned / Opening Stock" के अंतर्गत दिखाए जाते हैं।</value></data>
+  <data name="Stmt_Doctor" xml:space="preserve"><value>डॉक्टर</value></data>
+  <data name="Stmt_BillsCount" xml:space="preserve"><value>बिल</value></data>
+  <data name="Stmt_DistinctProducts" xml:space="preserve"><value>अलग उत्पाद</value></data>
+  <data name="Stmt_PrescribedProducts" xml:space="preserve"><value>लिखी गई दवाइयाँ</value></data>
+  <data name="Stmt_DoctorNote" xml:space="preserve"><value>डॉक्टर मास्टर जुड़ने तक फ़्री-टेक्स्ट Sale.DoctorName के आधार पर समूहित।</value></data>
 </root>

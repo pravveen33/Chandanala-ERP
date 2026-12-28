@@ -371,4 +371,38 @@
   <data name="Pur_RegNonScheduled" xml:space="preserve"><value>Non-Scheduled</value></data>
   <data name="Pur_RegNotSet" xml:space="preserve"><value>Not set</value></data>
   <data name="Pur_RegMissing" xml:space="preserve"><value>Missing</value></data>
+  <data name="Stmt_Title" xml:space="preserve"><value>Sales Statements</value></data>
+  <data name="Stmt_From" xml:space="preserve"><value>From</value></data>
+  <data name="Stmt_To" xml:space="preserve"><value>To</value></data>
+  <data name="Stmt_Search" xml:space="preserve"><value>Search</value></data>
+  <data name="Stmt_SearchPlaceholder" xml:space="preserve"><value>Filter name or code...</value></data>
+  <data name="Stmt_Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Stmt_Print" xml:space="preserve"><value>Print</value></data>
+  <data name="Stmt_TabProduct" xml:space="preserve"><value>Product-wise</value></data>
+  <data name="Stmt_TabCompany" xml:space="preserve"><value>Company-wise</value></data>
+  <data name="Stmt_TabSupplier" xml:space="preserve"><value>Supplier-wise</value></data>
+  <data name="Stmt_TabDoctor" xml:space="preserve"><value>Doctor-wise</value></data>
+  <data name="Stmt_Provisional" xml:space="preserve"><value>Provisional</value></data>
+  <data name="Stmt_Empty" xml:space="preserve"><value>No completed sales found for the selected filter.</value></data>
+  <data name="Stmt_DateRangeError" xml:space="preserve"><value>From date cannot be later than To date.</value></data>
+  <data name="Stmt_Code" xml:space="preserve"><value>Code</value></data>
+  <data name="Stmt_Brand" xml:space="preserve"><value>Brand Name</value></data>
+  <data name="Stmt_Generic" xml:space="preserve"><value>Generic Name</value></data>
+  <data name="Stmt_QtySold" xml:space="preserve"><value>Qty Sold</value></data>
+  <data name="Stmt_Gross" xml:space="preserve"><value>Gross Sales</value></data>
+  <data name="Stmt_Discount" xml:space="preserve"><value>Discount</value></data>
+  <data name="Stmt_Gst" xml:space="preserve"><value>GST</value></data>
+  <data name="Stmt_NetSales" xml:space="preserve"><value>Net Sales</value></data>
+  <data name="Stmt_EstCost" xml:space="preserve"><value>Est. Cost</value></data>
+  <data name="Stmt_EstMargin" xml:space="preserve"><value>Est. Margin</value></data>
+  <data name="Stmt_Manufacturer" xml:space="preserve"><value>Manufacturer</value></data>
+  <data name="Stmt_SkusSold" xml:space="preserve"><value>SKUs Sold</value></data>
+  <data name="Stmt_Supplier" xml:space="preserve"><value>Supplier</value></data>
+  <data name="Stmt_BatchesSold" xml:space="preserve"><value>Batches Sold</value></data>
+  <data name="Stmt_SupplierNote" xml:space="preserve"><value>Batches without an originating PurchaseId (such as opening stock or manual batches) are grouped under "Unassigned / Opening Stock".</value></data>
+  <data name="Stmt_Doctor" xml:space="preserve"><value>Doctor</value></data>
+  <data name="Stmt_BillsCount" xml:space="preserve"><value>Bills</value></data>
+  <data name="Stmt_DistinctProducts" xml:space="preserve"><value>Distinct Products</value></data>
+  <data name="Stmt_PrescribedProducts" xml:space="preserve"><value>Prescribed Products</value></data>
+  <data name="Stmt_DoctorNote" xml:space="preserve"><value>Grouped by free-text Sale.DoctorName (case-insensitive) until a normalized Doctor Master is added.</value></data>
 </root>
