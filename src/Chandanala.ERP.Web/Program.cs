@@ -310,6 +310,7 @@ app.MapGet("/culture/set", (string? culture, string? redirectUri, HttpContext ht
         new CookieOptions
         {
             HttpOnly = false,
+            Secure = true,
             SameSite = SameSiteMode.Lax,
             Expires = DateTimeOffset.UtcNow.AddYears(1),
             IsEssential = true
