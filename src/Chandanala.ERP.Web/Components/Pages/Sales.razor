@@ -19,14 +19,19 @@
 @using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Operations.Sales
 @using Chandanala.ERP.Application.Compliance
+@using Chandanala.ERP.Application.Finance.Ledgers
 @using Chandanala.ERP.Application.Finance.Services
 @using Chandanala.ERP.Domain.Compliance.Entities
+@using Chandanala.ERP.Domain.Customers.Entities
+@using Chandanala.ERP.Domain.Customers.Enums
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
 @inject IInvoiceNumberGenerator InvoiceNumberGenerator
 @inject ISalePostingService SalePostingService
+@inject IPartyLedgerService PartyLedgerService
+@inject IWholesaleDraftOrderService DraftOrderService
 @inject IComplianceDbContext ComplianceDb
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
@@ -189,6 +194,36 @@
                     <hr />
 
                     <div class="row">
+                        @if (wholesaleCustomers.Count > 0)
+                        {
+                            <div class="col-12 mb-2">
+                                <label class="form-label small mb-1">Wholesale Customer (optional)</label>
+                                <select class="form-select form-select-sm" value="@selectedWholesaleCustomerId" @onchange="OnWholesaleCustomerChanged">
+                                    <option value="">-- Walk-in / Retail --</option>
+                                    @foreach (var c in wholesaleCustomers)
+                                    {
+                                        <option value="@c.Id">@c.CustomerCode — @c.FullName</option>
+                                    }
+                                </select>
+                            </div>
+                        }
+                        @if (selectedWholesaleCustomer is not null)
+                        {
+                            <div class="col-12 mb-2">
+                                <div class="alert @(selectedCustomerOverLimit ? "alert-danger" : "alert-info") py-2 px-3 mb-0 small d-flex flex-wrap justify-content-between gap-2 align-items-center"
+                                     role="status"
+                                     aria-label="Party outstanding summary">
+                                    <span><strong>@selectedCustomerCode</strong> &middot; @selectedWholesaleCustomer.FullName</span>
+                                    <span>
+                                        <strong>Outstanding:</strong> &#8377;@selectedCustomerOutstanding.ToString("N2") @selectedCustomerBalanceSide
+                                        @if (selectedWholesaleCustomer.CreditLimit > 0m)
+                                        {
+                                            <span class="ms-2"><strong>Credit Limit:</strong> &#8377;@selectedWholesaleCustomer.CreditLimit.ToString("N2")</span>
+                                        }
+                                    </span>
+                                </div>
+                            </div>
+                        }
                         <div class="col-md-6 mb-2">
                             <label class="form-label">@L["Sales_CustomerNameRequired"]</label>
                             <input class="form-control" @bind="customerName" />
@@ -240,9 +275,14 @@
                         </div>
                     </div>
 
-                    <button class="btn btn-success w-100 mt-2" disabled="@isCheckingOut" @onclick="CompleteSale">
-                        @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} — ₹{cartNet:N2}")
-                    </button>
+                    <div class="d-flex gap-2 mt-2">
+                        <button type="button" class="btn btn-outline-secondary flex-fill" disabled="@isCheckingOut" @onclick="SaveDraftOrder">
+                            Save as Draft
+                        </button>
+                        <button class="btn btn-success flex-fill" disabled="@isCheckingOut" @onclick="CompleteSale">
+                            @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} — ₹{cartNet:N2}")
+                        </button>
+                    </div>
                 }
 
             </div>
@@ -250,6 +290,52 @@
     </div>
 
 </div>
+
+@if (draftOrders.Count > 0)
+{
+    <div class="card shadow-sm mb-3 border-secondary-subtle">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>Draft Orders (@draftOrders.Count)</strong>
+            <span class="small text-muted">Zero stock deduction &amp; zero GL impact until converted</span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Draft #</th>
+                            <th>Date</th>
+                            <th>Customer</th>
+                            <th>Mode</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var draft in draftOrders)
+                        {
+                            <tr>
+                                <td><code>@draft.InvoiceNumber</code></td>
+                                <td>@draft.SaleDate.ToString("dd-MMM-yyyy")</td>
+                                <td>@(string.IsNullOrWhiteSpace(draft.CustomerName) ? "—" : draft.CustomerName)</td>
+                                <td>@draft.PaymentMode</td>
+                                <td class="text-end fw-semibold">&#8377;@draft.GrandTotal.ToString("N2")</td>
+                                <td class="text-end">
+                                    <button type="button"
+                                            class="btn btn-sm btn-success"
+                                            disabled="@isCheckingOut"
+                                            @onclick="() => ConvertDraftOrderAsync(draft)">
+                                        Convert to Sale
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
 
 <div class="card shadow-sm">
     <div class="card-header"><strong>@L["Sales_RecentInvoices"]</strong></div>
@@ -438,6 +524,16 @@
     private Dictionary<Guid, int> packSizeQuantities = new();
     private List<Batch> availableBatches = new();
     private List<Sale> recentSales = new();
+    private List<Sale> draftOrders = new();
+    private List<Customer> wholesaleCustomers = new();
+    private string selectedWholesaleCustomerId = string.Empty;
+    private Customer? selectedWholesaleCustomer;
+    private string selectedCustomerCode = string.Empty;
+    private decimal selectedCustomerOutstanding;
+    private string selectedCustomerBalanceSide = "Dr";
+    private bool selectedCustomerOverLimit =>
+        selectedWholesaleCustomer is { CreditLimit: > 0m } c &&
+        (selectedCustomerOutstanding + cartNet) > c.CreditLimit;
 
     private Guid selectedMedicineId = Guid.Empty;
     private Guid selectedBatchId = Guid.Empty;
@@ -578,8 +674,18 @@
     {
         isLoadingSales = true;
         recentSales = await OperationsDb.Sales.AsNoTracking()
+            .Where(s => s.Status != SaleStatus.Draft)
             .OrderByDescending(s => s.SaleDate)
             .Take(25)
+            .ToListAsync();
+        draftOrders = await OperationsDb.Sales.AsNoTracking()
+            .Where(s => s.Status == SaleStatus.Draft)
+            .OrderByDescending(s => s.SaleDate)
+            .Take(25)
+            .ToListAsync();
+        wholesaleCustomers = await CoreDb.Customers.AsNoTracking()
+            .Where(c => c.IsActive && c.CustomerType == CustomerType.Wholesale)
+            .OrderBy(c => c.FullName)
             .ToListAsync();
         isLoadingSales = false;
     }
@@ -752,6 +858,159 @@
     }
 
     private void RemoveFromCart(CartLine line) => cart.Remove(line);
+
+    private async Task OnWholesaleCustomerChanged(ChangeEventArgs e)
+    {
+        selectedWholesaleCustomerId = e.Value?.ToString() ?? string.Empty;
+        selectedWholesaleCustomer = null;
+        selectedCustomerCode = string.Empty;
+        selectedCustomerOutstanding = 0m;
+        selectedCustomerBalanceSide = "Dr";
+
+        if (!Guid.TryParse(selectedWholesaleCustomerId, out var customerId))
+        {
+            return;
+        }
+
+        var customer = wholesaleCustomers.FirstOrDefault(c => c.Id == customerId);
+        if (customer is null)
+        {
+            return;
+        }
+
+        selectedWholesaleCustomer = customer;
+        selectedCustomerCode = customer.CustomerCode;
+        customerName = customer.FullName;
+        customerMobile = customer.PhoneNumber?.Value ?? string.Empty;
+        if (customer.AccountType == CustomerAccountType.Credit)
+        {
+            paymentMode = "Credit";
+        }
+
+        try
+        {
+            var ledger = await PartyLedgerService.GetCustomerLedgerAsync(customer.Id);
+            selectedCustomerOutstanding = ledger.ClosingBalance;
+            selectedCustomerBalanceSide = ledger.BalanceSide;
+        }
+        catch
+        {
+            selectedCustomerOutstanding = 0m;
+            selectedCustomerBalanceSide = "Dr";
+        }
+    }
+
+    private async Task SaveDraftOrder()
+    {
+        if (!cart.Any())
+        {
+            message = "Cart is empty.";
+            return;
+        }
+
+        isCheckingOut = true;
+        message = string.Empty;
+        try
+        {
+            var draftNumber = await InvoiceNumberGenerator.NextInvoiceNumberAsync("DRF", DateOnly.FromDateTime(DateTime.UtcNow));
+            var lines = cart.Select(line =>
+            {
+                var gross = line.Quantity * line.Rate;
+                var discountPct = gross > 0m
+                    ? Math.Round((line.DiscountAmount / gross) * 100m, 2, MidpointRounding.AwayFromZero)
+                    : 0m;
+                var soldUnitLabel = line.IsLooseUnit
+                    ? "Tablet"
+                    : (line.UnitsPerStrip > 1 ? "Strip" : "Unit");
+                var conversionFactor = line.IsLooseUnit && line.UnitsPerStrip > 1
+                    ? Math.Round(1m / line.UnitsPerStrip, 4, MidpointRounding.AwayFromZero)
+                    : 1m;
+                return new DraftOrderLineInput(
+                    MedicineId: line.MedicineId,
+                    BatchId: line.BatchId,
+                    BatchNumber: line.BatchNo,
+                    Quantity: line.Quantity,
+                    UnitPrice: line.Rate,
+                    Mrp: line.Mrp,
+                    DiscountPercentage: discountPct,
+                    GstPercentage: line.GstPercent,
+                    LineTotal: line.NetAmount,
+                    SoldUnitLabel: soldUnitLabel,
+                    ConversionFactor: conversionFactor);
+            }).ToList();
+
+            await DraftOrderService.SaveDraftAsync(new SaveDraftOrderRequest(
+                DraftNumber: draftNumber,
+                OrderDate: DateOnly.FromDateTime(DateTime.UtcNow),
+                Subtotal: cartSubTotal,
+                DiscountAmount: cart.Sum(l => l.DiscountAmount),
+                GstAmount: cartTax,
+                RoundOff: 0m,
+                GrandTotal: cartNet,
+                PaymentMode: paymentMode,
+                CustomerName: string.IsNullOrWhiteSpace(customerName) ? null : customerName,
+                CustomerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
+                DoctorName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName,
+                Remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference,
+                Lines: lines));
+
+            cart.Clear();
+            message = $"Draft order {draftNumber} saved Successfully (no stock or GL impact).";
+            await LoadRecentSales();
+        }
+        catch (Exception ex)
+        {
+            message = $"Failed to save draft order: {ex.Message}";
+        }
+        finally
+        {
+            isCheckingOut = false;
+        }
+    }
+
+    private async Task ConvertDraftOrderAsync(Sale draft)
+    {
+        isCheckingOut = true;
+        message = string.Empty;
+        try
+        {
+            var matchedCustomer = wholesaleCustomers.FirstOrDefault(c =>
+                !string.IsNullOrWhiteSpace(draft.CustomerName) &&
+                string.Equals(c.FullName, draft.CustomerName, StringComparison.OrdinalIgnoreCase));
+
+            decimal? currentOutstanding = null;
+            if (matchedCustomer is not null)
+            {
+                var ledger = await PartyLedgerService.GetCustomerLedgerAsync(matchedCustomer.Id);
+                currentOutstanding = ledger.ClosingBalance;
+            }
+
+            var invoiceNumber = await GenerateInvoiceNumber();
+            var actorName = string.IsNullOrWhiteSpace(currentActor.UserName)
+                ? (string.IsNullOrWhiteSpace(currentActor.EffectiveRole) ? "System" : currentActor.EffectiveRole)
+                : currentActor.UserName;
+            var result = await DraftOrderService.ConvertDraftToSaleAsync(new ConvertDraftToSaleRequest(
+                DraftSaleId: draft.Id,
+                InvoiceNumber: invoiceNumber,
+                PostedBy: actorName,
+                AsOfDate: DateOnly.FromDateTime(DateTime.UtcNow),
+                CustomerId: matchedCustomer?.Id,
+                CreditLimit: matchedCustomer?.CreditLimit,
+                CurrentOutstanding: currentOutstanding,
+                IsWholesale: matchedCustomer is not null));
+
+            message = $"Draft converted to invoice {result.InvoiceNumber} Successfully (JV: {result.VoucherNumber}).";
+            await LoadRecentSales();
+        }
+        catch (Exception ex)
+        {
+            message = $"Failed to convert draft order: {ex.Message}";
+        }
+        finally
+        {
+            isCheckingOut = false;
+        }
+    }
 
     private async Task CompleteSale()
     {

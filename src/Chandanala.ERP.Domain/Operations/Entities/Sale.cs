@@ -3,6 +3,7 @@ namespace Chandanala.ERP.Domain.Operations.Entities;
 
 public static class SaleStatus
 {
+    public const string Draft = "Draft";
     public const string Completed = "Completed";
     public const string Cancelled = "Cancelled";
     public const string Returned = "Returned";
@@ -39,10 +40,14 @@ public sealed class Sale : AuditableEntity
         string? customerPhone = null,
         string? doctorName = null,
         string? remarks = null,
-        string? idempotencyKey = null)
+        string? idempotencyKey = null,
+        string status = SaleStatus.Completed)
     {
         if (string.IsNullOrWhiteSpace(invoiceNumber))
             throw new ArgumentException("Invoice number is required.");
+
+        if (status is not (SaleStatus.Draft or SaleStatus.Completed or SaleStatus.Cancelled or SaleStatus.Returned))
+            throw new ArgumentException($"Unsupported sale status '{status}'.", nameof(status));
 
         var normalizedIdempotencyKey = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
         if (normalizedIdempotencyKey is { Length: > 64 })
@@ -61,15 +66,24 @@ public sealed class Sale : AuditableEntity
             RoundOff = roundOff,
             GrandTotal = grandTotal,
             PaymentMode = string.IsNullOrWhiteSpace(paymentMode) ? "Cash" : paymentMode.Trim(),
-            Status = SaleStatus.Completed,
+            Status = status,
             Remarks = remarks?.Trim(),
             IdempotencyKey = normalizedIdempotencyKey
         };
     }
     public void AddItem(SaleItem item) => _items.Add(item);
+    public void PromoteDraftToCompleted(string invoiceNumber)
+    {
+        if (Status != SaleStatus.Draft)
+            throw new InvalidOperationException($"Only Draft orders can be converted to Completed sales (current: '{Status}').");
+        if (string.IsNullOrWhiteSpace(invoiceNumber))
+            throw new ArgumentException("Invoice number is required.", nameof(invoiceNumber));
+        InvoiceNumber = invoiceNumber.Trim();
+        Status = SaleStatus.Completed;
+    }
     public void SetStatus(string status)
     {
-        if (status is not (SaleStatus.Completed or SaleStatus.Cancelled or SaleStatus.Returned))
+        if (status is not (SaleStatus.Draft or SaleStatus.Completed or SaleStatus.Cancelled or SaleStatus.Returned))
             throw new ArgumentException($"Unsupported sale status '{status}'.");
         Status = status;
     }
