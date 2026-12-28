@@ -169,6 +169,7 @@ using (var scope = app.Services.CreateScope())
     await complianceDbContext.Database.MigrateAsync();
     // Seed master data
     await MasterDataSeeder.SeedAsync(catalogDbContext);
+    await MedicineCategorySeeder.SeedAsync(catalogDbContext);
 }
 // ======================================================
 // HTTP Pipeline
