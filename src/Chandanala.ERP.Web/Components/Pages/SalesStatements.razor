@@ -1,0 +1,362 @@
+@page "/sales-statements"
+@rendermode InteractiveServer
+
+@using Chandanala.ERP.Application.Reporting
+@using Chandanala.ERP.Web
+@using Microsoft.Extensions.Localization
+
+@inject ISalesStatementQueryService StatementService
+@inject IStringLocalizer<SharedResources> L
+@inject Microsoft.JSInterop.IJSRuntime JS
+
+<PageTitle>@L["Stmt_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <h3 class="mb-0">@L["Stmt_Title"]</h3>
+    <div class="d-flex align-items-end flex-wrap gap-2">
+        <div>
+            <label class="form-label small mb-1">@L["Stmt_From"]</label>
+            <input type="date" class="form-control form-control-sm" @bind="fromDate" />
+        </div>
+        <div>
+            <label class="form-label small mb-1">@L["Stmt_To"]</label>
+            <input type="date" class="form-control form-control-sm" @bind="toDate" />
+        </div>
+        <div>
+            <label class="form-label small mb-1">@L["Stmt_Search"]</label>
+            <input type="search"
+                   class="form-control form-control-sm"
+                   style="min-width: 200px;"
+                   placeholder="@L["Stmt_SearchPlaceholder"]"
+                   @bind="searchTerm"
+                   @bind:event="oninput" />
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadActiveTabAsync">@L["Stmt_Apply"]</button>
+        <button type="button" class="btn btn-sm btn-primary" @onclick="PrintStatement">@L["Stmt_Print"]</button>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">@errorMessage</div>
+}
+
+<ul class="nav nav-tabs mb-3" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button type="button"
+                class="nav-link @(activeTab == StatementTab.Product ? "active" : "")"
+                @onclick="() => SelectTabAsync(StatementTab.Product)">
+            @L["Stmt_TabProduct"]
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button"
+                class="nav-link @(activeTab == StatementTab.Company ? "active" : "")"
+                @onclick="() => SelectTabAsync(StatementTab.Company)">
+            @L["Stmt_TabCompany"]
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button"
+                class="nav-link @(activeTab == StatementTab.Supplier ? "active" : "")"
+                @onclick="() => SelectTabAsync(StatementTab.Supplier)">
+            @L["Stmt_TabSupplier"]
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button"
+                class="nav-link @(activeTab == StatementTab.Doctor ? "active" : "")"
+                @onclick="() => SelectTabAsync(StatementTab.Doctor)">
+            @L["Stmt_TabDoctor"]
+            <span class="badge bg-warning text-dark ms-1">@L["Stmt_Provisional"]</span>
+        </button>
+    </li>
+</ul>
+
+@if (isLoading)
+{
+    <div class="text-center py-4"><div class="spinner-border text-primary"></div></div>
+}
+else if (activeTab == StatementTab.Product)
+{
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@L["Stmt_TabProduct"] (@productRows.Count)</strong>
+            <span class="text-muted small">@L["Stmt_NetSales"]: &#8377;@productRows.Sum(r => r.NetSales).ToString("N2")</span>
+        </div>
+        <div class="card-body p-0">
+            @if (productRows.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">@L["Stmt_Empty"]</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L["Stmt_Code"]</th>
+                                <th>@L["Stmt_Brand"]</th>
+                                <th>@L["Stmt_Generic"]</th>
+                                <th class="text-end">@L["Stmt_QtySold"]</th>
+                                <th class="text-end">@L["Stmt_Gross"]</th>
+                                <th class="text-end">@L["Stmt_Discount"]</th>
+                                <th class="text-end">@L["Stmt_Gst"]</th>
+                                <th class="text-end">@L["Stmt_NetSales"]</th>
+                                <th class="text-end">@L["Stmt_EstCost"]</th>
+                                <th class="text-end">@L["Stmt_EstMargin"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in productRows)
+                            {
+                                <tr>
+                                    <td><code>@r.ProductCode</code></td>
+                                    <td>@r.BrandName</td>
+                                    <td class="text-muted small">@r.GenericName</td>
+                                    <td class="text-end">@r.QuantitySold</td>
+                                    <td class="text-end">&#8377;@r.GrossSales.ToString("N2")</td>
+                                    <td class="text-end">&#8377;@r.Discount.ToString("N2")</td>
+                                    <td class="text-end">&#8377;@r.Gst.ToString("N2")</td>
+                                    <td class="text-end fw-semibold">&#8377;@r.NetSales.ToString("N2")</td>
+                                    <td class="text-end">&#8377;@r.EstimatedCost.ToString("N2")</td>
+                                    <td class="text-end @(r.EstimatedMargin < 0 ? "text-danger" : "text-success")">&#8377;@r.EstimatedMargin.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (activeTab == StatementTab.Company)
+{
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@L["Stmt_TabCompany"] (@companyRows.Count)</strong>
+            <span class="text-muted small">@L["Stmt_NetSales"]: &#8377;@companyRows.Sum(r => r.NetSales).ToString("N2")</span>
+        </div>
+        <div class="card-body p-0">
+            @if (companyRows.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">@L["Stmt_Empty"]</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L["Stmt_Manufacturer"]</th>
+                                <th class="text-end">@L["Stmt_SkusSold"]</th>
+                                <th class="text-end">@L["Stmt_QtySold"]</th>
+                                <th class="text-end">@L["Stmt_NetSales"]</th>
+                                <th class="text-end">@L["Stmt_EstCost"]</th>
+                                <th class="text-end">@L["Stmt_EstMargin"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in companyRows)
+                            {
+                                <tr>
+                                    <td>@r.ManufacturerName</td>
+                                    <td class="text-end">@r.SkusSold</td>
+                                    <td class="text-end">@r.QuantitySold</td>
+                                    <td class="text-end fw-semibold">&#8377;@r.NetSales.ToString("N2")</td>
+                                    <td class="text-end">&#8377;@r.EstimatedCost.ToString("N2")</td>
+                                    <td class="text-end @(r.EstimatedMargin < 0 ? "text-danger" : "text-success")">&#8377;@r.EstimatedMargin.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (activeTab == StatementTab.Supplier)
+{
+    <div class="alert alert-info py-2 small">
+        @L["Stmt_SupplierNote"]
+    </div>
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@L["Stmt_TabSupplier"] (@supplierRows.Count)</strong>
+            <span class="text-muted small">@L["Stmt_NetSales"]: &#8377;@supplierRows.Sum(r => r.NetSales).ToString("N2")</span>
+        </div>
+        <div class="card-body p-0">
+            @if (supplierRows.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">@L["Stmt_Empty"]</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L["Stmt_Supplier"]</th>
+                                <th class="text-end">@L["Stmt_BatchesSold"]</th>
+                                <th class="text-end">@L["Stmt_QtySold"]</th>
+                                <th class="text-end">@L["Stmt_NetSales"]</th>
+                                <th class="text-end">@L["Stmt_EstCost"]</th>
+                                <th class="text-end">@L["Stmt_EstMargin"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in supplierRows)
+                            {
+                                <tr>
+                                    <td>@r.SupplierName</td>
+                                    <td class="text-end">@r.BatchesSold</td>
+                                    <td class="text-end">@r.QuantitySold</td>
+                                    <td class="text-end fw-semibold">&#8377;@r.NetSales.ToString("N2")</td>
+                                    <td class="text-end">&#8377;@r.EstimatedCost.ToString("N2")</td>
+                                    <td class="text-end @(r.EstimatedMargin < 0 ? "text-danger" : "text-success")">&#8377;@r.EstimatedMargin.ToString("N2")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-warning py-2 small">
+        <strong>@L["Stmt_Provisional"]:</strong> @L["Stmt_DoctorNote"]
+    </div>
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <strong>@L["Stmt_TabDoctor"] (@doctorRows.Count)</strong>
+            <span class="text-muted small">@L["Stmt_NetSales"]: &#8377;@doctorRows.Sum(r => r.NetSales).ToString("N2")</span>
+        </div>
+        <div class="card-body p-0">
+            @if (doctorRows.Count == 0)
+            {
+                <p class="text-muted p-3 mb-0">@L["Stmt_Empty"]</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped table-sm align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>@L["Stmt_Doctor"]</th>
+                                <th class="text-end">@L["Stmt_BillsCount"]</th>
+                                <th class="text-end">@L["Stmt_DistinctProducts"]</th>
+                                <th class="text-end">@L["Stmt_NetSales"]</th>
+                                <th>@L["Stmt_PrescribedProducts"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in doctorRows)
+                            {
+                                <tr>
+                                    <td>@r.DoctorName</td>
+                                    <td class="text-end">@r.BillsCount</td>
+                                    <td class="text-end">@r.DistinctProducts</td>
+                                    <td class="text-end fw-semibold">&#8377;@r.NetSales.ToString("N2")</td>
+                                    <td class="small text-muted">@r.PrescribedProductsSummary</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private enum StatementTab
+    {
+        Product,
+        Company,
+        Supplier,
+        Doctor
+    }
+
+    private StatementTab activeTab = StatementTab.Product;
+    private DateOnly fromDate;
+    private DateOnly toDate;
+    private string searchTerm = string.Empty;
+    private string errorMessage = string.Empty;
+    private bool isLoading = true;
+
+    private IReadOnlyList<ProductSalesStatementRow> productRows = Array.Empty<ProductSalesStatementRow>();
+    private IReadOnlyList<CompanySalesStatementRow> companyRows = Array.Empty<CompanySalesStatementRow>();
+    private IReadOnlyList<SupplierSalesStatementRow> supplierRows = Array.Empty<SupplierSalesStatementRow>();
+    private IReadOnlyList<DoctorSalesStatementRow> doctorRows = Array.Empty<DoctorSalesStatementRow>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        fromDate = new DateOnly(today.Year, today.Month, 1);
+        toDate = today;
+
+        await LoadActiveTabAsync();
+    }
+
+    private async Task SelectTabAsync(StatementTab tab)
+    {
+        if (activeTab == tab)
+        {
+            return;
+        }
+
+        activeTab = tab;
+        await LoadActiveTabAsync();
+    }
+
+    private async Task LoadActiveTabAsync()
+    {
+        isLoading = true;
+        errorMessage = string.Empty;
+
+        try
+        {
+            if (fromDate > toDate)
+            {
+                errorMessage = L["Stmt_DateRangeError"];
+                return;
+            }
+
+            var filter = new SalesStatementFilter(
+                fromDate,
+                toDate,
+                string.IsNullOrWhiteSpace(searchTerm) ? null : searchTerm.Trim());
+
+            switch (activeTab)
+            {
+                case StatementTab.Product:
+                    productRows = await StatementService.GetProductWiseAsync(filter);
+                    break;
+                case StatementTab.Company:
+                    companyRows = await StatementService.GetCompanyWiseAsync(filter);
+                    break;
+                case StatementTab.Supplier:
+                    supplierRows = await StatementService.GetSupplierWiseAsync(filter);
+                    break;
+                case StatementTab.Doctor:
+                    doctorRows = await StatementService.GetDoctorWiseAsync(filter);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task PrintStatement()
+    {
+        await JS.InvokeVoidAsync("window.print");
+    }
+}
