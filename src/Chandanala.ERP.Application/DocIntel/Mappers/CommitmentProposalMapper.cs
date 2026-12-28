@@ -163,6 +163,9 @@ public sealed class CommitmentProposalMapper
         var s when ContainsAny(s, "petrol", "fuel") => CommitmentType.Petrol,
         var s when ContainsAny(s, "labour tax", "labor tax") => CommitmentType.LabourTax,
         var s when ContainsAny(s, "trade license", "trade licence") => CommitmentType.TradeLicenseFee,
+        var s when ContainsAny(s, "house rent") => CommitmentType.HouseRent,
+        var s when ContainsAny(s, "store rent", "shop rent") => CommitmentType.StoreRent,
+        var s when ContainsAny(s, "godown rent", "warehouse rent") => CommitmentType.GodownRent,
         _ => null
     };
 

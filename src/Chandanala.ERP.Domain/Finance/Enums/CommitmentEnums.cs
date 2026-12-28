@@ -17,7 +17,10 @@ public enum CommitmentType
     Petrol = 15,
     LabourTax = 16,
     TradeLicenseFee = 17,
-    Loan = 18
+    Loan = 18,
+    HouseRent = 19,
+    StoreRent = 20,
+    GodownRent = 21
 }
 
 public enum LoanType
