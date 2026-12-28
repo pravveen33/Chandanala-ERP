@@ -39,7 +39,7 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h3 class="mb-0">@L["Sales_Title"]</h3>
     <div class="small text-muted no-print" aria-label="Keyboard shortcuts">
-        <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd> Save &middot; <kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Complete Sale &middot; <kbd>Esc</kbd> Close
+        <kbd>Alt+N</kbd> New &middot; <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd> Save &middot; <kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Save &middot; <kbd>Esc</kbd> Close
     </div>
 </div>
 
@@ -303,6 +303,30 @@
     </div>
 </div>
 
+@if (selectedMedicineId != Guid.Empty)
+{
+    var activeMed = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+    var activeBatch = availableBatches.FirstOrDefault(b => b.Id == selectedBatchId);
+    if (activeMed is not null)
+    {
+        var scheduleLabel = schedulesById.TryGetValue(activeMed.MedicineScheduleId, out var sch) ? sch.Name : "Non-Scheduled";
+        var packUnits = UnitsPerStripForMedicine(activeMed.Id);
+        <div class="border-top bg-body-tertiary px-3 py-2 small d-flex flex-wrap gap-3 align-items-center mt-3 rounded no-print"
+             aria-label="Live line context">
+            <span><strong>Batch:</strong> @(activeBatch?.BatchNumber ?? "—")</span>
+            <span><strong>Expiry:</strong> @(activeBatch is not null ? activeBatch.ExpiryDate.ToString("MM/yyyy") : "—")</span>
+            <span><strong>Available:</strong> @(activeBatch is not null ? RetailPricingCalculator.FormatStockDisplay(activeBatch.QuantityAvailable, packUnits) : "0")</span>
+            <span><strong>Pack Size:</strong> @packUnits</span>
+            <span><strong>HSN:</strong> @(string.IsNullOrWhiteSpace(activeMed.HsnCode) ? "—" : activeMed.HsnCode)</span>
+            <span><strong>Schedule:</strong> <span class="badge bg-info text-dark">@scheduleLabel</span></span>
+        </div>
+    }
+}
+
+<div class="small text-muted border-top mt-2 pt-2 text-center no-print" aria-label="Shortcut hint bar">
+    <kbd>Alt+N</kbd> New &middot; <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F9</kbd> Save &middot; <kbd>Esc</kbd> Close
+</div>
+
 @if (previewInvoice is not null)
 {
     <div class="modal-backdrop fade show no-print"></div>
@@ -466,6 +490,21 @@
     {
         switch (action)
         {
+            case "new":
+                if (cart.Any())
+                {
+                    var confirmed = await JS.InvokeAsync<bool>("confirm", "Discard current unsaved cart items and start a new bill?");
+                    if (!confirmed) break;
+                }
+                cart.Clear();
+                selectedMedicineId = Guid.Empty;
+                selectedBatchId = Guid.Empty;
+                availableBatches = new();
+                message = string.Empty;
+                complianceWarning = string.Empty;
+                StateHasChanged();
+                await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#sales-medicine-select");
+                break;
             case "focus-search":
                 await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#sales-medicine-select");
                 break;

@@ -11,6 +11,7 @@
 
     function resolveAction(e) {
         const key = e.key;
+        if (e.altKey && key && key.toLowerCase() === "n") return "new";
         if (key === "F2") return "focus-search";
         if (key === "F4") return "add-line";
         if (key === "F8") return "hold";
