@@ -90,7 +90,7 @@
                             <option value="0">@L["Sales_SelectBatch"]</option>
                             @foreach (var b in availableBatches)
                             {
-                                <option value="@b.Id">@b.BatchNumber â€” Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)) â€” MRP: â‚¹@b.Mrp.ToString("N2") â€” Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
+                                <option value="@b.Id">@b.BatchNumber Ã¢â‚¬â€ Avail: @RetailPricingCalculator.FormatStockDisplay(b.QuantityAvailable, UnitsPerStripForMedicine(b.MedicineId)) Ã¢â‚¬â€ MRP: Ã¢â€šÂ¹@b.Mrp.ToString("N2") Ã¢â‚¬â€ Exp: @b.ExpiryDate.ToString("MM/yyyy")</option>
                             }
                         </select>
                         @if (!availableBatches.Any())
@@ -124,7 +124,7 @@
                             <input type="number" step="0.01" class="form-control" @bind="lineGstPercent" />
                         </div>
                         <div class="col-6 mb-3">
-                            <label class="form-label">@L["Sales_Discount"] (₹)</label>
+                            <label class="form-label">@L["Sales_Discount"] (â‚¹)</label>
                             <input type="number" step="0.01" class="form-control" @bind="lineDiscount" />
                         </div>
                         <div class="col-12 mb-3">
@@ -173,7 +173,7 @@
                                         <td>@line.GstPercent.ToString("N1")</td>
                                         <td>@line.NetAmount.ToString("N2")</td>
                                         <td>
-                                            <button class="btn btn-sm btn-outline-danger" aria-label="@L["Sales_RemoveItem"]" @onclick="() => RemoveFromCart(line)">✕</button>
+                                            <button class="btn btn-sm btn-outline-danger" aria-label="@L["Sales_RemoveItem"]" @onclick="() => RemoveFromCart(line)">âœ•</button>
                                         </td>
                                     </tr>
                                 }
@@ -184,9 +184,9 @@
                     <div class="row justify-content-end">
                         <div class="col-md-5">
                             <table class="table table-sm mb-0">
-                                <tr><td>@L["Sales_SubtotalTaxable"]</td><td class="text-end">₹@cartSubTotal.ToString("N2")</td></tr>
-                                <tr><td>@L["Sales_Gst"]</td><td class="text-end">₹@cartTax.ToString("N2")</td></tr>
-                                <tr class="fw-bold"><td>@L["Sales_Total"]</td><td class="text-end">₹@cartNet.ToString("N2")</td></tr>
+                                <tr><td>@L["Sales_SubtotalTaxable"]</td><td class="text-end">â‚¹@cartSubTotal.ToString("N2")</td></tr>
+                                <tr><td>@L["Sales_Gst"]</td><td class="text-end">â‚¹@cartTax.ToString("N2")</td></tr>
+                                <tr class="fw-bold"><td>@L["Sales_Total"]</td><td class="text-end">â‚¹@cartNet.ToString("N2")</td></tr>
                             </table>
                         </div>
                     </div>
@@ -202,7 +202,7 @@
                                     <option value="">-- Walk-in / Retail --</option>
                                     @foreach (var c in wholesaleCustomers)
                                     {
-                                        <option value="@c.Id">@c.CustomerCode — @c.FullName</option>
+                                        <option value="@c.Id">@c.CustomerCode â€” @c.FullName</option>
                                     }
                                 </select>
                             </div>
@@ -280,7 +280,7 @@
                             Save as Draft
                         </button>
                         <button class="btn btn-success flex-fill" disabled="@isCheckingOut" @onclick="CompleteSale">
-                            @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} — ₹{cartNet:N2}")
+                            @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} â€” â‚¹{cartNet:N2}")
                         </button>
                     </div>
                 }
@@ -317,7 +317,7 @@
                             <tr>
                                 <td><code>@draft.InvoiceNumber</code></td>
                                 <td>@draft.SaleDate.ToString("dd-MMM-yyyy")</td>
-                                <td>@(string.IsNullOrWhiteSpace(draft.CustomerName) ? "—" : draft.CustomerName)</td>
+                                <td>@(string.IsNullOrWhiteSpace(draft.CustomerName) ? "â€”" : draft.CustomerName)</td>
                                 <td>@draft.PaymentMode</td>
                                 <td class="text-end fw-semibold">&#8377;@draft.GrandTotal.ToString("N2")</td>
                                 <td class="text-end">
@@ -362,7 +362,7 @@
                                 <td>@s.InvoiceNumber</td>
                                 <td>@s.SaleDate=DateTime.UtcNow.ToString("dd-MMM-yyyy HH:mm")</td>
                                 <td>@s.CustomerName</td>
-                                <td>â‚¹@s.GrandTotal.ToString("N2")</td>
+                                <td>Ã¢â€šÂ¹@s.GrandTotal.ToString("N2")</td>
                                 <td>
                                     @if (s.Status == SaleStatus.Cancelled)
                                     {
@@ -399,11 +399,11 @@
         var packUnits = UnitsPerStripForMedicine(activeMed.Id);
         <div class="border-top bg-body-tertiary px-3 py-2 small d-flex flex-wrap gap-3 align-items-center mt-3 rounded no-print"
              aria-label="Live line context">
-            <span><strong>Batch:</strong> @(activeBatch?.BatchNumber ?? "—")</span>
-            <span><strong>Expiry:</strong> @(activeBatch is not null ? activeBatch.ExpiryDate.ToString("MM/yyyy") : "—")</span>
+            <span><strong>Batch:</strong> @(activeBatch?.BatchNumber ?? "â€”")</span>
+            <span><strong>Expiry:</strong> @(activeBatch is not null ? activeBatch.ExpiryDate.ToString("MM/yyyy") : "â€”")</span>
             <span><strong>Available:</strong> @(activeBatch is not null ? RetailPricingCalculator.FormatStockDisplay(activeBatch.QuantityAvailable, packUnits) : "0")</span>
             <span><strong>Pack Size:</strong> @packUnits</span>
-            <span><strong>HSN:</strong> @(string.IsNullOrWhiteSpace(activeMed.HsnCode) ? "—" : activeMed.HsnCode)</span>
+            <span><strong>HSN:</strong> @(string.IsNullOrWhiteSpace(activeMed.HsnCode) ? "â€”" : activeMed.HsnCode)</span>
             <span><strong>Schedule:</strong> <span class="badge bg-info text-dark">@scheduleLabel</span></span>
         </div>
     }
@@ -420,7 +420,7 @@
         <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
             <div class="modal-content">
                 <div class="modal-header no-print">
-                    <h5 class="modal-title">@L["Sales_InvoicePreview"] — @previewInvoice.InvoiceNumber</h5>
+                    <h5 class="modal-title">@L["Sales_InvoicePreview"] â€” @previewInvoice.InvoiceNumber</h5>
                     <button type="button" class="btn-close" aria-label="@L["Sales_Close"]" @onclick="CloseInvoicePreview"></button>
                 </div>
                 <div class="modal-body" id="printable-invoice">
@@ -475,10 +475,10 @@
                                     <td>@item.BatchNumber</td>
                                     <td>@item.ExpiryDisplay</td>
                                     <td class="text-end">@item.QuantityDisplay</td>
-                                    <td class="text-end">₹@item.Mrp.ToString("N2")</td>
-                                    <td class="text-end">₹@item.Rate.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@item.Mrp.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@item.Rate.ToString("N2")</td>
                                     <td class="text-end">@item.GstPercent.ToString("N1")%</td>
-                                    <td class="text-end">₹@item.LineTotal.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@item.LineTotal.ToString("N2")</td>
                                 </tr>
                             }
                         </tbody>
@@ -489,22 +489,22 @@
                             <table class="table table-sm mb-0">
                                 <tr>
                                     <td>Subtotal (Taxable)</td>
-                                    <td class="text-end">₹@previewInvoice.Subtotal.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@previewInvoice.Subtotal.ToString("N2")</td>
                                 </tr>
                                 @if (previewInvoice.DiscountAmount > 0m)
                                 {
                                     <tr>
                                         <td>Discount</td>
-                                        <td class="text-end">-₹@previewInvoice.DiscountAmount.ToString("N2")</td>
+                                        <td class="text-end">-â‚¹@previewInvoice.DiscountAmount.ToString("N2")</td>
                                     </tr>
                                 }
                                 <tr>
                                     <td>Total GST</td>
-                                    <td class="text-end">₹@previewInvoice.GstAmount.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@previewInvoice.GstAmount.ToString("N2")</td>
                                 </tr>
                                 <tr class="fw-bold border-top">
                                     <td>Grand Total</td>
-                                    <td class="text-end">₹@previewInvoice.GrandTotal.ToString("N2")</td>
+                                    <td class="text-end">â‚¹@previewInvoice.GrandTotal.ToString("N2")</td>
                                 </tr>
                             </table>
                         </div>
@@ -724,7 +724,7 @@
             .SelectSellableBatches(medicineBatches, DateOnly.FromDateTime(DateTime.UtcNow))
             .ToList();
 
-        // Default to the earliest-expiry batch, matching FEFO â€” user can override.
+        // Default to the earliest-expiry batch, matching FEFO Ã¢â‚¬â€ user can override.
         var defaultBatch = availableBatches.FirstOrDefault();
         selectedBatchId = defaultBatch?.Id ?? Guid.Empty;
         if (defaultBatch is not null)
@@ -1049,7 +1049,7 @@
                     .FirstOrDefaultAsync(b => b.Id == entry.BatchId);
                 if (freshBatch is null || freshBatch.QuantityAvailable < entry.RequiredBaseUnits)
                 {
-                    message = $"Stock changed since this item was added — {entry.Sample.MedicineName} / {entry.Sample.BatchNo} no longer has enough available quantity. Please review the cart.";
+                    message = $"Stock changed since this item was added â€” {entry.Sample.MedicineName} / {entry.Sample.BatchNo} no longer has enough available quantity. Please review the cart.";
                     return;
                 }
 
@@ -1090,7 +1090,7 @@
             hasActiveStoreLicence = Configuration.GetValue<bool>("Compliance:HasActiveStoreLicence", false);
 
             DispensingPrescriptionContext? prescriptionContext = null;
-            Prescription? persistedPrescription = null;
+            Chandanala.ERP.Domain.Compliance.Entities.Prescription? persistedPrescription = null;
             if (!string.IsNullOrWhiteSpace(prescriptionReference))
             {
                 var rxNumber = prescriptionReference.Trim();
@@ -1370,7 +1370,7 @@
                 action: AuditActions.Update,
                 details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
             await CoreDb.SaveChangesAsync();
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully — stock restored.";
+            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
             await LoadRecentSales();
             await OpenInvoicePreview(sale);
         }
