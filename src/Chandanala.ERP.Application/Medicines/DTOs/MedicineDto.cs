@@ -1,4 +1,6 @@
-﻿namespace Chandanala.ERP.Application.Medicines.DTOs;
+using Chandanala.ERP.Domain.Medicines.Entities;
+
+namespace Chandanala.ERP.Application.Medicines.DTOs;
 
 public sealed class MedicineDto
 {
@@ -6,6 +8,11 @@ public sealed class MedicineDto
     public string MedicineCode { get; init; } = string.Empty;
     public string BrandName { get; init; } = string.Empty;
     public string GenericName { get; init; } = string.Empty;
+    public string? Strength { get; init; }
+    public string? Composition { get; init; }
+    public string? Division { get; init; }
+    public decimal? WholesalePrice { get; init; }
+    public ProductStatus Status { get; init; } = ProductStatus.Active;
     public string Barcode { get; init; } = string.Empty;
     public Guid ManufacturerId { get; init; }
     public Guid CategoryId { get; init; }

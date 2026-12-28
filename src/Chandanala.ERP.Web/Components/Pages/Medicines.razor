@@ -7,6 +7,7 @@
 @using Chandanala.ERP.Application.Medicines.Commands
 @using Chandanala.ERP.Application.Medicines.CommandHandlers
 @using Chandanala.ERP.Application.Medicines.DTOs
+@using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Application.Medicines.QueryHandlers
 @inject GetMedicinesQueryHandler GetMedicinesHandler
 @inject CreateMedicineCommandHandler CreateMedicineHandler
@@ -139,6 +140,31 @@
                     <InputText class="form-control" @bind-Value="form.HsnCode" />
                 </div>
                 <div class="col-md-4 mb-3">
+                    <label class="form-label">Strength</label>
+                    <InputText class="form-control" @bind-Value="form.Strength" maxlength="100" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Division</label>
+                    <InputText class="form-control" @bind-Value="form.Division" maxlength="100" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Wholesale Price (₹)</label>
+                    <InputNumber class="form-control" @bind-Value="form.WholesalePrice" />
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" @bind="form.Status">
+                        @foreach (var s in Enum.GetValues<ProductStatus>())
+                        {
+                            <option value="@s">@s</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label class="form-label">Composition</label>
+                    <InputText class="form-control" @bind-Value="form.Composition" maxlength="500" />
+                </div>
+                <div class="col-md-4 mb-3">
                     <label class="form-label">GST %</label>
                     <InputNumber class="form-control" @bind-Value="form.GstPercent" />
                     <ValidationMessage For="@(() => form.GstPercent)" />
@@ -242,17 +268,20 @@
                                 <td>@m.HsnCode @if (m.GstPercent > 0) { <span class="text-muted small">(@m.GstPercent.ToString("0.##")%)</span> }</td>
                                 <td>@m.MinimumStock / @m.MaximumStock / @m.ReorderLevel</td>
                                 <td>
-                                    @if (m.IsDiscontinued)
+                                    @switch (m.Status)
                                     {
-                                        <span class="badge bg-danger">@L["Med_Discontinued"]</span>
-                                    }
-                                    else if (m.IsActive)
-                                    {
-                                        <span class="badge bg-success">@L["Med_Active"]</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary">@L["Med_Inactive"]</span>
+                                        case ProductStatus.Active:
+                                            <span class="badge bg-success">@L["Med_Active"]</span>
+                                            break;
+                                        case ProductStatus.Discontinued:
+                                            <span class="badge bg-danger">@L["Med_Discontinued"]</span>
+                                            break;
+                                        case ProductStatus.Blocked:
+                                            <span class="badge bg-dark">Blocked</span>
+                                            break;
+                                        default:
+                                            <span class="badge bg-warning text-dark">Draft</span>
+                                            break;
                                     }
                                 </td>
                                 <td class="text-nowrap">
@@ -324,6 +353,12 @@
         [Range(0, int.MaxValue, ErrorMessage = "Reorder Level cannot be negative.")]
         public int ReorderLevel { get; set; }
         public bool RequiresPrescription { get; set; }
+        public string? Strength { get; set; }
+        public string? Composition { get; set; }
+        public string? Division { get; set; }
+        [Range(0, double.MaxValue, ErrorMessage = "Wholesale Price cannot be negative.")]
+        public decimal? WholesalePrice { get; set; }
+        public ProductStatus Status { get; set; } = ProductStatus.Active;
     }
     private IReadOnlyList<MedicineDto> medicines = Array.Empty<MedicineDto>();
     private MedicineFormModel form = new();
@@ -487,7 +522,12 @@
                     MinimumStock: form.MinimumStock,
                     MaximumStock: form.MaximumStock,
                     ReorderLevel: form.ReorderLevel,
-                    RequiresPrescription: form.RequiresPrescription);
+                    RequiresPrescription: form.RequiresPrescription,
+                    Strength: form.Strength,
+                    Composition: form.Composition,
+                    Division: form.Division,
+                    WholesalePrice: form.WholesalePrice,
+                    Status: form.Status);
                 await CreateMedicineHandler.HandleAsync(command);
                 message = "Medicine Saved Successfully.";
             }
@@ -512,7 +552,12 @@
                     MinimumStock: form.MinimumStock,
                     MaximumStock: form.MaximumStock,
                     ReorderLevel: form.ReorderLevel,
-                    RequiresPrescription: form.RequiresPrescription);
+                    RequiresPrescription: form.RequiresPrescription,
+                    Strength: form.Strength,
+                    Composition: form.Composition,
+                    Division: form.Division,
+                    WholesalePrice: form.WholesalePrice,
+                    Status: form.Status);
                 var updated = await UpdateMedicineHandler.HandleAsync(command);
                 message = updated
                     ? "Medicine Updated Successfully."
@@ -553,7 +598,12 @@
             MinimumStock = selected.MinimumStock,
             MaximumStock = selected.MaximumStock,
             ReorderLevel = selected.ReorderLevel,
-            RequiresPrescription = selected.RequiresPrescription
+            RequiresPrescription = selected.RequiresPrescription,
+            Strength = selected.Strength,
+            Composition = selected.Composition,
+            Division = selected.Division,
+            WholesalePrice = selected.WholesalePrice,
+            Status = selected.Status
         };
         editingId = selected.Id;
         message = string.Empty;

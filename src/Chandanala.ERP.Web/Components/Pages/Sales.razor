@@ -451,7 +451,7 @@
         await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
 
         medicines = await catalogDb.Medicines.AsNoTracking()
-            .Where(m => m.IsActive)
+            .Where(m => m.IsActive && m.Status == ProductStatus.Active)
             .OrderBy(m => m.BrandName)
             .ToListAsync();
 

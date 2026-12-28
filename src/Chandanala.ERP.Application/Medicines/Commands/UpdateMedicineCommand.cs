@@ -1,4 +1,6 @@
-﻿namespace Chandanala.ERP.Application.Medicines.Commands;
+using Chandanala.ERP.Domain.Medicines.Entities;
+
+namespace Chandanala.ERP.Application.Medicines.Commands;
 
 public sealed record UpdateMedicineCommand(
     Guid Id,
@@ -21,4 +23,9 @@ public sealed record UpdateMedicineCommand(
     int MinimumStock = 0,
     int MaximumStock = 0,
     int ReorderLevel = 0,
-    bool RequiresPrescription = false);
+    bool RequiresPrescription = false,
+    string? Strength = null,
+    string? Composition = null,
+    string? Division = null,
+    decimal? WholesalePrice = null,
+    ProductStatus Status = ProductStatus.Active);
