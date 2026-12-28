@@ -25,6 +25,8 @@ public interface ICatalogDbContext
 
     DbSet<StorageCondition> StorageConditions { get; }
 
+    DbSet<ProductCodeSequence> ProductCodeSequences { get; }
+
     Task<int> SaveChangesAsync(
         CancellationToken cancellationToken = default);
 }

@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Medicines.Entities;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
@@ -19,6 +19,7 @@ public sealed class CatalogDbContext : DbContext, ICatalogDbContext
     public DbSet<PackSize> PackSizes => Set<PackSize>();
     public DbSet<UnitOfMeasure> UnitOfMeasures => Set<UnitOfMeasure>();
     public DbSet<MedicineBatch> MedicineBatches => Set<MedicineBatch>();
+    public DbSet<ProductCodeSequence> ProductCodeSequences => Set<ProductCodeSequence>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
