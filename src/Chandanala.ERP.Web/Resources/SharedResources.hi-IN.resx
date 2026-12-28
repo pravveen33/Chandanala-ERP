@@ -365,4 +365,10 @@
   <data name="PrintCfg_Edit" xml:space="preserve"><value>संपादित करें</value></data>
   <data name="PrintCfg_Activate" xml:space="preserve"><value>सक्रिय करें</value></data>
   <data name="PrintCfg_Deactivate" xml:space="preserve"><value>निष्क्रिय करें</value></data>
+  <data name="Pur_RegSchedule" xml:space="preserve"><value>शेड्यूल</value></data>
+  <data name="Pur_RegStorage" xml:space="preserve"><value>भंडारण</value></data>
+  <data name="Pur_RegHsn" xml:space="preserve"><value>HSN</value></data>
+  <data name="Pur_RegNonScheduled" xml:space="preserve"><value>नॉन-शेड्यूल्ड</value></data>
+  <data name="Pur_RegNotSet" xml:space="preserve"><value>सेट नहीं</value></data>
+  <data name="Pur_RegMissing" xml:space="preserve"><value>अनुपलब्ध</value></data>
 </root>

@@ -365,4 +365,10 @@
   <data name="PrintCfg_Edit" xml:space="preserve"><value>Edit</value></data>
   <data name="PrintCfg_Activate" xml:space="preserve"><value>Activate</value></data>
   <data name="PrintCfg_Deactivate" xml:space="preserve"><value>Deactivate</value></data>
+  <data name="Pur_RegSchedule" xml:space="preserve"><value>Schedule</value></data>
+  <data name="Pur_RegStorage" xml:space="preserve"><value>Storage</value></data>
+  <data name="Pur_RegHsn" xml:space="preserve"><value>HSN</value></data>
+  <data name="Pur_RegNonScheduled" xml:space="preserve"><value>Non-Scheduled</value></data>
+  <data name="Pur_RegNotSet" xml:space="preserve"><value>Not set</value></data>
+  <data name="Pur_RegMissing" xml:space="preserve"><value>Missing</value></data>
 </root>

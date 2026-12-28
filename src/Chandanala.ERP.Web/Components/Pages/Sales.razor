@@ -18,12 +18,14 @@
 @using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Operations.Sales
 @using Chandanala.ERP.Application.Compliance
+@using Chandanala.ERP.Application.Finance.Services
 @using Chandanala.ERP.Domain.Compliance.Entities
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
 @inject IInvoiceNumberGenerator InvoiceNumberGenerator
+@inject ISalePostingService SalePostingService
 @inject IComplianceDbContext ComplianceDb
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
@@ -880,6 +882,27 @@
             {
                 complianceWarning =
                     $"Sale {sale.InvoiceNumber} was saved, but statutory register recording failed for: {string.Join("; ", complianceFailures)}. Reconcile immediately.";
+            }
+
+            try
+            {
+                await SalePostingService.PostCompletedSaleAsync(new PostCompletedSaleRequest(
+                    SaleId: sale.Id,
+                    InvoiceNumber: sale.InvoiceNumber,
+                    SaleDate: sale.SaleDate,
+                    Subtotal: sale.Subtotal,
+                    GstAmount: sale.GstAmount,
+                    RoundOff: sale.RoundOff,
+                    GrandTotal: sale.GrandTotal,
+                    PaymentMode: sale.PaymentMode,
+                    PostedBy: string.IsNullOrWhiteSpace(currentActor.UserName) ? currentActor.EffectiveRole : currentActor.UserName));
+            }
+            catch (Exception glEx)
+            {
+                var glWarning = $"Sale {sale.InvoiceNumber} was saved, but GL posting failed: {glEx.Message}";
+                complianceWarning = string.IsNullOrWhiteSpace(complianceWarning)
+                    ? glWarning
+                    : $"{complianceWarning} {glWarning}";
             }
 
             CoreDb.AuditLogs.Add(AuditLog.Create(

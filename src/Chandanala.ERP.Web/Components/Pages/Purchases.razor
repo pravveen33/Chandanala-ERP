@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Domain.Compliance.Enums
 @using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Domain.Procurement.Entities
 @using Chandanala.ERP.Web.Services
@@ -128,6 +129,32 @@
                                                 <option value="@medicine.Id">@MedicineLabel(medicine)</option>
                                             }
                                         </select>
+                                        @{
+                                            var selectedMed = item.MedicineId != Guid.Empty ? medicinesById.GetValueOrDefault(item.MedicineId) : null;
+                                        }
+                                        @if (selectedMed is not null)
+                                        {
+                                            var scheduleName = GetScheduleDisplay(selectedMed);
+                                            var storageName = GetStorageDisplay(selectedMed);
+                                            var hasHsn = !string.IsNullOrWhiteSpace(selectedMed.HsnCode);
+                                            var hasStorage = !string.IsNullOrWhiteSpace(storageName);
+                                            var isNdps = selectedMed.ControlledDrugClassification == ControlledSubstanceType.NdpsControlled;
+                                            <div class="d-flex flex-wrap gap-1 mt-1" style="font-size: 0.72rem;" aria-label="Read-only regulatory metadata">
+                                                <span class="badge bg-info text-dark">
+                                                    @L["Pur_RegSchedule"]: @scheduleName
+                                                </span>
+                                                @if (isNdps)
+                                                {
+                                                    <span class="badge bg-danger">NDPS</span>
+                                                }
+                                                <span class="badge @(hasStorage ? "bg-secondary" : "bg-warning text-dark")">
+                                                    @L["Pur_RegStorage"]: @(hasStorage ? storageName : L["Pur_RegNotSet"])
+                                                </span>
+                                                <span class="badge @(hasHsn ? "bg-light text-dark border" : "bg-warning text-dark")">
+                                                    @L["Pur_RegHsn"]: @(hasHsn ? selectedMed.HsnCode : L["Pur_RegMissing"])
+                                                </span>
+                                            </div>
+                                        }
                                     </td>
                                     <td><input class="form-control form-control-sm" @bind="item.BatchNumber" maxlength="50" /></td>
                                     <td><InputDate class="form-control form-control-sm" @bind-Value="item.ManufactureDate" /></td>
@@ -244,6 +271,9 @@
 @code {
     private List<Supplier> suppliers = new();
     private List<Medicine> medicines = new();
+    private Dictionary<Guid, Medicine> medicinesById = new();
+    private Dictionary<Guid, string> schedulesById = new();
+    private Dictionary<Guid, string> storageConditionsById = new();
     private List<PurchaseListItem> purchases = new();
     private List<PurchaseItemFormModel> items = new();
     private PurchaseFormModel purchase = NewPurchaseModel();
@@ -280,6 +310,31 @@
             .OrderBy(m => m.BrandName)
             .ThenBy(m => m.GenericName)
             .ToListAsync();
+
+        medicinesById = medicines.ToDictionary(m => m.Id);
+
+        schedulesById = await CatalogDb.MedicineSchedules.AsNoTracking()
+            .ToDictionaryAsync(s => s.Id, s => string.IsNullOrWhiteSpace(s.Code) ? s.Name : s.Code);
+
+        storageConditionsById = await CatalogDb.StorageConditions.AsNoTracking()
+            .ToDictionaryAsync(s => s.Id, s => s.Name);
+    }
+
+    private string GetScheduleDisplay(Medicine medicine)
+    {
+        if (schedulesById.TryGetValue(medicine.MedicineScheduleId, out var name) && !string.IsNullOrWhiteSpace(name))
+        {
+            return name;
+        }
+
+        return L["Pur_RegNonScheduled"];
+    }
+
+    private string? GetStorageDisplay(Medicine medicine)
+    {
+        return storageConditionsById.TryGetValue(medicine.StorageConditionId, out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : null;
     }
 
     private async Task LoadPurchasesAsync()

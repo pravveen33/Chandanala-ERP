@@ -365,4 +365,10 @@
   <data name="PrintCfg_Edit" xml:space="preserve"><value>సవరించండి</value></data>
   <data name="PrintCfg_Activate" xml:space="preserve"><value>సక్రియం చేయండి</value></data>
   <data name="PrintCfg_Deactivate" xml:space="preserve"><value>నిలిపివేయండి</value></data>
+  <data name="Pur_RegSchedule" xml:space="preserve"><value>షెడ్యూల్</value></data>
+  <data name="Pur_RegStorage" xml:space="preserve"><value>నిల్వ</value></data>
+  <data name="Pur_RegHsn" xml:space="preserve"><value>HSN</value></data>
+  <data name="Pur_RegNonScheduled" xml:space="preserve"><value>నాన్-షెడ్యూల్డ్</value></data>
+  <data name="Pur_RegNotSet" xml:space="preserve"><value>సెట్ కాలేదు</value></data>
+  <data name="Pur_RegMissing" xml:space="preserve"><value>లేదు</value></data>
 </root>
