@@ -134,6 +134,7 @@ public sealed class SalesStatementQueryServiceTests
         public DbSet<UnitOfMeasure> UnitOfMeasures { get; } = new InMemoryDbSet<UnitOfMeasure>();
         public DbSet<MedicineSchedule> MedicineSchedules { get; } = new InMemoryDbSet<MedicineSchedule>();
         public DbSet<StorageCondition> StorageConditions { get; } = new InMemoryDbSet<StorageCondition>();
+        public DbSet<ProductCodeSequence> ProductCodeSequences { get; } = new InMemoryDbSet<ProductCodeSequence>();
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
