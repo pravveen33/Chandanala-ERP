@@ -111,6 +111,48 @@ public sealed class SalesStatementQueryServiceTests
         Assert.Equal(55m, walkIn.NetSales);
     }
 
+    [Fact]
+    public async Task GetProductWiseAsync_PrefersCostRateSnapshotOverMutatedBatchPurchaseRateAndFallsBackWhenNull()
+    {
+        var opsDb = new FakeOperationsDbContext();
+        var catDb = new FakeCatalogDbContext();
+        var procDb = new FakeProcurementDbContext();
+
+        var medWithSnapshot = Medicine.Create("MED-000010", "SnapMed", "Generic A");
+        var medLegacy = Medicine.Create("MED-000011", "LegacyMed", "Generic B");
+        catDb.Medicines.AddRange(medWithSnapshot, medLegacy);
+
+        var batch1 = Batch.Create(medWithSnapshot.Id, "B-SNAP", new DateOnly(2027, 12, 31), 20m, 40m, 35m, 12m, 50);
+        var batch2 = Batch.Create(medLegacy.Id, "B-LEG", new DateOnly(2027, 12, 31), 15m, 30m, 25m, 12m, 50);
+        opsDb.Batches.AddRange(batch1, batch2);
+
+        var saleDate = new DateOnly(2026, 12, 20);
+        var sale = Sale.Create("INV-SNAP", saleDate, 120m, 0m, 0m, 0m, 120m);
+        opsDb.Sales.Add(sale);
+        opsDb.SaleItems.AddRange(
+            SaleItem.Create(
+                sale.Id, medWithSnapshot.Id, batch1.Id, "B-SNAP",
+                quantity: 2, unitPrice: 35m, mrp: 40m, discountPercentage: 0m, gstPercentage: 12m, lineTotal: 70m,
+                costRateSnapshot: 18.50m, soldUnitLabel: "Strip", conversionFactor: 1m),
+            SaleItem.Create(
+                sale.Id, medLegacy.Id, batch2.Id, "B-LEG",
+                quantity: 2, unitPrice: 25m, mrp: 30m, discountPercentage: 0m, gstPercentage: 12m, lineTotal: 50m));
+
+        // Mutate batch purchase rate after sale
+        batch1.UpdatePrices(purchaseRate: 99m, mrp: 120m, sellingPrice: 110m, gstPercentage: 12m);
+
+        var service = new SalesStatementQueryService(opsDb, catDb, procDb);
+        var rows = await service.GetProductWiseAsync(new SalesStatementFilter(saleDate, saleDate));
+
+        var snapRow = Assert.Single(rows, r => r.MedicineId == medWithSnapshot.Id);
+        Assert.Equal(37m, snapRow.EstimatedCost);
+        Assert.Equal(33m, snapRow.EstimatedMargin);
+
+        var legacyRow = Assert.Single(rows, r => r.MedicineId == medLegacy.Id);
+        Assert.Equal(30m, legacyRow.EstimatedCost);
+        Assert.Equal(20m, legacyRow.EstimatedMargin);
+    }
+
     private sealed class FakeOperationsDbContext : IOperationsDbContext
     {
         public DbSet<Batch> Batches { get; } = new InMemoryDbSet<Batch>();

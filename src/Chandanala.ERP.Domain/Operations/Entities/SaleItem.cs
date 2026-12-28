@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Common.Base;
+using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Operations.Entities;
 
 public sealed class SaleItem : AuditableEntity
@@ -14,6 +14,9 @@ public sealed class SaleItem : AuditableEntity
     public decimal DiscountPercentage { get; private set; }
     public decimal GstPercentage { get; private set; }
     public decimal LineTotal { get; private set; }
+    public decimal? CostRateSnapshot { get; private set; }
+    public string? SoldUnitLabel { get; private set; }
+    public decimal? ConversionFactor { get; private set; }
     public Sale? Sale { get; private set; }
     public Batch? Batch { get; private set; }
     public static SaleItem Create(
@@ -26,12 +29,19 @@ public sealed class SaleItem : AuditableEntity
         decimal mrp,
         decimal discountPercentage,
         decimal gstPercentage,
-        decimal lineTotal)
+        decimal lineTotal,
+        decimal? costRateSnapshot = null,
+        string? soldUnitLabel = null,
+        decimal? conversionFactor = null)
     {
         if (string.IsNullOrWhiteSpace(batchNumber))
             throw new ArgumentException("Batch number is required.");
         if (quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(quantity));
+        if (costRateSnapshot is < 0m)
+            throw new ArgumentOutOfRangeException(nameof(costRateSnapshot), "Cost rate snapshot cannot be negative.");
+        if (conversionFactor is <= 0m)
+            throw new ArgumentOutOfRangeException(nameof(conversionFactor), "Conversion factor must be positive.");
         return new SaleItem
         {
             SaleId = saleId,
@@ -43,7 +53,10 @@ public sealed class SaleItem : AuditableEntity
             Mrp = mrp,
             DiscountPercentage = discountPercentage,
             GstPercentage = gstPercentage,
-            LineTotal = lineTotal
+            LineTotal = lineTotal,
+            CostRateSnapshot = costRateSnapshot,
+            SoldUnitLabel = string.IsNullOrWhiteSpace(soldUnitLabel) ? null : soldUnitLabel.Trim(),
+            ConversionFactor = conversionFactor
         };
     }
 }
