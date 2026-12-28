@@ -712,9 +712,10 @@
                     PharmacistValidationRequired: med?.PharmacistValidationRequired ?? false,
                     ClassificationVerificationStatus: med?.ClassificationVerificationStatus ?? RuleApprovalStatus.Draft,
                     RequestedQuantity: line.BaseUnits,
-                    BatchAvailableQuantity: freshBatch.QuantityAvailable,
+                    BatchAvailableQuantity: freshBatch.EligibleQuantity,
                     BatchExpiryDate: freshBatch.ExpiryDate,
-                    AsOfDate: today);
+                    AsOfDate: today,
+                    BatchStatus: freshBatch.Status);
             }).ToList();
 
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();

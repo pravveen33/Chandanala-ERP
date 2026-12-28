@@ -1,5 +1,6 @@
 using Chandanala.ERP.Domain.Compliance.Enums;
 using Chandanala.ERP.Domain.Compliance.Security;
+using Chandanala.ERP.Domain.Operations.Entities;
 
 namespace Chandanala.ERP.Application.Compliance.Dispensing;
 
@@ -9,6 +10,9 @@ public sealed class DispensingValidationService : IDispensingValidationService
     {
         public const string EmptyCart = "EMPTY_CART";
         public const string BatchExpired = "BATCH_EXPIRED";
+        public const string BatchQuarantined = "BATCH_QUARANTINED";
+        public const string BatchRecalled = "BATCH_RECALLED";
+        public const string BatchBlocked = "BATCH_BLOCKED";
         public const string InsufficientStock = "INSUFFICIENT_STOCK";
         public const string ClassificationUnverified = "CLASSIFICATION_UNVERIFIED";
         public const string PrescriptionMissing = "PRESCRIPTION_MISSING";
@@ -50,6 +54,22 @@ public sealed class DispensingValidationService : IDispensingValidationService
             {
                 AddFailure(codes, reasons, FailureCodes.BatchExpired,
                     $"Batch for '{line.MedicineName}' expired on {line.BatchExpiryDate:yyyy-MM-dd}.");
+            }
+
+            if (line.BatchStatus == BatchStatus.Quarantined)
+            {
+                AddFailure(codes, reasons, FailureCodes.BatchQuarantined,
+                    $"Batch for '{line.MedicineName}' is quarantined and cannot be dispensed.");
+            }
+            else if (line.BatchStatus == BatchStatus.Recalled)
+            {
+                AddFailure(codes, reasons, FailureCodes.BatchRecalled,
+                    $"Batch for '{line.MedicineName}' has been recalled and cannot be dispensed.");
+            }
+            else if (line.BatchStatus == BatchStatus.Blocked)
+            {
+                AddFailure(codes, reasons, FailureCodes.BatchBlocked,
+                    $"Batch for '{line.MedicineName}' is blocked and cannot be dispensed.");
             }
 
             if (line.RequestedQuantity <= 0m || line.RequestedQuantity > line.BatchAvailableQuantity)

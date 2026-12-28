@@ -36,7 +36,7 @@ public static class FefoBatchSelector
         ArgumentNullException.ThrowIfNull(batches);
 
         return batches
-            .Where(b => b.IsActive && b.QuantityAvailable > 0 && !IsExpired(b, asOfDate))
+            .Where(b => b.IsActive && b.Status == BatchStatus.Active && b.EligibleQuantity > 0 && !IsExpired(b, asOfDate))
             .OrderBy(b => b.ExpiryDate)
             .ThenBy(b => b.BatchNumber, StringComparer.OrdinalIgnoreCase)
             .ThenBy(b => b.Id)
@@ -61,7 +61,7 @@ public static class FefoBatchSelector
             if (remaining <= 0)
                 break;
 
-            var take = Math.Min(batch.QuantityAvailable, remaining);
+            var take = Math.Min(batch.EligibleQuantity, remaining);
             allocations.Add(new FefoBatchAllocation(batch.Id, batch.BatchNumber, batch.ExpiryDate, take));
             remaining -= take;
         }

@@ -1,4 +1,5 @@
 using Chandanala.ERP.Domain.Compliance.Enums;
+using Chandanala.ERP.Domain.Operations.Entities;
 
 namespace Chandanala.ERP.Application.Compliance.Dispensing;
 
@@ -13,7 +14,8 @@ public sealed record DispensingCartLine(
     decimal RequestedQuantity,
     decimal BatchAvailableQuantity,
     DateOnly BatchExpiryDate,
-    DateOnly AsOfDate);
+    DateOnly AsOfDate,
+    BatchStatus BatchStatus = BatchStatus.Active);
 
 public sealed record DispensingPrescriptionContext(
     Guid PrescriptionId,
