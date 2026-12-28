@@ -405,4 +405,64 @@
   <data name="Stmt_DistinctProducts" xml:space="preserve"><value>విభిన్న ఉత్పత్తులు</value></data>
   <data name="Stmt_PrescribedProducts" xml:space="preserve"><value>సూచించిన ఉత్పత్తులు</value></data>
   <data name="Stmt_DoctorNote" xml:space="preserve"><value>డాక్టర్ మాస్టర్ జోడించే వరకు ఫ్రీ-టెక్స్ట్ Sale.DoctorName ఆధారంగా సమూహం చేయబడింది.</value></data>
+  <data name="Cust_NavTitle" xml:space="preserve"><value>కస్టమర్లు</value></data>
+  <data name="Cust_Title" xml:space="preserve"><value>కస్టమర్లు</value></data>
+  <data name="Cust_Subtitle" xml:space="preserve"><value>రిటైల్ &amp; హోల్‌సేల్ కస్టమర్ల జాబితా, GST/DL వివరాలు, క్రెడిట్ ప్రొఫైల్</value></data>
+  <data name="Cust_AddCustomer" xml:space="preserve"><value>కస్టమర్ జోడించండి</value></data>
+  <data name="Cust_EditCustomer" xml:space="preserve"><value>కస్టమర్ సవరించండి</value></data>
+  <data name="Cust_TotalCount" xml:space="preserve"><value>మొత్తం కస్టమర్లు</value></data>
+  <data name="Cust_RetailCount" xml:space="preserve"><value>రిటైల్</value></data>
+  <data name="Cust_WholesaleCount" xml:space="preserve"><value>హోల్‌సేల్</value></data>
+  <data name="Cust_TotalOutstanding" xml:space="preserve"><value>క్రెడిట్ బకాయి</value></data>
+  <data name="Cust_Type" xml:space="preserve"><value>రకం</value></data>
+  <data name="Cust_All" xml:space="preserve"><value>అన్నీ</value></data>
+  <data name="Cust_Retail" xml:space="preserve"><value>రిటైల్</value></data>
+  <data name="Cust_Wholesale" xml:space="preserve"><value>హోల్‌సేల్</value></data>
+  <data name="Cust_AccountType" xml:space="preserve"><value>ఖాతా</value></data>
+  <data name="Cust_Cash" xml:space="preserve"><value>నగదు</value></data>
+  <data name="Cust_Credit" xml:space="preserve"><value>క్రెడిట్</value></data>
+  <data name="Cust_Status" xml:space="preserve"><value>స్థితి</value></data>
+  <data name="Cust_Active" xml:space="preserve"><value>సక్రియం</value></data>
+  <data name="Cust_Inactive" xml:space="preserve"><value>నిలిపివేయబడింది</value></data>
+  <data name="Cust_Search" xml:space="preserve"><value>శోధించండి</value></data>
+  <data name="Cust_SearchPlaceholder" xml:space="preserve"><value>పేరు, ఫోన్, కోడ్ లేదా GSTIN...</value></data>
+  <data name="Cust_Reset" xml:space="preserve"><value>రీసెట్</value></data>
+  <data name="Cust_Loading" xml:space="preserve"><value>కస్టమర్లు లోడ్ అవుతున్నాయి...</value></data>
+  <data name="Cust_Empty" xml:space="preserve"><value>ఎంచుకున్న ఫిల్టర్లకు కస్టమర్లు లేరు.</value></data>
+  <data name="Cust_Code" xml:space="preserve"><value>కోడ్</value></data>
+  <data name="Cust_Name" xml:space="preserve"><value>పేరు</value></data>
+  <data name="Cust_Phone" xml:space="preserve"><value>ఫోన్</value></data>
+  <data name="Cust_Email" xml:space="preserve"><value>ఇమెయిల్</value></data>
+  <data name="Cust_ContactPerson" xml:space="preserve"><value>సంప్రదింపు వ్యక్తి</value></data>
+  <data name="Cust_Gstin" xml:space="preserve"><value>GSTIN</value></data>
+  <data name="Cust_DrugLicense" xml:space="preserve"><value>డ్రగ్ లైసెన్స్ నెం.</value></data>
+  <data name="Cust_DlRetentionDate" xml:space="preserve"><value>DL రిటెన్షన్ గడువు తేదీ</value></data>
+  <data name="Cust_Rule63Hint" xml:space="preserve"><value>నియమం 63: 5-ఏళ్ల రిటెన్షన్ ఫీజు తేదీ</value></data>
+  <data name="Cust_DlDocumentRef" xml:space="preserve"><value>DL పత్ర రిఫరెన్స్</value></data>
+  <data name="Cust_DocPlaceholder" xml:space="preserve"><value>పాత్ లేదా రిఫరెన్స్</value></data>
+  <data name="Cust_Outstanding" xml:space="preserve"><value>బకాయి</value></data>
+  <data name="Cust_Actions" xml:space="preserve"><value>చర్యలు</value></data>
+  <data name="Cust_Edit" xml:space="preserve"><value>సవరించండి</value></data>
+  <data name="Cust_Activate" xml:space="preserve"><value>సక్రియం చేయండి</value></data>
+  <data name="Cust_Deactivate" xml:space="preserve"><value>నిలిపివేయండి</value></data>
+  <data name="Cust_SectionAccount" xml:space="preserve"><value>ఖాతా &amp; లైసెన్స్ వివరాలు</value></data>
+  <data name="Cust_SectionLocation" xml:space="preserve"><value>స్థాన వివరాలు</value></data>
+  <data name="Cust_SectionCredit" xml:space="preserve"><value>క్రెడిట్ &amp; పత్రాలు</value></data>
+  <data name="Cust_Address1" xml:space="preserve"><value>చిరునామా 1</value></data>
+  <data name="Cust_Address2" xml:space="preserve"><value>చిరునామా 2</value></data>
+  <data name="Cust_City" xml:space="preserve"><value>నగరం</value></data>
+  <data name="Cust_District" xml:space="preserve"><value>జిల్లా</value></data>
+  <data name="Cust_State" xml:space="preserve"><value>రాష్ట్రం</value></data>
+  <data name="Cust_Pincode" xml:space="preserve"><value>పిన్‌కోడ్</value></data>
+  <data name="Cust_StateCode" xml:space="preserve"><value>రాష్ట్ర కోడ్</value></data>
+  <data name="Cust_DeliveryAddress" xml:space="preserve"><value>డెలివరీ చిరునామా</value></data>
+  <data name="Cust_CreditLimit" xml:space="preserve"><value>క్రెడిట్ పరిమితి (₹)</value></data>
+  <data name="Cust_PaymentTerms" xml:space="preserve"><value>చెల్లింపు గడువు (రోజులు)</value></data>
+  <data name="Cust_Remarks" xml:space="preserve"><value>వ్యాఖ్యలు</value></data>
+  <data name="Cust_Save" xml:space="preserve"><value>కస్టమర్ సేవ్ చేయండి</value></data>
+  <data name="Cust_Cancel" xml:space="preserve"><value>రద్దు</value></data>
+  <data name="Cust_Saved" xml:space="preserve"><value>కస్టమర్ విజయవంతంగా సేవ్ అయింది.</value></data>
+  <data name="Cust_RequiredFields" xml:space="preserve"><value>పేరు మరియు ఫోన్ తప్పనిసరి.</value></data>
+  <data name="Cust_LoadError" xml:space="preserve"><value>కస్టమర్లు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
+  <data name="Cust_SaveError" xml:space="preserve"><value>కస్టమర్ వివరాలు సేవ్ కాలేదు.</value></data>
 </root>

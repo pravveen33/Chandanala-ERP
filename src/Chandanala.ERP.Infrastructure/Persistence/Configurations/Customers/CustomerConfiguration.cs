@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Customers.Entities;
+using Chandanala.ERP.Domain.Customers.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -26,6 +26,50 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
             .HasMaxLength(200)
             .IsRequired();
 
+        builder.Property(x => x.CustomerType)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(x => x.AccountType)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
+        builder.Property(x => x.ContactPerson)
+            .HasMaxLength(150);
+
+        builder.Property(x => x.Gstin)
+            .HasMaxLength(15);
+
+        builder.HasIndex(x => x.Gstin);
+
+        builder.Property(x => x.StateCode)
+            .HasMaxLength(2)
+            .IsRequired();
+
+        builder.Property(x => x.DrugLicenseNumber)
+            .HasMaxLength(100);
+
+        builder.Property(x => x.DrugLicenseDocumentPath)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.District)
+            .HasMaxLength(100);
+
+        builder.Property(x => x.DeliveryAddress)
+            .HasMaxLength(500);
+
+        builder.Property(x => x.CreditLimit)
+            .HasPrecision(18, 2)
+            .IsRequired();
+
+        builder.Property(x => x.PaymentTermsDays)
+            .IsRequired();
+
+        builder.Property(x => x.Remarks)
+            .HasMaxLength(500);
+
         builder.Property(x => x.CreatedOn)
             .IsRequired();
 
@@ -38,6 +82,8 @@ public sealed class CustomerConfiguration : IEntityTypeConfiguration<Customer>
                 .HasColumnName("PhoneNumber")
                 .HasMaxLength(20)
                 .IsRequired();
+
+            phone.HasIndex(p => p.Value);
         });
 
         builder.OwnsOne(x => x.Email, email =>
