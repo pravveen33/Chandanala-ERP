@@ -52,9 +52,7 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
                     var lineGross = Math.Round(item.Quantity * item.UnitPrice, 2, MidpointRounding.AwayFromZero);
                     var lineDiscount = Math.Round(lineGross * (item.DiscountPercentage / 100m), 2, MidpointRounding.AwayFromZero);
                     var lineGst = RetailPricingCalculator.ExtractInclusiveGst(item.LineTotal, item.GstPercentage).GstAmount;
-                    var lineCost = context.Batches.TryGetValue(item.BatchId, out var batch)
-                        ? Math.Round(batch.PurchaseRate * item.Quantity, 2, MidpointRounding.AwayFromZero)
-                        : 0m;
+                    var lineCost = ResolveLineCost(item, context.Batches);
 
                     qty += item.Quantity;
                     gross += lineGross;
@@ -121,10 +119,7 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
                     skus.Add(item.MedicineId);
                     qty += item.Quantity;
                     net += item.LineTotal;
-                    if (context.Batches.TryGetValue(item.BatchId, out var batch))
-                    {
-                        cost += Math.Round(batch.PurchaseRate * item.Quantity, 2, MidpointRounding.AwayFromZero);
-                    }
+                    cost += ResolveLineCost(item, context.Batches);
                 }
 
                 return new CompanySalesStatementRow(
@@ -188,10 +183,7 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
                     batches.Add(item.BatchId);
                     qty += item.Quantity;
                     net += item.LineTotal;
-                    if (context.Batches.TryGetValue(item.BatchId, out var batch))
-                    {
-                        cost += Math.Round(batch.PurchaseRate * item.Quantity, 2, MidpointRounding.AwayFromZero);
-                    }
+                    cost += ResolveLineCost(item, context.Batches);
                 }
 
                 return new SupplierSalesStatementRow(
@@ -315,7 +307,8 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
                 i.UnitPrice,
                 i.DiscountPercentage,
                 i.GstPercentage,
-                i.LineTotal))
+                i.LineTotal,
+                i.CostRateSnapshot))
             .ToListAsync(cancellationToken);
 
         var batchIds = items.Select(i => i.BatchId).Distinct().ToList();
@@ -397,6 +390,20 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
             value.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
     }
 
+    private static decimal ResolveLineCost(
+        SaleItemSnapshot item,
+        IReadOnlyDictionary<Guid, BatchSnapshot> batches)
+    {
+        if (item.CostRateSnapshot.HasValue)
+        {
+            return Math.Round(item.CostRateSnapshot.Value * item.Quantity, 2, MidpointRounding.AwayFromZero);
+        }
+
+        return batches.TryGetValue(item.BatchId, out var batch)
+            ? Math.Round(batch.PurchaseRate * item.Quantity, 2, MidpointRounding.AwayFromZero)
+            : 0m;
+    }
+
     private sealed record SaleSnapshot(Guid Id, string? DoctorName, decimal GrandTotal);
 
     private sealed record SaleItemSnapshot(
@@ -407,7 +414,8 @@ public sealed class SalesStatementQueryService : ISalesStatementQueryService
         decimal UnitPrice,
         decimal DiscountPercentage,
         decimal GstPercentage,
-        decimal LineTotal);
+        decimal LineTotal,
+        decimal? CostRateSnapshot);
 
     private sealed record BatchSnapshot(Guid Id, Guid? PurchaseId, decimal PurchaseRate);
 

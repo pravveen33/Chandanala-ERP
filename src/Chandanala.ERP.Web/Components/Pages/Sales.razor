@@ -864,6 +864,19 @@
                 var discountPercentage = gross > 0m
                     ? Math.Round((line.DiscountAmount / gross) * 100m, 2, MidpointRounding.AwayFromZero)
                     : 0m;
+                var baseQty = line.BaseUnits;
+                var batch = await OperationsDb.Batches.FindAsync(line.BatchId);
+                var soldUnitLabel = line.IsLooseUnit
+                    ? "Tablet"
+                    : (line.UnitsPerStrip > 1 ? "Strip" : "Unit");
+                var conversionFactor = line.IsLooseUnit && line.UnitsPerStrip > 1
+                    ? Math.Round(1m / line.UnitsPerStrip, 4, MidpointRounding.AwayFromZero)
+                    : 1m;
+                decimal? costRateSnapshot = batch is null
+                    ? null
+                    : (line.IsLooseUnit && line.UnitsPerStrip > 1
+                        ? Math.Round(batch.PurchaseRate / line.UnitsPerStrip, 4, MidpointRounding.AwayFromZero)
+                        : batch.PurchaseRate);
                 OperationsDb.SaleItems.Add(SaleItem.Create(
                     saleId: sale.Id,
                     medicineId: line.MedicineId,
@@ -874,9 +887,10 @@
                     mrp: line.Mrp,
                     discountPercentage: discountPercentage,
                     gstPercentage: line.GstPercent,
-                    lineTotal: line.NetAmount));
-                var baseQty = line.BaseUnits;
-                var batch = await OperationsDb.Batches.FindAsync(line.BatchId);
+                    lineTotal: line.NetAmount,
+                    costRateSnapshot: costRateSnapshot,
+                    soldUnitLabel: soldUnitLabel,
+                    conversionFactor: conversionFactor));
                 if (batch is not null)
                 {
                     batch.DeductStock(baseQty);

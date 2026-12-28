@@ -252,6 +252,14 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<decimal?>("ConversionFactor")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("CostRateSnapshot")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<string>("CreatedBy")
                         .HasColumnType("text");
 
@@ -288,6 +296,10 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
 
                     b.Property<Guid>("SaleId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("SoldUnitLabel")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 2)
