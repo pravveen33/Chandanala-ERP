@@ -2,6 +2,7 @@
 @rendermode InteractiveServer
 
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Services
 @using Chandanala.ERP.Domain.Compliance.Enums
 @using Chandanala.ERP.Domain.Medicines.Entities
 @using Chandanala.ERP.Domain.Procurement.Entities
@@ -13,6 +14,7 @@
 @inject IProcurementDbContext ProcurementDb
 @inject ICatalogDbContext CatalogDb
 @inject PurchaseService PurchaseService
+@inject IPurchasePostingService PurchasePostingService
 @inject IJSRuntime JS
 @inject ILogger<Purchases> Logger
 @inject IStringLocalizer<SharedResources> L
@@ -376,8 +378,32 @@
 
             if (editingId is null)
             {
-                await PurchaseService.CreatePurchaseAsync(purchase.ToEntity(), items.Select(i => i.ToEntity(purchase.Id)).ToList());
-                ShowSuccess("Purchase saved successfully.");
+                var createdPurchase = purchase.ToEntity();
+                await PurchaseService.CreatePurchaseAsync(createdPurchase, items.Select(i => i.ToEntity(createdPurchase.Id)).ToList());
+                try
+                {
+                    var taxableAmount = Math.Round(
+                        createdPurchase.Subtotal - createdPurchase.DiscountAmount + createdPurchase.OtherCharges,
+                        2,
+                        MidpointRounding.AwayFromZero);
+                    await PurchasePostingService.PostCompletedPurchaseAsync(new PostCompletedPurchaseRequest(
+                        PurchaseId: createdPurchase.Id,
+                        InvoiceNumber: createdPurchase.InvoiceNumber,
+                        PurchaseDate: createdPurchase.PurchaseDate,
+                        SupplierId: createdPurchase.SupplierId,
+                        TaxableAmount: taxableAmount,
+                        GstAmount: Math.Round(createdPurchase.GstAmount, 2, MidpointRounding.AwayFromZero),
+                        RoundOff: Math.Round(createdPurchase.RoundOff, 2, MidpointRounding.AwayFromZero),
+                        GrandTotal: Math.Round(createdPurchase.GrandTotal, 2, MidpointRounding.AwayFromZero),
+                        PostedBy: "System",
+                        PaymentMode: "Credit"));
+                    ShowSuccess("Purchase saved and posted to ledger successfully.");
+                }
+                catch (Exception glEx)
+                {
+                    Logger.LogWarning(glEx, "GL posting failed for purchase invoice {InvoiceNumber} ({PurchaseId})", createdPurchase.InvoiceNumber, createdPurchase.Id);
+                    ShowError($"Purchase '{createdPurchase.InvoiceNumber}' was saved, but GL posting failed: {glEx.Message}");
+                }
             }
             else
             {
