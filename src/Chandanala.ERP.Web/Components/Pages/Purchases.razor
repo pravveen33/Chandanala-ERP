@@ -27,7 +27,7 @@
         <h3 class="mb-0">@L["Pur_Title"]</h3>
         <small class="text-muted">@L["Pur_Subtitle"]</small>
         <div class="small text-muted mt-1" aria-label="Keyboard shortcuts">
-            <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd>/<kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Save GRN &middot; <kbd>Esc</kbd> Clear
+            <kbd>Alt+N</kbd> New &middot; <kbd>F2</kbd> Search &middot; <kbd>F4</kbd> Add Line &middot; <kbd>F8</kbd>/<kbd>F9</kbd>/<kbd>Ctrl+Enter</kbd> Save GRN &middot; <kbd>Esc</kbd> Close
         </div>
     </div>
     <div class="btn-toolbar gap-2">
@@ -313,6 +313,16 @@
     {
         switch (action)
         {
+            case "new":
+                if (items.Any(i => i.MedicineId != Guid.Empty || !string.IsNullOrWhiteSpace(i.BatchNumber)))
+                {
+                    var confirmed = await JS.InvokeAsync<bool>("confirm", "Discard current unsaved GRN lines and start a new purchase?");
+                    if (!confirmed) break;
+                }
+                NewPurchase();
+                StateHasChanged();
+                await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#purchase-medicine-select-0");
+                break;
             case "focus-search":
                 await JS.InvokeVoidAsync("chandanalaBillingShortcuts.focusElement", "#purchase-medicine-select-0");
                 break;
