@@ -83,4 +83,41 @@ public sealed class AuthPolicyTests
     {
         Assert.Equal(expected, AuthPolicy.IsUniqueViolationSqlState(sqlState));
     }
+
+    [Theory]
+    [InlineData(null, null, null, true, null)]
+    [InlineData("", "   ", "\t", true, null)]
+    [InlineData("36abcde1234f1z5", "abcde1234f", "12345678901234", true, null)]
+    [InlineData("SHORT", null, null, false, "gstin")]
+    [InlineData(null, "12345", null, false, "pan")]
+    [InlineData(null, null, "12345", false, "fssai")]
+    [InlineData(null, null, "1234567890123A", false, "fssai")]
+    public void ValidateOptionalTaxFields_AllowsBlankAndValid_RejectsInvalidNonEmpty(
+        string? gstin,
+        string? pan,
+        string? fssai,
+        bool expectedValid,
+        string? expectedErrorCode)
+    {
+        var (isValid, errorCode) = AuthPolicy.ValidateOptionalTaxFields(gstin, pan, fssai);
+        Assert.Equal(expectedValid, isValid);
+        Assert.Equal(expectedErrorCode, errorCode);
+    }
+
+    [Theory]
+    [InlineData(null, true, null)]
+    [InlineData("   ", true, null)]
+    [InlineData("2029-03-31", true, "2029-03-31")]
+    [InlineData("31-03-2029", true, "2029-03-31")]
+    [InlineData("03/31/2029", true, "2029-03-31")]
+    [InlineData("not-a-date", false, null)]
+    public void TryParseOptionalDate_HandlesBlankAndMultipleLocales(
+        string? raw,
+        bool expectedResult,
+        string? expectedIsoDate)
+    {
+        var ok = AuthPolicy.TryParseOptionalDate(raw, out var parsed);
+        Assert.Equal(expectedResult, ok);
+        Assert.Equal(expectedIsoDate, parsed?.ToString("yyyy-MM-dd"));
+    }
 }

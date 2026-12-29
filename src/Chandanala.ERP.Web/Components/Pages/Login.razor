@@ -126,16 +126,16 @@
                     <input id="su-dlvalid" name="drugLicenceValidTill" type="date" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars)</label>
+                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars, Optional)</label>
                     <input id="su-gstin" name="gstin" class="form-control form-control-sm text-uppercase" maxlength="15" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-pan" class="form-label small mb-1">PAN (10 chars)</label>
+                    <label for="su-pan" class="form-label small mb-1">PAN (10 chars, Optional)</label>
                     <input id="su-pan" name="panNumber" class="form-control form-control-sm text-uppercase" maxlength="10" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-fssai" class="form-label small mb-1">FSSAI Number</label>
-                    <input id="su-fssai" name="fssaiNumber" class="form-control form-control-sm" maxlength="20" />
+                    <label for="su-fssai" class="form-label small mb-1">FSSAI Number (Optional)</label>
+                    <input id="su-fssai" name="fssaiNumber" class="form-control form-control-sm" maxlength="14" inputmode="numeric" />
                 </div>
             </div>
 
@@ -149,9 +149,13 @@
                     <label for="su-pharmReg" class="form-label small mb-1">Pharmacist Registration No.</label>
                     <input id="su-pharmReg" name="pharmacistRegistrationNo" class="form-control form-control-sm" maxlength="80" />
                 </div>
-                <div class="col-12">
-                    <label for="su-address" class="form-label small mb-1">Address *</label>
-                    <input id="su-address" name="addressLine1" class="form-control form-control-sm" maxlength="250" required />
+                <div class="col-12 col-md-4">
+                    <label for="su-houseNo" class="form-label small mb-1">House / Door No. *</label>
+                    <input id="su-houseNo" name="addressHouseNo" class="form-control form-control-sm" maxlength="80" placeholder="e.g., H.No. 1-2-34" required />
+                </div>
+                <div class="col-12 col-md-8">
+                    <label for="su-street" class="form-label small mb-1">Street Name / Area *</label>
+                    <input id="su-street" name="addressStreet" class="form-control form-control-sm" maxlength="165" placeholder="e.g., Main Road, Near Bus Stand" required />
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-city" class="form-label small mb-1">City *</label>
@@ -159,7 +163,13 @@
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-state" class="form-label small mb-1">State *</label>
-                    <input id="su-state" name="state" class="form-control form-control-sm" maxlength="100" required />
+                    <select id="su-state" name="state" class="form-select form-select-sm" required>
+                        <option value="">-- Select State --</option>
+                        @foreach (var stateName in AuthPolicy.IndianStatesAndUTs)
+                        {
+                            <option value="@stateName">@stateName</option>
+                        }
+                    </select>
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-pincode" class="form-label small mb-1">Pincode *</label>
@@ -202,6 +212,7 @@
         "gstin" => "GSTIN must be exactly 15 characters when provided.",
         "gstin_exists" => "An organization with that GSTIN is already registered.",
         "pan" => "PAN must be exactly 10 characters when provided.",
+        "fssai" => "FSSAI Number must be exactly 14 digits when provided.",
         "failed" => "Unable to create account right now. Please verify details and try again.",
         _ => null
     };
