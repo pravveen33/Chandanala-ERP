@@ -157,6 +157,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
+builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddLocalization();
 builder.Services.AddAntiforgery(options =>
 {
