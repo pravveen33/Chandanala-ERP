@@ -73,6 +73,7 @@ public static class DependencyInjection
         services.AddScoped<IPromptPrefixBuilder, PromptPrefixBuilder>();
         services.TryAddSingleton<IMdmIngestionStateStore, InMemoryMdmIngestionStateStore>();
         services.AddScoped<IRaintechIngestionPipeline, RaintechIngestionPipeline>();
+        services.AddScoped<IErpMergeDryRunService, ErpMergeDryRunService>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<INearExpiryReturnDraftService, NearExpiryReturnDraftService>();
         services.AddMediatR(cfg =>

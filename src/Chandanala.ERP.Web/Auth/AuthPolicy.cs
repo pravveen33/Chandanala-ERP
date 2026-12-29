@@ -9,6 +9,7 @@ public static class AuthPolicy
     public const string CookieName = "chandanala.auth";
     public const string LoginPath = "/login";
     public const string AccessDeniedPath = "/login";
+    public const string ErpMergeAdminPolicy = "ErpMergeAdmin";
     public static readonly TimeSpan SessionDuration = TimeSpan.FromHours(8);
 
     public static void ConfigureCookieOptions(CookieAuthenticationOptions options)
@@ -32,6 +33,10 @@ public static class AuthPolicy
         options.FallbackPolicy = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
             .Build();
+
+        options.AddPolicy(ErpMergeAdminPolicy, policy =>
+            policy.RequireAuthenticatedUser()
+                  .RequireRole("Admin", "Administrator", "Owner"));
     }
 
     public static string ResolveSafeReturnUrl(string? returnUrl)
