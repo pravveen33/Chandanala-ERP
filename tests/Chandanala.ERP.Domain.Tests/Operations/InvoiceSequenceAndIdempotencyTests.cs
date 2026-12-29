@@ -65,4 +65,32 @@ public sealed class InvoiceSequenceAndIdempotencyTests
             grandTotal: 10m,
             idempotencyKey: tooLong));
     }
+
+    [Theory]
+    [InlineData(2026, 4, 1, "2026/27")]
+    [InlineData(2026, 12, 29, "2026/27")]
+    [InlineData(2027, 1, 1, "2026/27")]
+    [InlineData(2027, 3, 31, "2026/27")]
+    [InlineData(2027, 4, 1, "2027/28")]
+    [InlineData(2024, 3, 31, "2023/24")]
+    public void InvoiceSequence_ResolveIndianFiscalYearKey_RespectsAprilToMarchBoundary(
+        int year,
+        int month,
+        int day,
+        string expected)
+    {
+        Assert.Equal(expected, InvoiceSequence.ResolveIndianFiscalYearKey(new DateOnly(year, month, day)));
+    }
+
+    [Fact]
+    public void InvoiceSequence_FormatFiscalYearInvoiceNumber_MatchesRaintechPatternAndValidatesInputs()
+    {
+        Assert.Equal("SINV-0001-2026/27", InvoiceSequence.FormatFiscalYearInvoiceNumber("sinv", "2026/27", 1));
+        Assert.Equal("PINV-0237-2024/25", InvoiceSequence.FormatFiscalYearInvoiceNumber(InvoiceSequence.PurchasePrefix, "2024/25", 237));
+        Assert.Equal("SINV-12345-2026/27", InvoiceSequence.FormatFiscalYearInvoiceNumber(InvoiceSequence.SalesPrefix, "2026/27", 12345));
+
+        Assert.Throws<ArgumentException>(() => InvoiceSequence.FormatFiscalYearInvoiceNumber("", "2026/27", 1));
+        Assert.Throws<ArgumentException>(() => InvoiceSequence.FormatFiscalYearInvoiceNumber("SINV", " ", 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => InvoiceSequence.FormatFiscalYearInvoiceNumber("PINV", "2026/27", 0));
+    }
 }
