@@ -1,19 +1,31 @@
 :root {
-    /* Brand & Status Colors (active ERP values; UX-1.0 target refs in comments) */
-    --color-brand-primary: #0B4F6C;   /* UX-1.0 target: #0A5FFF / #0F8F6A */
-    --color-status-success: #1E7E5C;  /* UX-1.0 target: #0F8F6A */
-    --color-status-warning: #B45309;  /* UX-1.0 accent ref: #D4AF37 */
+    /* Brand & Status Colors — Clean Clinical Palette */
+    --color-brand-primary: #233F8C;   /* Deep Blue */
+    --color-status-success: #24B24B;  /* Leaf Green */
+    --color-status-warning: #F5A623;  /* Warm Amber / Gold */
     --color-status-danger: #B91C1C;
+    --color-accent-amber: #F5A623;    /* Warm Wellness Amber / Gold CTA & badges */
+    --color-accent-teal: #008080;     /* Warm Wellness Teal CTA & badges */
+    --color-on-success: #101D42;      /* WCAG AA 5.91:1 on #24B24B */
+    --color-on-warning: #101D42;      /* WCAG AA 8.12:1 on #F5A623 */
 
     /* Surfaces & Text */
-    --color-surface-page: #FFFFFF;
-    --color-surface-card: #FFFFFF;
-    --color-surface-muted: #F7F7F7;   /* UX-1.0 soft tint target: #EAFBF5 */
-    --color-border-subtle: #D6D5D5;
+    --color-surface-page: #F4F6F9;    /* Soft Cool Gray */
+    --color-surface-card: #FFFFFF;    /* Pure White */
+    --color-surface-muted: #F4F6F9;   /* Soft Cool Gray */
+    --color-border-subtle: #D6DCE5;
     --color-text-primary: #1F2937;
-    --color-text-muted: #6B7280;
+    --color-text-muted: #64748B;
     --color-input-bg: #FFFFFF;
-    --color-table-stripe: #F9FAFB;
+    --color-table-stripe: #F4F6F9;
+
+    /* Bootstrap primary/success alignment */
+    --bs-primary: #233F8C;
+    --bs-primary-rgb: 35, 63, 140;
+    --bs-success: #24B24B;
+    --bs-success-rgb: 36, 178, 75;
+    --bs-warning: #F5A623;
+    --bs-warning-rgb: 245, 166, 35;
 
     /* Spacing Scale (px / rem equivalents) */
     --space-1: 0.25rem;   /* 4px */
@@ -35,27 +47,57 @@
     --font-family-base: "Segoe UI", "Noto Sans", "Noto Sans Telugu", "Nirmala UI", "Gautami", "Noto Sans Devanagari", system-ui, sans-serif;
 }
 
-/* Dark Theme Semantic Variables */
+/* High-Contrast Dark Mode — Deep Navy + Pure White + Bright Green */
 :root[data-theme="dark"] {
-    --color-brand-primary: #38BDF8;
-    --color-status-success: #34D399;
-    --color-status-warning: #FBBF24;
+    --color-brand-primary: #24B24B;   /* Bright Green accent */
+    --color-status-success: #24B24B;
+    --color-status-warning: #F5A623;
     --color-status-danger: #F87171;
+    --color-accent-amber: #F5A623;
+    --color-accent-teal: #008080;
+    --color-on-success: #101D42;
+    --color-on-warning: #101D42;
 
-    --color-surface-page: #0F172A;
-    --color-surface-card: #1E293B;
-    --color-surface-muted: #111827;
-    --color-border-subtle: #334155;
-    --color-text-primary: #F1F5F9;
-    --color-text-muted: #94A3B8;
-    --color-input-bg: #0F172A;
-    --color-table-stripe: #1E293B;
+    --color-surface-page: #101D42;    /* Deep Navy */
+    --color-surface-card: #162654;
+    --color-surface-muted: #0C1633;
+    --color-border-subtle: #253A75;
+    --color-text-primary: #FFFFFF;    /* Pure White */
+    --color-text-muted: #CBD5E1;
+    --color-input-bg: #101D42;
+    --color-table-stripe: #162654;
+    --bs-primary: #24B24B;
+    --bs-primary-rgb: 36, 178, 75;
     color-scheme: dark;
 }
 
 :root[data-theme="dark"] body {
     background-color: var(--color-surface-page);
     color: var(--color-text-primary);
+}
+
+/* WCAG AA Contrast Overrides for Filled Green & Amber Controls */
+.btn-success,
+.btn-success:hover,
+.btn-success:focus,
+.btn-success:active,
+.bg-success {
+    color: var(--color-on-success) !important;
+}
+
+.btn-warning,
+.btn-warning:hover,
+.btn-warning:focus,
+.btn-warning:active,
+.bg-warning {
+    color: var(--color-on-warning) !important;
+}
+
+:root[data-theme="dark"] .btn-primary,
+:root[data-theme="dark"] .btn-primary:hover,
+:root[data-theme="dark"] .btn-primary:focus,
+:root[data-theme="dark"] .btn-primary:active {
+    color: var(--color-on-success) !important;
 }
 
 :root[data-theme="dark"] .top-row {
