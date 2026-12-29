@@ -158,6 +158,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
 builder.Services.AddLocalization();
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.HttpOnly = true;
+});
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 var app = builder.Build();
@@ -211,7 +219,10 @@ var localizationOptions = new RequestLocalizationOptions
 };
 localizationOptions.RequestCultureProviders.Insert(0, new CookieRequestCultureProvider());
 app.UseRequestLocalization(localizationOptions);
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -226,8 +237,12 @@ app.MapPost("/auth/login", async (
     {
         await antiforgery.ValidateRequestAsync(httpContext);
     }
-    catch (AntiforgeryValidationException)
+    catch (AntiforgeryValidationException ex)
     {
+        logger.LogWarning(
+            "Antiforgery validation failed on /auth/login: {Reason} (TraceId: {TraceId}).",
+            ex.Message,
+            httpContext.TraceIdentifier);
         return Results.BadRequest("Invalid antiforgery token.");
     }
 
@@ -310,8 +325,12 @@ app.MapPost("/auth/signup", async (
     {
         await antiforgery.ValidateRequestAsync(httpContext);
     }
-    catch (AntiforgeryValidationException)
+    catch (AntiforgeryValidationException ex)
     {
+        logger.LogWarning(
+            "Antiforgery validation failed on /auth/signup: {Reason} (TraceId: {TraceId}).",
+            ex.Message,
+            httpContext.TraceIdentifier);
         return Results.BadRequest("Invalid antiforgery token.");
     }
 
@@ -520,14 +539,18 @@ app.MapPost("/auth/signup", async (
         return Results.LocalRedirect("/signup?signupError=failed");
     }
 }).AllowAnonymous().RequireRateLimiting("auth-login");
-app.MapPost("/auth/logout", async (HttpContext httpContext, IAntiforgery antiforgery) =>
+app.MapPost("/auth/logout", async (HttpContext httpContext, IAntiforgery antiforgery, ILogger<Program> logger) =>
 {
     try
     {
         await antiforgery.ValidateRequestAsync(httpContext);
     }
-    catch (AntiforgeryValidationException)
+    catch (AntiforgeryValidationException ex)
     {
+        logger.LogWarning(
+            "Antiforgery validation failed on /auth/logout: {Reason} (TraceId: {TraceId}).",
+            ex.Message,
+            httpContext.TraceIdentifier);
         return Results.BadRequest("Invalid antiforgery token.");
     }
 
