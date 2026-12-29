@@ -317,6 +317,16 @@ app.MapPost("/auth/signup", async (
 
     try
     {
+        await using var signupTx = coreDb is CoreDbContext concreteCoreDb && concreteCoreDb.Database.IsNpgsql()
+            ? await concreteCoreDb.Database.BeginTransactionAsync(httpContext.RequestAborted)
+            : null;
+        if (signupTx is not null && coreDb is CoreDbContext lockDb)
+        {
+            await lockDb.Database.ExecuteSqlRawAsync(
+                "SELECT pg_advisory_xact_lock(7349182051);",
+                httpContext.RequestAborted);
+        }
+
         var allowPublicSignup = configuration.GetValue<bool>(AuthPolicy.AllowPublicSignupConfigKey);
         var hasActiveOwner = await (
             from ur in coreDb.UserRoles.AsNoTracking()
@@ -458,6 +468,10 @@ app.MapPost("/auth/signup", async (
         coreDb.OrganizationProfiles.Add(profile);
 
         await coreDb.SaveChangesAsync(httpContext.RequestAborted);
+        if (signupTx is not null)
+        {
+            await signupTx.CommitAsync(httpContext.RequestAborted);
+        }
 
         var claims = new List<Claim>
         {

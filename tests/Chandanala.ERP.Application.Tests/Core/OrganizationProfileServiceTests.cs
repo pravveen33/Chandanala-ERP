@@ -30,6 +30,23 @@ public sealed class OrganizationProfileServiceTests
     }
 
     [Fact]
+    public async Task GetCurrentProfileAsync_SameCreatedAtUtc_OrdersDeterministicallyById()
+    {
+        var db = new FakeCoreDbContext();
+        var a = CreateProfile("Profile A", null, FixedUtc);
+        var b = CreateProfile("Profile B", null, FixedUtc);
+        var expectedFirst = a.Id.CompareTo(b.Id) <= 0 ? a : b;
+        var second = ReferenceEquals(expectedFirst, a) ? b : a;
+        db.Profiles.AddRange(second, expectedFirst);
+
+        var service = new OrganizationProfileService(db);
+        var current = await service.GetCurrentProfileAsync();
+
+        Assert.NotNull(current);
+        Assert.Equal(expectedFirst.Id, current!.Id);
+    }
+
+    [Fact]
     public async Task UpdateProfileAsync_ValidRequest_UpdatesAndNormalizesFields()
     {
         var db = new FakeCoreDbContext();
