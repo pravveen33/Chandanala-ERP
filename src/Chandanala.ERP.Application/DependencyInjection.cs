@@ -12,6 +12,7 @@ using Chandanala.ERP.Application.Finance.Notes;
 using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Finance.Settlements;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
+using Chandanala.ERP.Application.Inventory.Services;
 using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
 using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
 using Chandanala.ERP.Application.Mdm;
@@ -72,6 +73,8 @@ public static class DependencyInjection
         services.AddScoped<IPromptPrefixBuilder, PromptPrefixBuilder>();
         services.TryAddSingleton<IMdmIngestionStateStore, InMemoryMdmIngestionStateStore>();
         services.AddScoped<IRaintechIngestionPipeline, RaintechIngestionPipeline>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddScoped<INearExpiryReturnDraftService, NearExpiryReturnDraftService>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
