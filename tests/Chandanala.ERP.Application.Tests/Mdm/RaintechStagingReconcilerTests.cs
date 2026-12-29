@@ -178,6 +178,41 @@ public sealed class RaintechStagingReconcilerTests
         }
     }
 
+    [Fact]
+    public void ReconcileFiscalYearDirectory_HeaderWithAllZeroOrBlankGst_FallsBackToDetailGstWithoutDoubleCounting()
+    {
+        var fyDir = Path.Combine(Path.GetTempPath(), $"raintech-zero-hdr-gst-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(fyDir);
+
+        try
+        {
+            WriteFile(fyDir, "Purchases.csv",
+                "\"InvoiceNo\",\"SupplierID\",\"CGST\",\"SGST\",\"IGST\",\"GrandTotal\"\n" +
+                "\"P-1\",\"SUP-1\",\"0.00\",\"\",\"0.00\",\"225.00\"\n");
+            WriteFile(fyDir, "Purchase_Details.csv",
+                "\"InvoiceNo\",\"ProductID\",\"ProductName\",\"Qty\",\"FreeQty\",\"CGSTAmt\",\"SGSTAmt\",\"IGSTAmt\"\n" +
+                "\"P-1\",\"PRD-1\",\"Dolo 650\",10,0,\"12.50\",\"12.50\",\"0.00\"\n");
+            WriteFile(fyDir, "Sales.csv",
+                "\"InvoiceNo\",\"Customer_ID\",\"CGST\",\"SGST\",\"IGST\",\"GrandTotal\"\n" +
+                "\"S-1\",\"CUS-1\",\"\",\"0.00\",\"0.00\",\"118.00\"\n");
+            WriteFile(fyDir, "Sales_Details.csv",
+                "\"InvoiceNo\",\"ProductID\",\"Qty\",\"FreeQty\",\"CGSTAmt\",\"SGSTAmt\",\"IGSTAmt\"\n" +
+                "\"S-1\",\"PRD-1\",5,0,\"0.00\",\"0.00\",\"18.00\"\n");
+            WriteManifest(fyDir, variantB: true);
+
+            var report = RaintechStagingReconciler.ReconcileFiscalYearDirectory(fyDir, "FY2024-25");
+
+            Assert.True(report.ManifestVerified);
+            Assert.Equal(12.50m, report.TotalCgstAmount);
+            Assert.Equal(12.50m, report.TotalSgstAmount);
+            Assert.Equal(18.00m, report.TotalIgstAmount);
+        }
+        finally
+        {
+            Directory.Delete(fyDir, recursive: true);
+        }
+    }
+
     private static void WriteFile(string directory, string name, string content)
     {
         File.WriteAllText(Path.Combine(directory, name), content, new UTF8Encoding(false));

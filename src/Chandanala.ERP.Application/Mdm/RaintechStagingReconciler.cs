@@ -250,13 +250,16 @@ public static class RaintechStagingReconciler
             salesQty += ParseDecimal(GetMappedValue(row, map, "FreeQty"));
         });
 
-        // Prefer header GST when header CSV has tax columns; otherwise fall back to detail GST (no double-counting)
-        decimal totalCgst = (hasPurchaseHeaderTax ? purchaseHeaderCgst : purchaseDetailCgst)
-                          + (hasSalesHeaderTax ? salesHeaderCgst : salesDetailCgst);
-        decimal totalSgst = (hasPurchaseHeaderTax ? purchaseHeaderSgst : purchaseDetailSgst)
-                          + (hasSalesHeaderTax ? salesHeaderSgst : salesDetailSgst);
-        decimal totalIgst = (hasPurchaseHeaderTax ? purchaseHeaderIgst : purchaseDetailIgst)
-                          + (hasSalesHeaderTax ? salesHeaderIgst : salesDetailIgst);
+        // Prefer non-zero header GST; fall back to detail GST when header lacks tax columns or sums to 0.00 (no double-counting)
+        bool usePurchaseHeaderTax = hasPurchaseHeaderTax && (purchaseHeaderCgst != 0m || purchaseHeaderSgst != 0m || purchaseHeaderIgst != 0m);
+        bool useSalesHeaderTax = hasSalesHeaderTax && (salesHeaderCgst != 0m || salesHeaderSgst != 0m || salesHeaderIgst != 0m);
+
+        decimal totalCgst = (usePurchaseHeaderTax ? purchaseHeaderCgst : purchaseDetailCgst)
+                          + (useSalesHeaderTax ? salesHeaderCgst : salesDetailCgst);
+        decimal totalSgst = (usePurchaseHeaderTax ? purchaseHeaderSgst : purchaseDetailSgst)
+                          + (useSalesHeaderTax ? salesHeaderSgst : salesDetailSgst);
+        decimal totalIgst = (usePurchaseHeaderTax ? purchaseHeaderIgst : purchaseDetailIgst)
+                          + (useSalesHeaderTax ? salesHeaderIgst : salesDetailIgst);
 
         ParseCsvIfExists(directoryPath, "Stock_Movements.csv", rowCounts, (headers, row) =>
         {

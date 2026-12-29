@@ -62,6 +62,7 @@ public sealed class OrganizationProfileService : IOrganizationProfileService
         _coreDb.OrganizationProfiles
             .AsNoTracking()
             .OrderBy(p => p.CreatedAtUtc)
+            .ThenBy(p => p.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<OrganizationProfileUpdateResult> UpdateProfileAsync(
