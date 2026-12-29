@@ -4,9 +4,9 @@
     "net10.0": {
       "Microsoft.AspNetCore.App.Internal.Assets": {
         "type": "Direct",
-        "requested": "[10.0.16, )",
-        "resolved": "10.0.16",
-        "contentHash": "DPMkjlJejSekXu0ytgotw4WJIEY4hfBAoFuj/sGHTRCEKLwAs/vLKx0KXyP7Id4f2Bek7hbOmdzDgyNiEQbR2A=="
+        "requested": "[10.0.11, )",
+        "resolved": "10.0.11",
+        "contentHash": "tYYYBZsuF2DSz1I3hcfB8qC4nNekIKufkYZOJ2R28fNK3PkS7fJao/mIX5H84NH94UACZQ4dhvt8GDlkrJFwLg=="
       },
       "Microsoft.EntityFrameworkCore.Design": {
         "type": "Direct",
@@ -287,7 +287,7 @@
           "Chandanala.ERP.Domain": "[1.0.0, )",
           "ClosedXML": "[0.105.1, )",
           "FluentValidation": "[12.1.1, )",
-          "MediatR": "[14.2.0, )",
+          "MediatR": "[15.0.0, )",
           "Microsoft.EntityFrameworkCore": "[10.0.16, )"
         }
       },
@@ -325,9 +325,9 @@
       },
       "MediatR": {
         "type": "CentralTransitive",
-        "requested": "[14.2.0, )",
-        "resolved": "14.2.0",
-        "contentHash": "1vqNVS6ijU0IF78vDfIE99pi0iTa+M/1ztRlM98P+KL+Loi/O4knaR2+ex0AqbT5xBl01VFryjuYUAFtvGwzOQ==",
+        "requested": "[15.0.0, )",
+        "resolved": "15.0.0",
+        "contentHash": "ZVDHVA90YI6sur4BJrYguTbcyY4YxygrePQS9MMDxCytYCdyLYZlk1zv8ych/z550uJpOKDGVbWAIGQUaMDw8Q==",
         "dependencies": {
           "MediatR.Contracts": "[2.0.1, 3.0.0)",
           "Microsoft.IdentityModel.JsonWebTokens": "8.14.0"
