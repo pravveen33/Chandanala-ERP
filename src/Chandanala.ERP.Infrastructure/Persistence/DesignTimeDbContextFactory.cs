@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 namespace Chandanala.ERP.Infrastructure.Persistence;
@@ -70,8 +70,8 @@ internal static class DesignTimeConnectionResolver
             TryReadConnectionString(Path.Combine(webProjectDir, "appsettings.json"));
         if (string.IsNullOrWhiteSpace(connectionString))
         {
-            throw new InvalidOperationException(
-                $"ConnectionStrings:DefaultConnection was not found in '{webProjectDir}' or environment variables.");
+            // Non-secret placeholder for offline EF design-time model/snapshot checks (e.g., verify-invariants.ps1 / CI).
+            return "Host=localhost;Port=5432;Database=chandanala_designtime;Username=postgres";
         }
         return connectionString;
     }
