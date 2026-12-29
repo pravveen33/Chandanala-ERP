@@ -120,4 +120,31 @@ public sealed class AuthPolicyTests
         Assert.Equal(expectedResult, ok);
         Assert.Equal(expectedIsoDate, parsed?.ToString("yyyy-MM-dd"));
     }
+
+    [Fact]
+    public void IsValidAddressLine1_Enforces250CharLimit()
+    {
+        Assert.False(AuthPolicy.IsValidAddressLine1(null));
+        Assert.False(AuthPolicy.IsValidAddressLine1("   "));
+        Assert.True(AuthPolicy.IsValidAddressLine1(new string('A', 250)));
+        Assert.False(AuthPolicy.IsValidAddressLine1(new string('A', 251)));
+    }
+
+    [Theory]
+    [InlineData("Telangana", true, "Telangana")]
+    [InlineData("telangana", true, "Telangana")]
+    [InlineData("  Andhra Pradesh  ", true, "Andhra Pradesh")]
+    [InlineData("Delhi", true, "Delhi")]
+    [InlineData("InvalidState", false, null)]
+    [InlineData("", false, null)]
+    [InlineData(null, false, null)]
+    public void TryNormalizeIndianState_AcceptsCanonicalAndRejectsInvalid(
+        string? rawState,
+        bool expectedOk,
+        string? expectedCanonical)
+    {
+        var ok = AuthPolicy.TryNormalizeIndianState(rawState, out var canonical);
+        Assert.Equal(expectedOk, ok);
+        Assert.Equal(expectedCanonical, canonical);
+    }
 }

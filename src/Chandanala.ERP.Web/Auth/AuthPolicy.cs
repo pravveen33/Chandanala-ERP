@@ -13,6 +13,7 @@ public static class AuthPolicy
     public const string ErpMergeAdminPolicy = "ErpMergeAdmin";
     public const string AllowPublicSignupConfigKey = "Auth:AllowPublicSignup";
     public const string PostgresUniqueViolationSqlState = "23505";
+    public const int MaxAddressLine1Length = 250;
     public static readonly TimeSpan SessionDuration = TimeSpan.FromHours(8);
 
     public static readonly IReadOnlyList<string> IndianStatesAndUTs =
@@ -128,6 +129,33 @@ public static class AuthPolicy
         {
             parsedDate = date;
             return true;
+        }
+
+        return false;
+    }
+
+    public static bool IsValidAddressLine1(string? addressLine1)
+    {
+        if (string.IsNullOrWhiteSpace(addressLine1))
+            return false;
+
+        return addressLine1.Trim().Length <= MaxAddressLine1Length;
+    }
+
+    public static bool TryNormalizeIndianState(string? rawState, out string? canonicalState)
+    {
+        canonicalState = null;
+        if (string.IsNullOrWhiteSpace(rawState))
+            return false;
+
+        var trimmed = rawState.Trim();
+        foreach (var entry in IndianStatesAndUTs)
+        {
+            if (string.Equals(entry, trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                canonicalState = entry;
+                return true;
+            }
         }
 
         return false;
