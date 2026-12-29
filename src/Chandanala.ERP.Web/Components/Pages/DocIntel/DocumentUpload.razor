@@ -129,8 +129,8 @@ else
 
     <div class="card shadow-sm mt-3" style="background-color: var(--surface-card, #FFFFFF);">
         <div class="card-header py-2 d-flex justify-content-between align-items-center">
-            <strong class="small">Distributor CSV Manifest Import (Zero-Token Draft Proposal)</strong>
-            <span class="badge bg-info text-dark">CSV Only · No Auto-Post</span>
+            <strong class="small">Distributor Manifest Import — CSV / XLSX (Zero-Token Draft Proposal)</strong>
+            <span class="badge bg-info text-dark">CSV / XLSX · No Auto-Post</span>
         </div>
         <div class="card-body">
             @if (!string.IsNullOrWhiteSpace(manifestError))
@@ -172,9 +172,12 @@ else
                     <input type="date" class="form-control form-control-sm" @bind="manifestInvoiceDate" disabled="@isImportingManifest" />
                 </div>
                 <div class="col-12 col-md-3">
-                    <label class="form-label small fw-semibold mb-1">Manifest CSV *</label>
-                    <InputFile class="form-control form-control-sm" accept=".csv" disabled="@isImportingManifest" OnChange="HandleManifestCsvAsync" />
+                    <label class="form-label small fw-semibold mb-1">Manifest CSV / XLSX *</label>
+                    <InputFile class="form-control form-control-sm" accept=".csv,.xlsx" disabled="@isImportingManifest" OnChange="HandleManifestUploadAsync" />
                 </div>
+            </div>
+            <div class="form-text small mt-2">
+                For <code>.xlsx</code> workbooks, the importer reads the <strong>first non-empty worksheet</strong> using cached formula values.
             </div>
         </div>
     </div>
@@ -283,21 +286,23 @@ else
         };
     }
 
-    private async Task HandleManifestCsvAsync(InputFileChangeEventArgs e)
+    private async Task HandleManifestUploadAsync(InputFileChangeEventArgs e)
     {
         manifestError = null;
         lastManifestResult = null;
 
         if (string.IsNullOrWhiteSpace(manifestSupplierCode) || string.IsNullOrWhiteSpace(manifestInvoiceNo))
         {
-            manifestError = "Supplier Code and Invoice Number are required before importing a CSV manifest.";
+            manifestError = "Supplier Code and Invoice Number are required before importing a manifest.";
             return;
         }
 
         var file = e.File;
-        if (!file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        var ext = Path.GetExtension(file.Name);
+        if (!ext.Equals(".csv", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
         {
-            manifestError = "Only .csv distributor manifest files are supported.";
+            manifestError = "Only .csv and .xlsx distributor manifest files are supported.";
             return;
         }
 
@@ -310,7 +315,7 @@ else
             using var memory = new MemoryStream();
             await stream.CopyToAsync(memory);
 
-            lastManifestResult = await ManifestImporter.ImportCsvAsync(new DistributorManifestImportRequest(
+            lastManifestResult = await ManifestImporter.ImportManifestAsync(new DistributorManifestImportRequest(
                 CsvBytes: memory.ToArray(),
                 OriginalFileName: Path.GetFileName(file.Name),
                 SupplierCode: manifestSupplierCode,
@@ -324,7 +329,7 @@ else
         }
         catch
         {
-            manifestError = "Unable to import CSV manifest right now. Please verify the file and try again.";
+            manifestError = "Unable to import distributor manifest right now. Please verify the file and try again.";
         }
         finally
         {

@@ -9,6 +9,7 @@ using Chandanala.ERP.Application.DocIntel.Services;
 using Chandanala.ERP.Domain.Core;
 using Chandanala.ERP.Domain.DocIntel.Entities;
 using Chandanala.ERP.Domain.DocIntel.Enums;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 
@@ -120,6 +121,176 @@ public sealed class DistributorManifestImporterTests
         Assert.Equal(k1, k2);
         Assert.StartsWith("DIST|SUP-1|PINV-1|2026-12-29|AAAAAAAAAAAAAAAA", k1);
         Assert.StartsWith("T:ORG-1|DIST|", kTenant);
+    }
+
+    [Fact]
+    public async Task ImportManifestAsync_ValidXlsxWithAliasesDateAndNumericCells_CreatesZeroTokenDraftProposal()
+    {
+        var xlsxBytes = BuildXlsx(wb =>
+        {
+            // First sheet intentionally empty to verify first non-empty worksheet selection.
+            wb.Worksheets.Add("Empty");
+            var ws = wb.Worksheets.Add("Manifest");
+            ws.Cell(1, 1).Value = "item_name";
+            ws.Cell(1, 2).Value = "batch_no";
+            ws.Cell(1, 3).Value = "exp_dt";
+            ws.Cell(1, 4).Value = "qty";
+            ws.Cell(1, 5).Value = "free_qty";
+            ws.Cell(1, 6).Value = "pack";
+            ws.Cell(1, 7).Value = "mrp";
+            ws.Cell(1, 8).Value = "ptr";
+            ws.Cell(1, 9).Value = "gst%";
+            ws.Cell(1, 10).Value = "hsn";
+
+            ws.Cell(2, 1).Value = "Dolo 650";
+            ws.Cell(2, 2).Value = "B-X1";
+            ws.Cell(2, 3).Value = new DateTime(2028, 9, 30);
+            ws.Cell(2, 4).Value = 12;
+            ws.Cell(2, 5).Value = 2;
+            ws.Cell(2, 6).Value = "1x15";
+            ws.Cell(2, 7).Value = 35.50;
+            ws.Cell(2, 8).Value = 24.75;
+            ws.Cell(2, 9).Value = 12;
+            ws.Cell(2, 10).Value = "30049099";
+
+            // Blank row skipped without false warnings.
+            ws.Cell(4, 1).Value = "Pan 40";
+            ws.Cell(4, 2).Value = "B-X2";
+            ws.Cell(4, 3).Value = "05/27";
+            ws.Cell(4, 4).Value = 5;
+            ws.Cell(4, 5).Value = 0;
+            ws.Cell(4, 6).Value = "1x15";
+            ws.Cell(4, 7).Value = 150.00;
+            ws.Cell(4, 8).Value = 110.00;
+            ws.Cell(4, 9).Value = 12;
+            ws.Cell(4, 10).Value = "3004";
+        });
+
+        var db = new FakeDocIntelDbContext();
+        var importer = new DistributorManifestImporter(db, new AlwaysEnabledModuleToggleService(), new FakeTimeProvider(FixedUtc));
+
+        var result = await importer.ImportManifestAsync(new DistributorManifestImportRequest(
+            CsvBytes: xlsxBytes,
+            OriginalFileName: "distributor_bill.xlsx",
+            SupplierCode: "SUP-X1",
+            InvoiceNumber: "PINV-0010-2026/27",
+            InvoiceDate: new DateOnly(2026, 12, 29),
+            UploadedBy: "owner",
+            TenantId: "org-01"));
+
+        Assert.False(result.IsDuplicate);
+        Assert.Equal(2, result.ValidLineCount);
+        Assert.Equal(0, result.WarningCount);
+
+        var doc = Assert.Single(db.DocumentList);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", doc.ContentType);
+        Assert.Equal("DistributorXlsxManifest", doc.SourceChannel);
+        Assert.EndsWith(".xlsx", doc.StoragePath);
+
+        var run = Assert.Single(db.OcrRunList);
+        Assert.Equal(DistributorManifestImporter.ProviderName, run.ProviderName);
+        Assert.Equal(DistributorManifestImporter.XlsxProviderModel, run.ProviderModel);
+        Assert.Equal(1.0m, run.AverageConfidence);
+
+        var proposal = Assert.Single(db.ProposalList);
+        Assert.Equal(ProposalStatus.DraftProposal, proposal.Status);
+        Assert.Equal(1.0m, proposal.OverallConfidence);
+
+        var payload = JsonSerializer.Deserialize<DistributorManifestProposalPayload>(proposal.ProposedPayloadJson);
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload!.TotalRows);
+        Assert.Equal(new DateOnly(2028, 9, 30), payload.Lines[0].ExpiryDate);
+        Assert.Equal(12m, payload.Lines[0].Quantity);
+        Assert.Equal(new DateOnly(2027, 5, 31), payload.Lines[1].ExpiryDate);
+    }
+
+    [Fact]
+    public async Task ImportManifestAsync_MalformedXlsxRows_EmitsTypedWarningsWithoutThrowing()
+    {
+        var xlsxBytes = BuildXlsx(wb =>
+        {
+            var ws = wb.Worksheets.Add("Sheet1");
+            ws.Cell(1, 1).Value = "ProductName";
+            ws.Cell(1, 2).Value = "ExpiryDate";
+            ws.Cell(1, 3).Value = "Qty";
+            ws.Cell(1, 4).Value = "Mrp";
+
+            ws.Cell(2, 1).Value = "Bad Qty Row";
+            ws.Cell(2, 2).Value = "not-a-date";
+            ws.Cell(2, 3).Value = "XYZ";
+            ws.Cell(2, 4).Value = 50;
+
+            ws.Cell(3, 1).Value = "Good Row";
+            ws.Cell(3, 2).Value = new DateTime(2029, 1, 31);
+            ws.Cell(3, 3).Value = 4;
+            ws.Cell(3, 4).Value = "BAD";
+        });
+
+        var db = new FakeDocIntelDbContext();
+        var importer = new DistributorManifestImporter(db, new AlwaysEnabledModuleToggleService(), new FakeTimeProvider(FixedUtc));
+
+        var result = await importer.ImportManifestAsync(new DistributorManifestImportRequest(
+            CsvBytes: xlsxBytes,
+            OriginalFileName: "bad_rows.xlsx",
+            SupplierCode: "SUP-X2",
+            InvoiceNumber: "PINV-0011-2026/27",
+            InvoiceDate: new DateOnly(2026, 12, 29),
+            UploadedBy: "owner"));
+
+        Assert.Equal(1, result.ValidLineCount);
+        Assert.Contains(result.Warnings, w => w.Code == "WARN_INVALID_EXPIRY");
+        Assert.Contains(result.Warnings, w => w.Code == "WARN_INVALID_QTY");
+        Assert.Contains(result.Warnings, w => w.Code == "WARN_INVALID_DECIMAL" && w.Field == "Mrp");
+    }
+
+    [Fact]
+    public async Task ImportManifestAsync_ReuploadingSameXlsx_ReturnsDuplicateWithoutCreatingSecondProposal()
+    {
+        var xlsxBytes = BuildXlsx(wb =>
+        {
+            var ws = wb.Worksheets.Add("Sheet1");
+            ws.Cell(1, 1).Value = "ProductName";
+            ws.Cell(1, 2).Value = "Qty";
+            ws.Cell(2, 1).Value = "Dolo 650";
+            ws.Cell(2, 2).Value = 10;
+        });
+
+        var db = new FakeDocIntelDbContext();
+        var importer = new DistributorManifestImporter(db, new AlwaysEnabledModuleToggleService(), new FakeTimeProvider(FixedUtc));
+        var req = new DistributorManifestImportRequest(xlsxBytes, "bill.xlsx", "SUP-X1", "INV-200", new DateOnly(2026, 12, 29), "owner");
+
+        var first = await importer.ImportManifestAsync(req);
+        var second = await importer.ImportManifestAsync(req);
+
+        Assert.False(first.IsDuplicate);
+        Assert.True(second.IsDuplicate);
+        Assert.Equal(first.BusinessDuplicateKey, second.BusinessDuplicateKey);
+        Assert.Equal(first.DocumentId, second.DocumentId);
+        Assert.Single(db.DocumentList);
+        Assert.Single(db.ProposalList);
+    }
+
+    [Theory]
+    [InlineData("manifest.txt")]
+    [InlineData("manifest.xls")]
+    [InlineData("manifest.pdf")]
+    public async Task ImportManifestAsync_UnsupportedExtension_ThrowsInvalidOperationException(string fileName)
+    {
+        var db = new FakeDocIntelDbContext();
+        var importer = new DistributorManifestImporter(db, new AlwaysEnabledModuleToggleService(), new FakeTimeProvider(FixedUtc));
+        var req = new DistributorManifestImportRequest([1, 2, 3], fileName, "SUP-X1", "INV-300", new DateOnly(2026, 12, 29), "owner");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => importer.ImportManifestAsync(req));
+        Assert.Contains(".csv and .xlsx", ex.Message);
+    }
+
+    private static byte[] BuildXlsx(Action<XLWorkbook> build)
+    {
+        using var wb = new XLWorkbook();
+        build(wb);
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
     }
 
     private sealed class FakeTimeProvider(DateTimeOffset now) : TimeProvider
