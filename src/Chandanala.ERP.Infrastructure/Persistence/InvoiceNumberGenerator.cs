@@ -22,16 +22,40 @@ public sealed class InvoiceNumberGenerator : IInvoiceNumberGenerator
         DateOnly? date = null,
         CancellationToken cancellationToken = default)
     {
-        var normalizedPrefix = string.IsNullOrWhiteSpace(prefix)
-            ? throw new ArgumentException("Prefix is required.", nameof(prefix))
-            : prefix.Trim().ToUpperInvariant();
-
+        var normalizedPrefix = NormalizePrefix(prefix);
         var effectiveDate = date ?? DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
         var periodKey = effectiveDate.ToString("yyyyMMdd");
 
+        var allocated = await AllocateNextNumberAsync(normalizedPrefix, periodKey, cancellationToken);
+        return InvoiceSequence.FormatInvoiceNumber(normalizedPrefix, periodKey, allocated);
+    }
+
+    public async Task<string> NextFiscalYearInvoiceNumberAsync(
+        string prefix = InvoiceSequence.SalesPrefix,
+        DateOnly? date = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedPrefix = NormalizePrefix(prefix);
+        var effectiveDate = date ?? DateOnly.FromDateTime(_timeProvider.GetUtcNow().UtcDateTime);
+        var fiscalYearKey = InvoiceSequence.ResolveIndianFiscalYearKey(effectiveDate);
+
+        var allocated = await AllocateNextNumberAsync(normalizedPrefix, fiscalYearKey, cancellationToken);
+        return InvoiceSequence.FormatFiscalYearInvoiceNumber(normalizedPrefix, fiscalYearKey, allocated);
+    }
+
+    private static string NormalizePrefix(string prefix) =>
+        string.IsNullOrWhiteSpace(prefix)
+            ? throw new ArgumentException("Prefix is required.", nameof(prefix))
+            : prefix.Trim().ToUpperInvariant();
+
+    private async Task<int> AllocateNextNumberAsync(
+        string normalizedPrefix,
+        string periodKey,
+        CancellationToken cancellationToken)
+    {
         if (_operationsDb.Database.IsNpgsql())
         {
-            return await NextFromPostgresAsync(normalizedPrefix, periodKey, cancellationToken);
+            return await NextNumberFromPostgresAsync(normalizedPrefix, periodKey, cancellationToken);
         }
 
         // Fallback for non-relational providers (e.g., unit tests).
@@ -44,12 +68,13 @@ public sealed class InvoiceNumberGenerator : IInvoiceNumberGenerator
             _operationsDb.InvoiceSequences.Add(sequence);
         }
 
-        var formatted = sequence.AllocateNext();
+        var next = sequence.NextNumber;
+        _ = sequence.AllocateNext();
         await _operationsDb.SaveChangesAsync(cancellationToken);
-        return formatted;
+        return next;
     }
 
-    private async Task<string> NextFromPostgresAsync(
+    private async Task<int> NextNumberFromPostgresAsync(
         string prefix,
         string periodKey,
         CancellationToken cancellationToken)
@@ -96,8 +121,7 @@ public sealed class InvoiceNumberGenerator : IInvoiceNumberGenerator
             command.Parameters.Add(periodParam);
 
             var scalar = await command.ExecuteScalarAsync(cancellationToken);
-            var allocatedNumber = Convert.ToInt32(scalar);
-            return InvoiceSequence.FormatInvoiceNumber(prefix, periodKey, allocatedNumber);
+            return Convert.ToInt32(scalar);
         }
         finally
         {
