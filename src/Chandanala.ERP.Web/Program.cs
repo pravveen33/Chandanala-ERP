@@ -7,6 +7,7 @@ using Chandanala.ERP.Web.Localization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -33,6 +34,14 @@ using Microsoft.EntityFrameworkCore;
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
+var dataProtectionKeysPath = builder.Configuration[CloudSecurityConfig.DataProtectionKeysPathConfigKey];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+{
+    Directory.CreateDirectory(dataProtectionKeysPath);
+    builder.Services.AddDataProtection()
+        .SetApplicationName("Chandanala.ERP")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+}
 // ======================================================
 // Database Configuration
 // ======================================================
@@ -177,9 +186,11 @@ using (var scope = app.Services.CreateScope())
 // ======================================================
 // HTTP Pipeline
 // ======================================================
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+app.UseForwardedHeaders(CloudSecurityConfig.BuildForwardedHeadersOptions(app.Configuration));
+app.Use(async (context, next) =>
 {
-    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+    CloudSecurityConfig.ApplySecurityHeaders(context.Response.Headers);
+    await next();
 });
 if (!app.Environment.IsDevelopment())
 {
