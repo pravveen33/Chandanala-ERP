@@ -24,6 +24,7 @@ using Chandanala.ERP.Application.Returns;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 namespace Chandanala.ERP.Application;
 
 public static class DependencyInjection
@@ -69,7 +70,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
         services.AddScoped<IAiUsageRecorder, AiUsageRecorder>();
         services.AddScoped<IPromptPrefixBuilder, PromptPrefixBuilder>();
-        services.AddSingleton<IMdmIngestionStateStore, InMemoryMdmIngestionStateStore>();
+        services.TryAddSingleton<IMdmIngestionStateStore, InMemoryMdmIngestionStateStore>();
         services.AddScoped<IRaintechIngestionPipeline, RaintechIngestionPipeline>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());

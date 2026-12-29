@@ -8,7 +8,7 @@ public sealed class ExternalEntityReferenceConfiguration : IEntityTypeConfigurat
 {
     public void Configure(EntityTypeBuilder<ExternalEntityReference> builder)
     {
-        builder.ToTable("external_entity_references", "core");
+        builder.ToTable("external_entity_references", "mdm");
         builder.HasKey(x => x.Id);
 
         builder.Property(x => x.SourceSystem).HasMaxLength(50).IsRequired();
