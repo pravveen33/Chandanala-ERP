@@ -60,7 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IWholesaleDraftOrderService, WholesaleDraftOrderService>();
         services.AddScoped<ISalesStatementQueryService, SalesStatementQueryService>();
         services.AddScoped<IReturnOrchestrationService, ReturnOrchestrationService>();
-        // Re-register IDocumentIngestionService once a concrete IDocumentStorageService implementation is added.
+        services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();

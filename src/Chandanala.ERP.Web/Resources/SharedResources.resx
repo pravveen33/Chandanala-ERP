@@ -521,4 +521,27 @@
   <data name="OrgProf_City" xml:space="preserve"><value>City</value></data>
   <data name="OrgProf_State" xml:space="preserve"><value>State</value></data>
   <data name="OrgProf_Pincode" xml:space="preserve"><value>Pincode</value></data>
+  <data name="DocUp_NavTitle" xml:space="preserve"><value>Upload Scan / Photo</value></data>
+  <data name="DocUp_Title" xml:space="preserve"><value>DocIntel · Upload Scan, Photo or PDF</value></data>
+  <data name="DocUp_Subtitle" xml:space="preserve"><value>Stage invoices, receipts, vouchers, and prescriptions from printer scanners or mobile cameras</value></data>
+  <data name="DocUp_ReviewNote" xml:space="preserve"><value>Staging Only — Uploaded documents never auto-post to stock, billing, or ledger tables without manual review in the Proposal Queue.</value></data>
+  <data name="DocUp_ViewQueue" xml:space="preserve"><value>Open Proposal Review Queue</value></data>
+  <data name="DocUp_Loading" xml:space="preserve"><value>Checking module status...</value></data>
+  <data name="DocUp_ModuleDisabledTitle" xml:space="preserve"><value>Module Disabled:</value></data>
+  <data name="DocUp_ModuleDisabledBody" xml:space="preserve"><value>Document upload requires both D9_OptionalAI and DocIntel toggles to be enabled.</value></data>
+  <data name="DocUp_DocTypeLabel" xml:space="preserve"><value>Document Type</value></data>
+  <data name="DocUp_RemarksLabel" xml:space="preserve"><value>Remarks (Optional)</value></data>
+  <data name="DocUp_RemarksPlaceholder" xml:space="preserve"><value>e.g., Supplier bill batch or counter voucher note</value></data>
+  <data name="DocUp_ScanHeading" xml:space="preserve"><value>Printer Scanner / File Upload</value></data>
+  <data name="DocUp_ScanHelp" xml:space="preserve"><value>PDF, JPG, PNG, WEBP, or TIFF (max 15 MB)</value></data>
+  <data name="DocUp_ScanButton" xml:space="preserve"><value>Upload Scan / PDF</value></data>
+  <data name="DocUp_CameraHeading" xml:space="preserve"><value>Mobile / Tablet Camera</value></data>
+  <data name="DocUp_CameraHelp" xml:space="preserve"><value>Capture a photo of a receipt, voucher, or prescription directly</value></data>
+  <data name="DocUp_CameraButton" xml:space="preserve"><value>Take Photo (Camera)</value></data>
+  <data name="DocUp_Uploading" xml:space="preserve"><value>Uploading and checking SHA-256 duplicate hash...</value></data>
+  <data name="DocUp_UploadSuccess" xml:space="preserve"><value>Document staged successfully:</value></data>
+  <data name="DocUp_DuplicateFound" xml:space="preserve"><value>Duplicate document detected (SHA-256 match). Existing code:</value></data>
+  <data name="DocUp_InvalidType" xml:space="preserve"><value>Unsupported file type. Allowed: .pdf, .jpg, .jpeg, .png, .webp, .tif, .tiff.</value></data>
+  <data name="DocUp_InvalidSize" xml:space="preserve"><value>File must be between 1 byte and 15 MB.</value></data>
+  <data name="DocUp_UploadError" xml:space="preserve"><value>Unable to upload document right now. Please try again.</value></data>
 </root>

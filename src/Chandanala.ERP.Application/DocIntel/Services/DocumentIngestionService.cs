@@ -8,7 +8,7 @@ namespace Chandanala.ERP.Application.DocIntel.Services;
 
 public sealed class DocumentIngestionService : IDocumentIngestionService
 {
-    public const long DefaultMaxUploadBytes = 10L * 1024 * 1024;
+    public const long DefaultMaxUploadBytes = 15L * 1024 * 1024;
     private const int CopyBufferSize = 81920;
 
     public static readonly IReadOnlySet<string> AllowedContentTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -16,7 +16,8 @@ public sealed class DocumentIngestionService : IDocumentIngestionService
         "application/pdf",
         "image/jpeg",
         "image/png",
-        "image/webp"
+        "image/webp",
+        "image/tiff"
     };
 
     private readonly IDocIntelDbContext _docIntelDb;
