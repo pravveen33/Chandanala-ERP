@@ -1,0 +1,268 @@
+@page "/settings/erp-merge"
+@attribute [Authorize(Policy = AuthPolicy.ErpMergeAdminPolicy)]
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Application.Mdm
+@using Chandanala.ERP.Domain.Mdm
+@using Chandanala.ERP.Web
+@using Chandanala.ERP.Web.Auth
+
+@inject IErpMergeDryRunService MergeService
+@inject IMdmIngestionStateStore StateStore
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IStringLocalizer<SharedResources> L
+
+<PageTitle>@L["ErpMerge_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: var(--color-brand-primary, #0B4F6C);">@L["ErpMerge_Title"]</h3>
+        <div class="text-muted small">@L["ErpMerge_Subtitle"]</div>
+    </div>
+</div>
+
+<div class="alert alert-warning py-2 small mb-3" role="note">
+    <strong>@L["ErpMerge_StagingBanner"]</strong>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
+        @errorMessage
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+<div class="card shadow-sm mb-3" style="background-color: var(--surface-card, #FFFFFF);">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small fw-semibold mb-1">@L["ErpMerge_SourceLabel"]</label>
+                <select class="form-select form-select-sm" @bind="selectedSource">
+                    @foreach (var profile in profiles)
+                    {
+                        <option value="@profile.SourceType">@profile.DisplayName</option>
+                    }
+                </select>
+                <div class="form-text small">@ErpMergeProfileRegistry.Get(selectedSource).Description</div>
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small fw-semibold mb-1">@L["ErpMerge_UploadLabel"]</label>
+                <InputFile class="form-control form-control-sm" accept=".csv" OnChange="OnFileSelectedAsync" />
+                @if (!string.IsNullOrWhiteSpace(selectedFileName))
+                {
+                    <div class="form-text small">@selectedFileName (@selectedFileBytes.Length.ToString("N0") bytes)</div>
+                }
+            </div>
+            <div class="col-12 col-md-3 d-grid">
+                <button type="button"
+                        class="btn btn-sm btn-primary"
+                        disabled="@(isRunning || selectedFileBytes.Length == 0)"
+                        @onclick="RunDryRunAsync">
+                    @(isRunning ? L["ErpMerge_Running"] : L["ErpMerge_RunDryRun"])
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (lastResult is { } res)
+{
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm h-100" style="background-color: var(--surface-card, #FFFFFF);">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-muted">@L["ErpMerge_TotalProcessed"]</div>
+                    <div class="fs-4 fw-bold">@res.TotalProcessed</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm h-100" style="background-color: var(--surface-card, #FFFFFF);">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-muted">@L["ErpMerge_Matched"]</div>
+                    <div class="fs-4 fw-bold text-success">@res.MatchedCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm h-100" style="background-color: var(--surface-card, #FFFFFF);">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-muted">@L["ErpMerge_Mismatched"]</div>
+                    <div class="fs-4 fw-bold text-danger">@res.MismatchedCount</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card shadow-sm h-100" style="background-color: var(--surface-card, #FFFFFF);">
+                <div class="card-body py-2 px-3">
+                    <div class="small text-muted">@L["ErpMerge_SkippedDuplicates"]</div>
+                    <div class="fs-4 fw-bold text-secondary">@res.SkippedDuplicateCount</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3" style="background-color: var(--surface-card, #FFFFFF);">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+            <strong class="small">@L["ErpMerge_HeaderMapTitle"]</strong>
+            <span class="small text-muted"><code>@res.BatchId</code></span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["ErpMerge_SourceHeader"]</th>
+                            <th>@L["ErpMerge_CanonicalKey"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var kv in res.NormalizedHeaders)
+                        {
+                            <tr>
+                                <td><code>@kv.Key</code></td>
+                                <td>@kv.Value</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm" style="background-color: var(--surface-card, #FFFFFF);">
+    <div class="card-header py-2">
+        <strong class="small">@L["ErpMerge_ExceptionsTitle"]</strong>
+    </div>
+    <div class="card-body p-0">
+        @if (pendingExceptions.Count == 0)
+        {
+            <div class="text-muted small p-3">@L["ErpMerge_NoExceptions"]</div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>@L["ErpMerge_ColCode"]</th>
+                            <th>@L["ErpMerge_ColEntityType"]</th>
+                            <th>@L["ErpMerge_ColKey"]</th>
+                            <th>@L["ErpMerge_ColReason"]</th>
+                            <th>@L["ErpMerge_ColSeverity"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var exc in pendingExceptions)
+                        {
+                            <tr>
+                                <td><code>@exc.ExceptionCode</code></td>
+                                <td>@exc.EntityType</td>
+                                <td class="small"><code>@exc.NormalizedKey</code></td>
+                                <td class="small">@exc.Reason</td>
+                                <td>
+                                    <span class="badge @(exc.Severity == ReconciliationExceptionSeverity.Error || exc.Severity == ReconciliationExceptionSeverity.Critical ? "bg-danger" : "bg-warning text-dark")">
+                                        @exc.Severity
+                                    </span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private readonly IReadOnlyList<ErpMergeProfile> profiles = ErpMergeProfileRegistry.GetAll();
+    private LegacyErpSourceType selectedSource = LegacyErpSourceType.Raintech;
+    private string? selectedFileName;
+    private byte[] selectedFileBytes = [];
+    private bool isRunning;
+    private string? errorMessage;
+    private ErpMergeDryRunResult? lastResult;
+    private List<ReconciliationExceptionEntry> pendingExceptions = [];
+
+    protected override void OnInitialized()
+    {
+        RefreshExceptions();
+    }
+
+    private async Task OnFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        errorMessage = null;
+        lastResult = null;
+        selectedFileName = null;
+        selectedFileBytes = [];
+
+        var file = e.File;
+        if (!file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            errorMessage = "Only .csv files are supported for dry-run staging preview.";
+            return;
+        }
+
+        if (file.Size <= 0 || file.Size > ErpMergeDryRunService.MaxFileSizeBytes)
+        {
+            errorMessage = $"File must be between 1 byte and {ErpMergeDryRunService.MaxFileSizeBytes / (1024 * 1024)} MB.";
+            return;
+        }
+
+        try
+        {
+            await using var stream = file.OpenReadStream(ErpMergeDryRunService.MaxFileSizeBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            selectedFileBytes = memory.ToArray();
+            selectedFileName = Path.GetFileName(file.Name);
+        }
+        catch (Exception)
+        {
+            errorMessage = "Unable to read the selected CSV file. Please verify the file and try again.";
+        }
+    }
+
+    private async Task RunDryRunAsync()
+    {
+        errorMessage = null;
+        isRunning = true;
+
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var request = new ErpMergeDryRunRequest(
+                SourceType: selectedSource,
+                FileName: selectedFileName ?? string.Empty,
+                ContentBytes: selectedFileBytes);
+
+            lastResult = MergeService.RunDryRun(request, authState.User);
+            RefreshExceptions();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            errorMessage = "Access denied. Only Admin, Administrator, or Owner roles may run ERP merge dry-run checks.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isRunning = false;
+        }
+    }
+
+    private void RefreshExceptions()
+    {
+        pendingExceptions = StateStore.GetExceptions()
+            .Where(e => e.Status is ExternalReferenceStatus.PendingReview or ExternalReferenceStatus.Ambiguous)
+            .ToList();
+    }
+}

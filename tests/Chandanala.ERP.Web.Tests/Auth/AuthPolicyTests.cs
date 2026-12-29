@@ -36,6 +36,13 @@ public sealed class AuthPolicyTests
         Assert.Contains(
             options.FallbackPolicy!.Requirements,
             r => r is DenyAnonymousAuthorizationRequirement);
+
+        var erpMergePolicy = options.GetPolicy(AuthPolicy.ErpMergeAdminPolicy);
+        Assert.NotNull(erpMergePolicy);
+        var roleRequirement = Assert.Single(erpMergePolicy!.Requirements.OfType<RolesAuthorizationRequirement>());
+        Assert.Contains("Admin", roleRequirement.AllowedRoles);
+        Assert.Contains("Administrator", roleRequirement.AllowedRoles);
+        Assert.Contains("Owner", roleRequirement.AllowedRoles);
     }
 
     [Theory]

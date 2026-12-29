@@ -465,4 +465,26 @@
   <data name="Cust_RequiredFields" xml:space="preserve"><value>नाम और फ़ोन आवश्यक हैं।</value></data>
   <data name="Cust_LoadError" xml:space="preserve"><value>ग्राहक लोड नहीं हो सके। कृपया पुनः प्रयास करें।</value></data>
   <data name="Cust_SaveError" xml:space="preserve"><value>ग्राहक विवरण सहेजे नहीं जा सके।</value></data>
+  <data name="ErpMerge_NavTitle" xml:space="preserve"><value>ERP मर्ज एवं माइग्रेशन</value></data>
+  <data name="ErpMerge_Title" xml:space="preserve"><value>सेटिंग्स · ERP मर्ज एवं माइग्रेशन</value></data>
+  <data name="ErpMerge_Subtitle" xml:space="preserve"><value>Raintech, Marg ERP, Profit Maker और सामान्य CSV के लिए ड्राई-रन पूर्वावलोकन</value></data>
+  <data name="ErpMerge_StagingBanner" xml:space="preserve"><value>केवल स्टेजिंग पूर्वावलोकन — मैनुअल अनुमोदन तक लाइव इन्वेंट्री, बिलिंग और लेजर तालिकाएँ अपरिवर्तित रहेंगी।</value></data>
+  <data name="ErpMerge_SourceLabel" xml:space="preserve"><value>पुराना ERP स्रोत</value></data>
+  <data name="ErpMerge_UploadLabel" xml:space="preserve"><value>CSV स्टेजिंग फ़ाइल (अधिकतम 5 MB)</value></data>
+  <data name="ErpMerge_RunDryRun" xml:space="preserve"><value>ड्राई-रन जाँच चलाएँ</value></data>
+  <data name="ErpMerge_Running" xml:space="preserve"><value>जाँच जारी...</value></data>
+  <data name="ErpMerge_TotalProcessed" xml:space="preserve"><value>कुल संसाधित</value></data>
+  <data name="ErpMerge_Matched" xml:space="preserve"><value>मिलान किए गए</value></data>
+  <data name="ErpMerge_Mismatched" xml:space="preserve"><value>त्रुटियाँ / अपवाद</value></data>
+  <data name="ErpMerge_SkippedDuplicates" xml:space="preserve"><value>छोड़े गए डुप्लीकेट</value></data>
+  <data name="ErpMerge_HeaderMapTitle" xml:space="preserve"><value>हेडर मैपिंग पूर्वावलोकन</value></data>
+  <data name="ErpMerge_SourceHeader" xml:space="preserve"><value>स्रोत हेडर</value></data>
+  <data name="ErpMerge_CanonicalKey" xml:space="preserve"><value>कैनोनिकल कुंजी</value></data>
+  <data name="ErpMerge_ExceptionsTitle" xml:space="preserve"><value>अपवाद समीक्षा सूची</value></data>
+  <data name="ErpMerge_NoExceptions" xml:space="preserve"><value>कोई लंबित अपवाद नहीं।</value></data>
+  <data name="ErpMerge_ColCode" xml:space="preserve"><value>कोड</value></data>
+  <data name="ErpMerge_ColEntityType" xml:space="preserve"><value>प्रकार</value></data>
+  <data name="ErpMerge_ColKey" xml:space="preserve"><value>कुंजी</value></data>
+  <data name="ErpMerge_ColReason" xml:space="preserve"><value>कारण</value></data>
+  <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>गंभीरता</value></data>
 </root>

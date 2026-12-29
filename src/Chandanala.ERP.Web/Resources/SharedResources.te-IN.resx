@@ -465,4 +465,26 @@
   <data name="Cust_RequiredFields" xml:space="preserve"><value>పేరు మరియు ఫోన్ తప్పనిసరి.</value></data>
   <data name="Cust_LoadError" xml:space="preserve"><value>కస్టమర్లు లోడ్ కాలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.</value></data>
   <data name="Cust_SaveError" xml:space="preserve"><value>కస్టమర్ వివరాలు సేవ్ కాలేదు.</value></data>
+  <data name="ErpMerge_NavTitle" xml:space="preserve"><value>ERP మెర్జ్ &amp; మైగ్రేషన్</value></data>
+  <data name="ErpMerge_Title" xml:space="preserve"><value>సెట్టింగులు · ERP మెర్జ్ &amp; మైగ్రేషన్</value></data>
+  <data name="ErpMerge_Subtitle" xml:space="preserve"><value>Raintech, Marg ERP, Profit Maker మరియు సాధారణ CSV కోసం డ్రై-రన్ ప్రివ్యూ</value></data>
+  <data name="ErpMerge_StagingBanner" xml:space="preserve"><value>స్టేజింగ్ ప్రివ్యూ మాత్రమే — మాన్యువల్ ఆమోదం వరకు లైవ్ స్టాక్, బిల్లింగ్ మరియు లెడ్జర్ పట్టికలు మారవు.</value></data>
+  <data name="ErpMerge_SourceLabel" xml:space="preserve"><value>పాత ERP సోర్స్</value></data>
+  <data name="ErpMerge_UploadLabel" xml:space="preserve"><value>CSV స్టేజింగ్ ఫైల్ (గరిష్టం 5 MB)</value></data>
+  <data name="ErpMerge_RunDryRun" xml:space="preserve"><value>డ్రై-రన్ తనిఖీ</value></data>
+  <data name="ErpMerge_Running" xml:space="preserve"><value>తనిఖీ చేస్తోంది...</value></data>
+  <data name="ErpMerge_TotalProcessed" xml:space="preserve"><value>మొత్తం ప్రాసెస్ చేయబడినవి</value></data>
+  <data name="ErpMerge_Matched" xml:space="preserve"><value>సరిపోలినవి</value></data>
+  <data name="ErpMerge_Mismatched" xml:space="preserve"><value>లోపాలు / మినహాయింపులు</value></data>
+  <data name="ErpMerge_SkippedDuplicates" xml:space="preserve"><value>దాటవేసిన డూప్లికేట్లు</value></data>
+  <data name="ErpMerge_HeaderMapTitle" xml:space="preserve"><value>హెడర్ మ్యాపింగ్ ప్రివ్యూ</value></data>
+  <data name="ErpMerge_SourceHeader" xml:space="preserve"><value>సోర్స్ హెడర్</value></data>
+  <data name="ErpMerge_CanonicalKey" xml:space="preserve"><value>కానానికల్ కీ</value></data>
+  <data name="ErpMerge_ExceptionsTitle" xml:space="preserve"><value>మినహాయింపుల సమీక్ష జాబితా</value></data>
+  <data name="ErpMerge_NoExceptions" xml:space="preserve"><value>పెండింగ్‌లో మినహాయింపులు లేవు.</value></data>
+  <data name="ErpMerge_ColCode" xml:space="preserve"><value>కోడ్</value></data>
+  <data name="ErpMerge_ColEntityType" xml:space="preserve"><value>రకం</value></data>
+  <data name="ErpMerge_ColKey" xml:space="preserve"><value>కీ</value></data>
+  <data name="ErpMerge_ColReason" xml:space="preserve"><value>కారణం</value></data>
+  <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>తీవ్రత</value></data>
 </root>

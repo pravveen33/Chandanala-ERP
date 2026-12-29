@@ -465,4 +465,26 @@
   <data name="Cust_RequiredFields" xml:space="preserve"><value>Name and Phone are required.</value></data>
   <data name="Cust_LoadError" xml:space="preserve"><value>Unable to load customers. Please try again.</value></data>
   <data name="Cust_SaveError" xml:space="preserve"><value>Unable to save customer details. Please verify fields and try again.</value></data>
+  <data name="ErpMerge_NavTitle" xml:space="preserve"><value>ERP Merge &amp; Migration</value></data>
+  <data name="ErpMerge_Title" xml:space="preserve"><value>Settings · ERP Merge &amp; Migration</value></data>
+  <data name="ErpMerge_Subtitle" xml:space="preserve"><value>Dry-run header normalization and reconciliation preview for Raintech, Marg ERP, Profit Maker, and Generic CSV</value></data>
+  <data name="ErpMerge_StagingBanner" xml:space="preserve"><value>Staging Preview Only — Live inventory, billing, and ledger tables are unchanged until manual approval.</value></data>
+  <data name="ErpMerge_SourceLabel" xml:space="preserve"><value>Legacy ERP Source Preset</value></data>
+  <data name="ErpMerge_UploadLabel" xml:space="preserve"><value>CSV Staging File (Max 5 MB)</value></data>
+  <data name="ErpMerge_RunDryRun" xml:space="preserve"><value>Run Dry-Run Check</value></data>
+  <data name="ErpMerge_Running" xml:space="preserve"><value>Checking...</value></data>
+  <data name="ErpMerge_TotalProcessed" xml:space="preserve"><value>Total Processed</value></data>
+  <data name="ErpMerge_Matched" xml:space="preserve"><value>Matched</value></data>
+  <data name="ErpMerge_Mismatched" xml:space="preserve"><value>Mismatched / Exceptions</value></data>
+  <data name="ErpMerge_SkippedDuplicates" xml:space="preserve"><value>Skipped Duplicates</value></data>
+  <data name="ErpMerge_HeaderMapTitle" xml:space="preserve"><value>Header Normalization Preview</value></data>
+  <data name="ErpMerge_SourceHeader" xml:space="preserve"><value>Source Header</value></data>
+  <data name="ErpMerge_CanonicalKey" xml:space="preserve"><value>Canonical Key</value></data>
+  <data name="ErpMerge_ExceptionsTitle" xml:space="preserve"><value>Exception Review Queue (PendingReview)</value></data>
+  <data name="ErpMerge_NoExceptions" xml:space="preserve"><value>No pending reconciliation exceptions.</value></data>
+  <data name="ErpMerge_ColCode" xml:space="preserve"><value>Exception Code</value></data>
+  <data name="ErpMerge_ColEntityType" xml:space="preserve"><value>Entity Type</value></data>
+  <data name="ErpMerge_ColKey" xml:space="preserve"><value>Normalized Key</value></data>
+  <data name="ErpMerge_ColReason" xml:space="preserve"><value>Reason</value></data>
+  <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>Severity</value></data>
 </root>
