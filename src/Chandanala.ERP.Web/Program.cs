@@ -354,14 +354,14 @@ app.MapPost("/auth/signup", async (
         var ownerFullName = form["ownerFullName"].ToString().Trim();
         var mobileNumber = form["mobileNumber"].ToString().Trim();
         var email = form["email"].ToString().Trim();
-        var dl20B = form["drugLicenceNo20B"].ToString().Trim();
-        var dl21B = form["drugLicenceNo21B"].ToString().Trim();
+        var dl20B = AuthPolicy.NormalizeOptional(form["drugLicenceNo20B"].ToString());
+        var dl21B = AuthPolicy.NormalizeOptional(form["drugLicenceNo21B"].ToString());
         var dlValidTillRaw = form["drugLicenceValidTill"].ToString().Trim();
-        var gstin = form["gstin"].ToString().Trim().ToUpperInvariant();
-        var panNumber = form["panNumber"].ToString().Trim().ToUpperInvariant();
-        var fssaiNumber = form["fssaiNumber"].ToString().Trim();
-        var pharmacistName = form["registeredPharmacistName"].ToString().Trim();
-        var pharmacistRegNo = form["pharmacistRegistrationNo"].ToString().Trim();
+        var gstin = AuthPolicy.NormalizeOptionalUpper(form["gstin"].ToString());
+        var panNumber = AuthPolicy.NormalizeOptionalUpper(form["panNumber"].ToString());
+        var fssaiNumber = AuthPolicy.NormalizeOptional(form["fssaiNumber"].ToString());
+        var pharmacistName = AuthPolicy.NormalizeOptional(form["registeredPharmacistName"].ToString());
+        var pharmacistRegNo = AuthPolicy.NormalizeOptional(form["pharmacistRegistrationNo"].ToString());
         var addressLine1 = form["addressLine1"].ToString().Trim();
         var city = form["city"].ToString().Trim();
         var state = form["state"].ToString().Trim();
@@ -387,24 +387,15 @@ app.MapPost("/auth/signup", async (
             return Results.LocalRedirect("/signup?signupError=validation");
         }
 
-        DateOnly? dlValidTill = null;
-        if (!string.IsNullOrWhiteSpace(dlValidTillRaw))
+        if (!AuthPolicy.TryParseOptionalDate(dlValidTillRaw, out var dlValidTill))
         {
-            if (!DateOnly.TryParse(dlValidTillRaw, out var parsedDate))
-            {
-                return Results.LocalRedirect("/signup?signupError=validation");
-            }
-            dlValidTill = parsedDate;
+            return Results.LocalRedirect("/signup?signupError=validation");
         }
 
-        if (!string.IsNullOrEmpty(gstin) && gstin.Length != 15)
+        var (taxValid, taxErrorCode) = AuthPolicy.ValidateOptionalTaxFields(gstin, panNumber, fssaiNumber);
+        if (!taxValid)
         {
-            return Results.LocalRedirect("/signup?signupError=gstin");
-        }
-
-        if (!string.IsNullOrEmpty(panNumber) && panNumber.Length != 10)
-        {
-            return Results.LocalRedirect("/signup?signupError=pan");
+            return Results.LocalRedirect($"/signup?signupError={taxErrorCode}");
         }
 
         var usernameExists = await coreDb.Users
@@ -492,6 +483,11 @@ app.MapPost("/auth/signup", async (
             });
 
         return Results.LocalRedirect("/");
+    }
+    catch (ArgumentException ex)
+    {
+        logger.LogWarning(ex, "Signup validation error (ParamName: {ParamName}, TraceId: {TraceId}).", ex.ParamName, httpContext.TraceIdentifier);
+        return Results.LocalRedirect("/signup?signupError=validation");
     }
     catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && AuthPolicy.IsUniqueViolationSqlState(pg.SqlState))
     {

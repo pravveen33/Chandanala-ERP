@@ -1,3 +1,4 @@
+using System.Globalization;
 using Chandanala.ERP.Web.Localization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -49,4 +50,46 @@ public static class AuthPolicy
 
     public static bool IsUniqueViolationSqlState(string? sqlState)
         => string.Equals(sqlState, PostgresUniqueViolationSqlState, StringComparison.Ordinal);
+
+    public static string? NormalizeOptional(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    public static string? NormalizeOptionalUpper(string? value)
+        => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToUpperInvariant();
+
+    public static (bool IsValid, string? ErrorCode) ValidateOptionalTaxFields(
+        string? gstin,
+        string? panNumber,
+        string? fssaiNumber)
+    {
+        var normGstin = NormalizeOptionalUpper(gstin);
+        if (normGstin is not null && normGstin.Length != 15)
+            return (false, "gstin");
+
+        var normPan = NormalizeOptionalUpper(panNumber);
+        if (normPan is not null && normPan.Length != 10)
+            return (false, "pan");
+
+        var normFssai = NormalizeOptional(fssaiNumber);
+        if (normFssai is not null && (normFssai.Length != 14 || !normFssai.All(char.IsAsciiDigit)))
+            return (false, "fssai");
+
+        return (true, null);
+    }
+
+    public static bool TryParseOptionalDate(string? raw, out DateOnly? parsedDate)
+    {
+        parsedDate = null;
+        if (string.IsNullOrWhiteSpace(raw))
+            return true;
+
+        string[] formats = ["yyyy-MM-dd", "dd-MM-yyyy", "MM/dd/yyyy"];
+        if (DateOnly.TryParseExact(raw.Trim(), formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            parsedDate = date;
+            return true;
+        }
+
+        return false;
+    }
 }

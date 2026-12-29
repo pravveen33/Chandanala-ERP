@@ -126,16 +126,16 @@
                     <input id="su-dlvalid" name="drugLicenceValidTill" type="date" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars)</label>
+                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars, Optional)</label>
                     <input id="su-gstin" name="gstin" class="form-control form-control-sm text-uppercase" maxlength="15" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-pan" class="form-label small mb-1">PAN (10 chars)</label>
+                    <label for="su-pan" class="form-label small mb-1">PAN (10 chars, Optional)</label>
                     <input id="su-pan" name="panNumber" class="form-control form-control-sm text-uppercase" maxlength="10" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-fssai" class="form-label small mb-1">FSSAI Number</label>
-                    <input id="su-fssai" name="fssaiNumber" class="form-control form-control-sm" maxlength="20" />
+                    <label for="su-fssai" class="form-label small mb-1">FSSAI Number (Optional)</label>
+                    <input id="su-fssai" name="fssaiNumber" class="form-control form-control-sm" maxlength="14" inputmode="numeric" />
                 </div>
             </div>
 
@@ -202,6 +202,7 @@
         "gstin" => "GSTIN must be exactly 15 characters when provided.",
         "gstin_exists" => "An organization with that GSTIN is already registered.",
         "pan" => "PAN must be exactly 10 characters when provided.",
+        "fssai" => "FSSAI Number must be exactly 14 digits when provided.",
         "failed" => "Unable to create account right now. Please verify details and try again.",
         _ => null
     };
