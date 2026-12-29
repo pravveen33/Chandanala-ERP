@@ -24,6 +24,10 @@
 @using Chandanala.ERP.Domain.Compliance.Entities
 @using Chandanala.ERP.Domain.Customers.Entities
 @using Chandanala.ERP.Domain.Customers.Enums
+@using Chandanala.ERP.Application.Core.Organization
+@using Chandanala.ERP.Application.Core.Printing
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Web.Components.Shared
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
@@ -36,6 +40,9 @@
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
 @inject ICoreDbContext CoreDb
+@inject IPrintConfigurationService PrintConfigService
+@inject IOrganizationProfileService OrganizationProfileService
+@inject TimeProvider TimeProvider
 @inject IDispensingValidationService DispensingValidator
 @inject IStatutoryRegisterWriter StatutoryRegisterWriter
 @inject Microsoft.JSInterop.IJSRuntime JS
@@ -424,91 +431,9 @@
                     <button type="button" class="btn-close" aria-label="@L["Sales_Close"]" @onclick="CloseInvoicePreview"></button>
                 </div>
                 <div class="modal-body" id="printable-invoice">
-                    <div class="border-bottom pb-2 mb-3 text-center">
-                        <h4 class="mb-0 fw-bold">CHANDANALA PHARMACY</h4>
-                        <small class="text-muted">Retail Tax Invoice / Cash Memo</small>
-                    </div>
-
-                    @if (previewInvoice.IsCancelled)
-                    {
-                        <div class="alert alert-danger text-center fw-bold py-1 mb-3">
-                            CANCELLED INVOICE
-                        </div>
-                    }
-
-                    <div class="row small mb-3">
-                        <div class="col-6">
-                            <div><strong>Invoice #:</strong> @previewInvoice.InvoiceNumber</div>
-                            <div><strong>Date:</strong> @previewInvoice.DateDisplay</div>
-                            <div><strong>Payment:</strong> @previewInvoice.PaymentMode</div>
-                        </div>
-                        <div class="col-6 text-end">
-                            @if (!string.IsNullOrWhiteSpace(previewInvoice.CustomerName))
-                            {
-                                <div><strong>Customer:</strong> @previewInvoice.CustomerName</div>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(previewInvoice.CustomerPhone))
-                            {
-                                <div><strong>Phone:</strong> @previewInvoice.CustomerPhone</div>
-                            }
-                        </div>
-                    </div>
-
-                    <table class="table table-bordered table-sm align-middle small mb-3">
-                        <thead class="table-light">
-                            <tr>
-                                <th>@L["Sales_Medicine"]</th>
-                                <th>@L["Sales_Batch"]</th>
-                                <th>@L["Sales_Expiry"]</th>
-                                <th class="text-end">@L["Sales_QtyShort"]</th>
-                                <th class="text-end">MRP</th>
-                                <th class="text-end">@L["Sales_Price"]</th>
-                                <th class="text-end">@L["Sales_GstPercent"]</th>
-                                <th class="text-end">@L["Sales_Total"]</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var item in previewInvoice.Items)
-                            {
-                                <tr>
-                                    <td>@item.MedicineName</td>
-                                    <td>@item.BatchNumber</td>
-                                    <td>@item.ExpiryDisplay</td>
-                                    <td class="text-end">@item.QuantityDisplay</td>
-                                    <td class="text-end">â‚¹@item.Mrp.ToString("N2")</td>
-                                    <td class="text-end">â‚¹@item.Rate.ToString("N2")</td>
-                                    <td class="text-end">@item.GstPercent.ToString("N1")%</td>
-                                    <td class="text-end">â‚¹@item.LineTotal.ToString("N2")</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-
-                    <div class="row justify-content-end small">
-                        <div class="col-sm-6 col-md-5">
-                            <table class="table table-sm mb-0">
-                                <tr>
-                                    <td>Subtotal (Taxable)</td>
-                                    <td class="text-end">â‚¹@previewInvoice.Subtotal.ToString("N2")</td>
-                                </tr>
-                                @if (previewInvoice.DiscountAmount > 0m)
-                                {
-                                    <tr>
-                                        <td>Discount</td>
-                                        <td class="text-end">-â‚¹@previewInvoice.DiscountAmount.ToString("N2")</td>
-                                    </tr>
-                                }
-                                <tr>
-                                    <td>Total GST</td>
-                                    <td class="text-end">â‚¹@previewInvoice.GstAmount.ToString("N2")</td>
-                                </tr>
-                                <tr class="fw-bold border-top">
-                                    <td>Grand Total</td>
-                                    <td class="text-end">â‚¹@previewInvoice.GrandTotal.ToString("N2")</td>
-                                </tr>
-                            </table>
-                        </div>
-                    </div>
+                    <PrintableRetailInvoice Invoice="ToPrintableInvoice(previewInvoice)"
+                                            PrintConfig="retailPrintConfig"
+                                            OrgProfile="organizationProfile" />
                 </div>
                 <div class="modal-footer no-print">
                     <button type="button" class="btn btn-outline-secondary" @onclick="CloseInvoicePreview">@L["Sales_Close"]</button>
@@ -558,6 +483,9 @@
     private bool isDuplicateCopyRetained = false;
     private string duplicateCopyReference = string.Empty;
     private Dictionary<Guid, MedicineSchedule> schedulesById = new();
+    private PrintConfiguration? retailPrintConfig;
+    private OrganizationProfile? organizationProfile;
+    private string currentPrintedBy = "Counter User";
 
     private string message = string.Empty;
     private string complianceWarning = string.Empty;
@@ -666,6 +594,31 @@
 
         var schedules = await catalogDb.MedicineSchedules.AsNoTracking().ToListAsync();
         schedulesById = schedules.ToDictionary(s => s.Id);
+        try
+        {
+            retailPrintConfig = await PrintConfigService.GetConfigurationAsync(PrintProfileType.Retail);
+        }
+        catch
+        {
+            retailPrintConfig = null;
+        }
+        try
+        {
+            organizationProfile = await OrganizationProfileService.GetCurrentProfileAsync();
+        }
+        catch
+        {
+            organizationProfile = null;
+        }
+        try
+        {
+            var auth = await AuthStateProvider.GetAuthenticationStateAsync();
+            currentPrintedBy = auth.User.Identity?.Name ?? "Counter User";
+        }
+        catch
+        {
+            currentPrintedBy = "Counter User";
+        }
 
         await LoadRecentSales();
     }
@@ -1425,9 +1378,17 @@
             }
 
             var quantityDisplay = ExtractQuantityDisplay(matchingTx?.Remarks, item.Quantity);
+            var matchedMed = medicines.FirstOrDefault(m => m.Id == item.MedicineId);
+            var hsnCode = matchedMed?.HsnCode ?? string.Empty;
+            var scheduleCode = matchedMed is not null && schedulesById.TryGetValue(matchedMed.MedicineScheduleId, out var medSch)
+                ? (medSch.Code ?? medSch.Name ?? string.Empty)
+                : string.Empty;
+
             previewItems.Add(new InvoicePreviewItem
             {
                 MedicineName = medicineName,
+                HsnCode = hsnCode,
+                ScheduleCode = scheduleCode,
                 BatchNumber = item.BatchNumber,
                 ExpiryDisplay = expiryDisplay,
                 QuantityDisplay = quantityDisplay,
@@ -1447,6 +1408,7 @@
             PaymentMode = sale.PaymentMode,
             CustomerName = sale.CustomerName,
             CustomerPhone = sale.CustomerPhone,
+            BilledBy = string.IsNullOrWhiteSpace(sale.CreatedBy) ? currentPrintedBy : sale.CreatedBy,
             Subtotal = sale.Subtotal,
             DiscountAmount = sale.DiscountAmount,
             GstAmount = sale.GstAmount,
@@ -1481,6 +1443,48 @@
         previewInvoice = null;
     }
 
+    private PrintableInvoiceData ToPrintableInvoice(InvoicePreviewModel model)
+    {
+        var printedAt = TimeProvider.GetUtcNow().ToLocalTime().ToString("dd-MMM-yyyy HH:mm");
+        var isCredit = string.Equals(model.PaymentMode, "Credit", StringComparison.OrdinalIgnoreCase);
+        var paid = isCredit ? 0m : model.GrandTotal;
+        var due = isCredit ? model.GrandTotal : 0m;
+
+        return new PrintableInvoiceData(
+            InvoiceNumber: model.InvoiceNumber,
+            DateDisplay: model.DateDisplay,
+            PaymentMode: model.PaymentMode,
+            IsCancelled: model.IsCancelled,
+            IsDuplicateReprint: false,
+            CustomerName: model.CustomerName,
+            CustomerPhone: model.CustomerPhone,
+            PatientName: model.CustomerName,
+            DoctorName: null,
+            Uhid: null,
+            OpdNumber: null,
+            BilledBy: string.IsNullOrWhiteSpace(model.BilledBy) ? currentPrintedBy : model.BilledBy,
+            BilledAtDisplay: model.DateDisplay,
+            PrintedBy: currentPrintedBy,
+            PrintedAtDisplay: printedAt,
+            Subtotal: model.Subtotal,
+            DiscountAmount: model.DiscountAmount,
+            GstAmount: model.GstAmount,
+            GrandTotal: model.GrandTotal,
+            PaidAmount: paid,
+            DueAmount: due,
+            Items: model.Items.Select(i => new PrintableInvoiceLine(
+                i.MedicineName,
+                i.HsnCode,
+                i.ScheduleCode,
+                i.BatchNumber,
+                i.ExpiryDisplay,
+                i.QuantityDisplay,
+                i.Mrp,
+                i.Rate,
+                i.GstPercent,
+                i.LineTotal)).ToList());
+    }
+
     private sealed class InvoicePreviewModel
     {
         public string InvoiceNumber { get; set; } = string.Empty;
@@ -1488,6 +1492,7 @@
         public string PaymentMode { get; set; } = string.Empty;
         public string? CustomerName { get; set; }
         public string? CustomerPhone { get; set; }
+        public string? BilledBy { get; set; }
         public decimal Subtotal { get; set; }
         public decimal DiscountAmount { get; set; }
         public decimal GstAmount { get; set; }
@@ -1499,6 +1504,8 @@
     private sealed class InvoicePreviewItem
     {
         public string MedicineName { get; set; } = string.Empty;
+        public string HsnCode { get; set; } = string.Empty;
+        public string ScheduleCode { get; set; } = string.Empty;
         public string BatchNumber { get; set; } = string.Empty;
         public string ExpiryDisplay { get; set; } = string.Empty;
         public string QuantityDisplay { get; set; } = string.Empty;
