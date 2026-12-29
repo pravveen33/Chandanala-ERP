@@ -487,4 +487,38 @@
   <data name="ErpMerge_ColKey" xml:space="preserve"><value>Normalized Key</value></data>
   <data name="ErpMerge_ColReason" xml:space="preserve"><value>Reason</value></data>
   <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>Severity</value></data>
+  <data name="OrgProf_NavTitle" xml:space="preserve"><value>Organization Profile</value></data>
+  <data name="OrgProf_Title" xml:space="preserve"><value>Settings · Organization Profile</value></data>
+  <data name="OrgProf_Subtitle" xml:space="preserve"><value>Manage pharmacy / distribution licensing, tax, pharmacist, and address details</value></data>
+  <data name="OrgProf_Loading" xml:space="preserve"><value>Loading organization profile...</value></data>
+  <data name="OrgProf_NotFound" xml:space="preserve"><value>No organization profile found yet. Register an owner account via /signup to create one.</value></data>
+  <data name="OrgProf_Reload" xml:space="preserve"><value>Reload Latest</value></data>
+  <data name="OrgProf_Save" xml:space="preserve"><value>Save Profile</value></data>
+  <data name="OrgProf_Saving" xml:space="preserve"><value>Saving...</value></data>
+  <data name="OrgProf_Saved" xml:space="preserve"><value>Organization profile saved successfully.</value></data>
+  <data name="OrgProf_LoadError" xml:space="preserve"><value>Unable to load organization profile.</value></data>
+  <data name="OrgProf_SaveError" xml:space="preserve"><value>Unable to save organization profile. Please verify fields and try again.</value></data>
+  <data name="OrgProf_ConcurrencyConflict" xml:space="preserve"><value>This profile was updated by another session. Reload the latest version before saving.</value></data>
+  <data name="OrgProf_DuplicateGstin" xml:space="preserve"><value>Another organization profile is already registered with that GSTIN.</value></data>
+  <data name="OrgProf_SectionBusiness" xml:space="preserve"><value>1. Business &amp; Owner Details</value></data>
+  <data name="OrgProf_SectionLicences" xml:space="preserve"><value>2. Drug Licences &amp; Tax Details</value></data>
+  <data name="OrgProf_SectionPharmacist" xml:space="preserve"><value>3. Registered Pharmacist</value></data>
+  <data name="OrgProf_SectionAddress" xml:space="preserve"><value>4. Store Address</value></data>
+  <data name="OrgProf_BusinessName" xml:space="preserve"><value>Business Name</value></data>
+  <data name="OrgProf_BusinessType" xml:space="preserve"><value>Business Type</value></data>
+  <data name="OrgProf_OwnerName" xml:space="preserve"><value>Owner Name</value></data>
+  <data name="OrgProf_Mobile" xml:space="preserve"><value>Mobile Number</value></data>
+  <data name="OrgProf_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="OrgProf_Dl20B" xml:space="preserve"><value>Drug Licence 20B (Wholesale)</value></data>
+  <data name="OrgProf_Dl21B" xml:space="preserve"><value>Drug Licence 21B (Retail)</value></data>
+  <data name="OrgProf_DlValidTill" xml:space="preserve"><value>DL Valid Till</value></data>
+  <data name="OrgProf_Gstin" xml:space="preserve"><value>GSTIN (15 chars)</value></data>
+  <data name="OrgProf_Pan" xml:space="preserve"><value>PAN (10 chars)</value></data>
+  <data name="OrgProf_Fssai" xml:space="preserve"><value>FSSAI Number</value></data>
+  <data name="OrgProf_PharmacistName" xml:space="preserve"><value>Registered Pharmacist Name</value></data>
+  <data name="OrgProf_PharmacistRegNo" xml:space="preserve"><value>Pharmacist Registration No.</value></data>
+  <data name="OrgProf_Address" xml:space="preserve"><value>Address</value></data>
+  <data name="OrgProf_City" xml:space="preserve"><value>City</value></data>
+  <data name="OrgProf_State" xml:space="preserve"><value>State</value></data>
+  <data name="OrgProf_Pincode" xml:space="preserve"><value>Pincode</value></data>
 </root>

@@ -137,6 +137,71 @@ public sealed class OrganizationProfile
         };
     }
 
+    public void UpdateDetails(
+        string businessName,
+        PharmacyBusinessType businessType,
+        string ownerFullName,
+        string mobileNumber,
+        string email,
+        string addressLine1,
+        string city,
+        string state,
+        string pincode,
+        string? drugLicenceNo20B = null,
+        string? drugLicenceNo21B = null,
+        DateOnly? drugLicenceValidTill = null,
+        string? gstin = null,
+        string? panNumber = null,
+        string? fssaiNumber = null,
+        string? registeredPharmacistName = null,
+        string? pharmacistRegistrationNo = null)
+    {
+        if (string.IsNullOrWhiteSpace(businessName))
+            throw new ArgumentException("BusinessName is required.", nameof(businessName));
+        if (!Enum.IsDefined(businessType))
+            throw new ArgumentOutOfRangeException(nameof(businessType), businessType, "Unsupported business type.");
+        if (string.IsNullOrWhiteSpace(ownerFullName))
+            throw new ArgumentException("OwnerFullName is required.", nameof(ownerFullName));
+        if (string.IsNullOrWhiteSpace(mobileNumber))
+            throw new ArgumentException("MobileNumber is required.", nameof(mobileNumber));
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ArgumentException("Email is required.", nameof(email));
+        if (string.IsNullOrWhiteSpace(addressLine1))
+            throw new ArgumentException("AddressLine1 is required.", nameof(addressLine1));
+        if (string.IsNullOrWhiteSpace(city))
+            throw new ArgumentException("City is required.", nameof(city));
+        if (string.IsNullOrWhiteSpace(state))
+            throw new ArgumentException("State is required.", nameof(state));
+        if (string.IsNullOrWhiteSpace(pincode))
+            throw new ArgumentException("Pincode is required.", nameof(pincode));
+
+        var normalizedGstin = NormalizeOptionalUpper(gstin);
+        if (normalizedGstin is not null && normalizedGstin.Length != 15)
+            throw new ArgumentException("GSTIN must be exactly 15 characters when provided.", nameof(gstin));
+
+        var normalizedPan = NormalizeOptionalUpper(panNumber);
+        if (normalizedPan is not null && normalizedPan.Length != 10)
+            throw new ArgumentException("PAN must be exactly 10 characters when provided.", nameof(panNumber));
+
+        BusinessName = businessName.Trim();
+        BusinessType = businessType;
+        OwnerFullName = ownerFullName.Trim();
+        MobileNumber = mobileNumber.Trim();
+        Email = email.Trim();
+        DrugLicenceNo20B = NormalizeOptional(drugLicenceNo20B);
+        DrugLicenceNo21B = NormalizeOptional(drugLicenceNo21B);
+        DrugLicenceValidTill = drugLicenceValidTill;
+        Gstin = normalizedGstin;
+        PanNumber = normalizedPan;
+        FssaiNumber = NormalizeOptional(fssaiNumber);
+        RegisteredPharmacistName = NormalizeOptional(registeredPharmacistName);
+        PharmacistRegistrationNo = NormalizeOptional(pharmacistRegistrationNo);
+        AddressLine1 = addressLine1.Trim();
+        City = city.Trim();
+        State = state.Trim();
+        Pincode = pincode.Trim();
+    }
+
     private static string? NormalizeOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

@@ -487,4 +487,38 @@
   <data name="ErpMerge_ColKey" xml:space="preserve"><value>कुंजी</value></data>
   <data name="ErpMerge_ColReason" xml:space="preserve"><value>कारण</value></data>
   <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>गंभीरता</value></data>
+  <data name="OrgProf_NavTitle" xml:space="preserve"><value>संगठन प्रोफ़ाइल</value></data>
+  <data name="OrgProf_Title" xml:space="preserve"><value>सेटिंग्स · संगठन प्रोफ़ाइल</value></data>
+  <data name="OrgProf_Subtitle" xml:space="preserve"><value>फ़ार्मेसी / वितरण लाइसेंस, कर, फ़ार्मासिस्ट और पता विवरण प्रबंधित करें</value></data>
+  <data name="OrgProf_Loading" xml:space="preserve"><value>संगठन प्रोफ़ाइल लोड हो रही है...</value></data>
+  <data name="OrgProf_NotFound" xml:space="preserve"><value>कोई संगठन प्रोफ़ाइल नहीं मिली। बनाने के लिए /signup से ओनर खाता पंजीकृत करें।</value></data>
+  <data name="OrgProf_Reload" xml:space="preserve"><value>पुनः लोड करें</value></data>
+  <data name="OrgProf_Save" xml:space="preserve"><value>प्रोफ़ाइल सहेजें</value></data>
+  <data name="OrgProf_Saving" xml:space="preserve"><value>सहेजा जा रहा है...</value></data>
+  <data name="OrgProf_Saved" xml:space="preserve"><value>संगठन प्रोफ़ाइल सफलतापूर्वक सहेजी गई।</value></data>
+  <data name="OrgProf_LoadError" xml:space="preserve"><value>संगठन प्रोफ़ाइल लोड नहीं हो सकी।</value></data>
+  <data name="OrgProf_SaveError" xml:space="preserve"><value>संगठन प्रोफ़ाइल सहेजी नहीं जा सकी। विवरण जाँचकर पुनः प्रयास करें।</value></data>
+  <data name="OrgProf_ConcurrencyConflict" xml:space="preserve"><value>यह प्रोफ़ाइल किसी अन्य सत्र द्वारा अपडेट की गई थी। सहेजने से पहले पुनः लोड करें।</value></data>
+  <data name="OrgProf_DuplicateGstin" xml:space="preserve"><value>उस GSTIN के साथ एक अन्य संगठन प्रोफ़ाइल पहले से पंजीकृत है।</value></data>
+  <data name="OrgProf_SectionBusiness" xml:space="preserve"><value>1. व्यवसाय एवं स्वामी विवरण</value></data>
+  <data name="OrgProf_SectionLicences" xml:space="preserve"><value>2. ड्रग लाइसेंस एवं कर विवरण</value></data>
+  <data name="OrgProf_SectionPharmacist" xml:space="preserve"><value>3. पंजीकृत फ़ार्मासिस्ट</value></data>
+  <data name="OrgProf_SectionAddress" xml:space="preserve"><value>4. स्टोर पता</value></data>
+  <data name="OrgProf_BusinessName" xml:space="preserve"><value>व्यवसाय का नाम</value></data>
+  <data name="OrgProf_BusinessType" xml:space="preserve"><value>व्यवसाय प्रकार</value></data>
+  <data name="OrgProf_OwnerName" xml:space="preserve"><value>स्वामी का नाम</value></data>
+  <data name="OrgProf_Mobile" xml:space="preserve"><value>मोबाइल नंबर</value></data>
+  <data name="OrgProf_Email" xml:space="preserve"><value>ईमेल</value></data>
+  <data name="OrgProf_Dl20B" xml:space="preserve"><value>ड्रग लाइसेंस 20B (थोक)</value></data>
+  <data name="OrgProf_Dl21B" xml:space="preserve"><value>ड्रग लाइसेंस 21B (खुदरा)</value></data>
+  <data name="OrgProf_DlValidTill" xml:space="preserve"><value>लाइसेंस वैध तिथि</value></data>
+  <data name="OrgProf_Gstin" xml:space="preserve"><value>GSTIN (15 अक्षर)</value></data>
+  <data name="OrgProf_Pan" xml:space="preserve"><value>PAN (10 अक्षर)</value></data>
+  <data name="OrgProf_Fssai" xml:space="preserve"><value>FSSAI नंबर</value></data>
+  <data name="OrgProf_PharmacistName" xml:space="preserve"><value>पंजीकृत फ़ार्मासिस्ट का नाम</value></data>
+  <data name="OrgProf_PharmacistRegNo" xml:space="preserve"><value>फ़ार्मासिस्ट पंजीकरण सं.</value></data>
+  <data name="OrgProf_Address" xml:space="preserve"><value>पता</value></data>
+  <data name="OrgProf_City" xml:space="preserve"><value>शहर</value></data>
+  <data name="OrgProf_State" xml:space="preserve"><value>राज्य</value></data>
+  <data name="OrgProf_Pincode" xml:space="preserve"><value>पिनकोड</value></data>
 </root>

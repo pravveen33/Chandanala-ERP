@@ -1,0 +1,297 @@
+@page "/settings/organization-profile"
+@attribute [Authorize(Policy = AuthPolicy.ErpMergeAdminPolicy)]
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Application.Core.Organization
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Web
+@using Chandanala.ERP.Web.Auth
+
+@inject IOrganizationProfileService ProfileService
+@inject IStringLocalizer<SharedResources> L
+
+<PageTitle>@L["OrgProf_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: var(--color-brand-primary, #0B4F6C);">@L["OrgProf_Title"]</h3>
+        <div class="text-muted small">@L["OrgProf_Subtitle"]</div>
+    </div>
+    @if (currentProfile is not null)
+    {
+        <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@isBusy" @onclick="LoadProfileAsync">
+            @L["OrgProf_Reload"]
+        </button>
+    }
+</div>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+        @successMessage
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => successMessage = null"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
+        @errorMessage
+        @if (isConcurrencyConflict)
+        {
+            <button type="button" class="btn btn-sm btn-outline-danger ms-2" @onclick="LoadProfileAsync">@L["OrgProf_Reload"]</button>
+        }
+        <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorMessage = null"></button>
+    </div>
+}
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">@L["OrgProf_Loading"]</div>
+}
+else if (currentProfile is null)
+{
+    <div class="alert alert-info small">@L["OrgProf_NotFound"]</div>
+}
+else
+{
+    <div class="card shadow-sm" style="background-color: var(--surface-card, #FFFFFF);">
+        <div class="card-body">
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">@L["OrgProf_SectionBusiness"]</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-1">@L["OrgProf_BusinessName"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="200" @bind="businessName" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-1">@L["OrgProf_BusinessType"] *</label>
+                    <select class="form-select form-select-sm" @bind="businessType">
+                        @foreach (var bt in Enum.GetValues<PharmacyBusinessType>())
+                        {
+                            <option value="@bt">@bt</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_OwnerName"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="150" @bind="ownerFullName" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Mobile"] *</label>
+                    <input type="tel" class="form-control form-control-sm" maxlength="20" @bind="mobileNumber" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Email"] *</label>
+                    <input type="email" class="form-control form-control-sm" maxlength="180" @bind="email" />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">@L["OrgProf_SectionLicences"]</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Dl20B"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="100" @bind="drugLicenceNo20B" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Dl21B"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="100" @bind="drugLicenceNo21B" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_DlValidTill"]</label>
+                    <input type="date" class="form-control form-control-sm" @bind="drugLicenceValidTill" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Gstin"]</label>
+                    <input type="text" class="form-control form-control-sm text-uppercase" maxlength="15" @bind="gstin" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Pan"]</label>
+                    <input type="text" class="form-control form-control-sm text-uppercase" maxlength="10" @bind="panNumber" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Fssai"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="20" @bind="fssaiNumber" />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">@L["OrgProf_SectionPharmacist"]</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-1">@L["OrgProf_PharmacistName"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="150" @bind="registeredPharmacistName" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label small mb-1">@L["OrgProf_PharmacistRegNo"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="80" @bind="pharmacistRegistrationNo" />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">@L["OrgProf_SectionAddress"]</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12">
+                    <label class="form-label small mb-1">@L["OrgProf_Address"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="250" @bind="addressLine1" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_City"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="100" @bind="city" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_State"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="100" @bind="state" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small mb-1">@L["OrgProf_Pincode"] *</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="12" @bind="pincode" />
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-sm btn-primary" disabled="@isBusy" @onclick="SaveAsync">
+                    @(isBusy ? L["OrgProf_Saving"] : L["OrgProf_Save"])
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private OrganizationProfile? currentProfile;
+    private bool isLoading = true;
+    private bool isBusy;
+    private bool isConcurrencyConflict;
+    private string? successMessage;
+    private string? errorMessage;
+
+    private string businessName = string.Empty;
+    private PharmacyBusinessType businessType = PharmacyBusinessType.RetailPharmacy;
+    private string ownerFullName = string.Empty;
+    private string mobileNumber = string.Empty;
+    private string email = string.Empty;
+    private string? drugLicenceNo20B;
+    private string? drugLicenceNo21B;
+    private DateOnly? drugLicenceValidTill;
+    private string? gstin;
+    private string? panNumber;
+    private string? fssaiNumber;
+    private string? registeredPharmacistName;
+    private string? pharmacistRegistrationNo;
+    private string addressLine1 = string.Empty;
+    private string city = string.Empty;
+    private string state = string.Empty;
+    private string pincode = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadProfileAsync();
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        isLoading = true;
+        isConcurrencyConflict = false;
+        errorMessage = null;
+
+        try
+        {
+            currentProfile = await ProfileService.GetCurrentProfileAsync();
+            if (currentProfile is not null)
+            {
+                BindFromProfile(currentProfile);
+            }
+        }
+        catch
+        {
+            errorMessage = L["OrgProf_LoadError"];
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void BindFromProfile(OrganizationProfile profile)
+    {
+        businessName = profile.BusinessName;
+        businessType = profile.BusinessType;
+        ownerFullName = profile.OwnerFullName;
+        mobileNumber = profile.MobileNumber;
+        email = profile.Email;
+        drugLicenceNo20B = profile.DrugLicenceNo20B;
+        drugLicenceNo21B = profile.DrugLicenceNo21B;
+        drugLicenceValidTill = profile.DrugLicenceValidTill;
+        gstin = profile.Gstin;
+        panNumber = profile.PanNumber;
+        fssaiNumber = profile.FssaiNumber;
+        registeredPharmacistName = profile.RegisteredPharmacistName;
+        pharmacistRegistrationNo = profile.PharmacistRegistrationNo;
+        addressLine1 = profile.AddressLine1;
+        city = profile.City;
+        state = profile.State;
+        pincode = profile.Pincode;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (currentProfile is null)
+            return;
+
+        isBusy = true;
+        isConcurrencyConflict = false;
+        successMessage = null;
+        errorMessage = null;
+
+        try
+        {
+            var result = await ProfileService.UpdateProfileAsync(new UpdateOrganizationProfileRequest(
+                ProfileId: currentProfile.Id,
+                ExpectedRowVersion: currentProfile.RowVersion,
+                BusinessName: businessName,
+                BusinessType: businessType,
+                OwnerFullName: ownerFullName,
+                MobileNumber: mobileNumber,
+                Email: email,
+                AddressLine1: addressLine1,
+                City: city,
+                State: state,
+                Pincode: pincode,
+                DrugLicenceNo20B: drugLicenceNo20B,
+                DrugLicenceNo21B: drugLicenceNo21B,
+                DrugLicenceValidTill: drugLicenceValidTill,
+                Gstin: gstin,
+                PanNumber: panNumber,
+                FssaiNumber: fssaiNumber,
+                RegisteredPharmacistName: registeredPharmacistName,
+                PharmacistRegistrationNo: pharmacistRegistrationNo));
+
+            switch (result.Status)
+            {
+                case OrganizationProfileUpdateStatus.Updated when result.Profile is not null:
+                    currentProfile = result.Profile;
+                    BindFromProfile(result.Profile);
+                    successMessage = L["OrgProf_Saved"];
+                    break;
+                case OrganizationProfileUpdateStatus.ConcurrencyConflict:
+                    isConcurrencyConflict = true;
+                    errorMessage = L["OrgProf_ConcurrencyConflict"];
+                    break;
+                case OrganizationProfileUpdateStatus.DuplicateGstin:
+                    errorMessage = L["OrgProf_DuplicateGstin"];
+                    break;
+                default:
+                    errorMessage = result.ErrorMessage ?? L["OrgProf_SaveError"];
+                    break;
+            }
+        }
+        catch
+        {
+            errorMessage = L["OrgProf_SaveError"];
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+}
