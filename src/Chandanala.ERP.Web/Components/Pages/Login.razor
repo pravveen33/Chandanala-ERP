@@ -195,6 +195,8 @@
 
     private string? SignupErrorMessage => SignupError switch
     {
+        "closed" => "Public self-registration is closed because an Owner account already exists. Please sign in or contact your administrator.",
+        "duplicate" => "That username or GSTIN is already registered. Please sign in or use different details.",
         "validation" => "Please fill in all required fields and ensure passwords match (minimum 8 characters).",
         "username" => "That username is already registered. Please choose a different username.",
         "gstin" => "GSTIN must be exactly 15 characters when provided.",

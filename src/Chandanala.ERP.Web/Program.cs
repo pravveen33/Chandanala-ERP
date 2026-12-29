@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Npgsql;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
 using Chandanala.ERP.Application.Abstractions.Persistence;
@@ -175,6 +177,10 @@ using (var scope = app.Services.CreateScope())
 // ======================================================
 // HTTP Pipeline
 // ======================================================
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -202,7 +208,8 @@ app.UseAntiforgery();
 app.MapPost("/auth/login", async (
     HttpContext httpContext,
     ICoreDbContext coreDb,
-    IAntiforgery antiforgery) =>
+    IAntiforgery antiforgery,
+    ILogger<Program> logger) =>
 {
     try
     {
@@ -274,8 +281,9 @@ app.MapPost("/auth/login", async (
         var safeReturnUrl = AuthPolicy.ResolveSafeReturnUrl(returnUrl);
         return Results.LocalRedirect(safeReturnUrl);
     }
-    catch
+    catch (Exception ex)
     {
+        logger.LogError(ex, "Unexpected error during login request (TraceId: {TraceId}).", httpContext.TraceIdentifier);
         return Results.LocalRedirect("/login?error=1");
     }
 }).AllowAnonymous().RequireRateLimiting("auth-login");
@@ -283,7 +291,9 @@ app.MapPost("/auth/login", async (
 app.MapPost("/auth/signup", async (
     HttpContext httpContext,
     ICoreDbContext coreDb,
-    IAntiforgery antiforgery) =>
+    IAntiforgery antiforgery,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
 {
     try
     {
@@ -296,6 +306,24 @@ app.MapPost("/auth/signup", async (
 
     try
     {
+        var allowPublicSignup = configuration.GetValue<bool>(AuthPolicy.AllowPublicSignupConfigKey);
+        var hasActiveOwner = await (
+            from ur in coreDb.UserRoles.AsNoTracking()
+            join u in coreDb.Users.AsNoTracking() on ur.UserId equals u.Id
+            join r in coreDb.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where ur.IsActive && u.IsActive && r.IsActive && r.Name == "Owner"
+            select u.Id)
+            .AnyAsync(httpContext.RequestAborted);
+
+        if (!AuthPolicy.IsSignupAllowed(hasActiveOwner, allowPublicSignup))
+        {
+            logger.LogWarning(
+                "Blocked self-service signup attempt because an active Owner already exists and {ConfigKey} is false (TraceId: {TraceId}).",
+                AuthPolicy.AllowPublicSignupConfigKey,
+                httpContext.TraceIdentifier);
+            return Results.LocalRedirect("/signup?signupError=closed");
+        }
+
         var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted);
         var username = form["username"].ToString().Trim();
         var password = form["password"].ToString();
@@ -440,8 +468,18 @@ app.MapPost("/auth/signup", async (
 
         return Results.LocalRedirect("/");
     }
-    catch
+    catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && AuthPolicy.IsUniqueViolationSqlState(pg.SqlState))
     {
+        logger.LogWarning(
+            ex,
+            "Signup conflict due to unique constraint violation {ConstraintName} (TraceId: {TraceId}).",
+            pg.ConstraintName,
+            httpContext.TraceIdentifier);
+        return Results.LocalRedirect("/signup?signupError=duplicate");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Unexpected error during signup request (TraceId: {TraceId}).", httpContext.TraceIdentifier);
         return Results.LocalRedirect("/signup?signupError=failed");
     }
 }).AllowAnonymous().RequireRateLimiting("auth-login");

@@ -25,7 +25,7 @@ services:
       postgres 
       -c log_connections=on 
       -c log_disconnections=on 
-      -c log_statement=all 
+      -c log_statement=${C1_DB_LOG_STATEMENT:-none} 
       -c synchronous_commit=on
 
 volumes:

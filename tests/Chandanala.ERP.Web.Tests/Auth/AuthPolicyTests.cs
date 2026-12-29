@@ -59,4 +59,28 @@ public sealed class AuthPolicyTests
         var result = AuthPolicy.ResolveSafeReturnUrl(returnUrl);
         Assert.Equal(expected, result);
     }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void IsSignupAllowed_EnforcesBootstrapOnlyUnlessExplicitlyOverridden(
+        bool hasActiveOwner,
+        bool allowPublicSignup,
+        bool expected)
+    {
+        Assert.Equal(expected, AuthPolicy.IsSignupAllowed(hasActiveOwner, allowPublicSignup));
+    }
+
+    [Theory]
+    [InlineData("23505", true)]
+    [InlineData("23503", false)]
+    [InlineData("42P01", false)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    public void IsUniqueViolationSqlState_MatchesOnlyPostgres23505(string? sqlState, bool expected)
+    {
+        Assert.Equal(expected, AuthPolicy.IsUniqueViolationSqlState(sqlState));
+    }
 }
