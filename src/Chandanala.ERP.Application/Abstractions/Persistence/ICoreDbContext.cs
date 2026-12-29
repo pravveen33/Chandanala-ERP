@@ -15,5 +15,6 @@ public interface ICoreDbContext
     DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs { get; }
     DbSet<PrintConfiguration> PrintConfigurations { get; }
     DbSet<PrinterProfile> PrinterProfiles { get; }
+    DbSet<OrganizationProfile> OrganizationProfiles { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

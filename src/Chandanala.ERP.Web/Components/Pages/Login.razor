@@ -1,34 +1,178 @@
 @page "/login"
+@page "/signup"
 @layout LoginLayout
 @attribute [AllowAnonymous]
 @using Microsoft.AspNetCore.Authorization
+@using Chandanala.ERP.Domain.Core
 @using Chandanala.ERP.Web.Auth
 
-<PageTitle>Login</PageTitle>
+@inject NavigationManager Nav
 
-<div class="card shadow-sm p-4 w-100" style="max-width:400px">
-    <h3 class="mb-3 text-center">Login</h3>
-    @if (HasError)
+<PageTitle>@(IsSignUpMode ? "Sign Up — Pharmacy / Distribution" : "Sign In")</PageTitle>
+
+<div class="card shadow-sm p-4 w-100" style="max-width:@(IsSignUpMode ? "780px" : "420px")">
+    <ul class="nav nav-pills nav-fill mb-4" role="tablist">
+        <li class="nav-item">
+            <a class="nav-link @(!IsSignUpMode ? "active" : "")" href="/login">Sign In</a>
+        </li>
+        <li class="nav-item">
+            <a class="nav-link @(IsSignUpMode ? "active" : "")" href="/signup">Sign Up</a>
+        </li>
+    </ul>
+
+    @if (!IsSignUpMode)
     {
-        <div class="alert alert-danger" role="alert">
-            Invalid username or password.
+        <h4 class="mb-3 text-center">Sign In</h4>
+        @if (HasError)
+        {
+            <div class="alert alert-danger py-2 small" role="alert">
+                Invalid username or password.
+            </div>
+        }
+
+        <form method="post" action="/auth/login">
+            <AntiforgeryToken />
+            <input type="hidden" name="returnUrl" value="@SafeReturnUrl" />
+
+            <div class="mb-3">
+                <label for="login-username" class="form-label">Username</label>
+                <input id="login-username" name="username" class="form-control" autocomplete="username" required />
+            </div>
+            <div class="mb-3">
+                <label for="login-password" class="form-label">Password</label>
+                <input id="login-password" name="password" type="password" class="form-control" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Sign In</button>
+        </form>
+        <div class="text-center mt-3 small text-muted">
+            New pharmacy or distributor? <a href="/signup">Create an account</a>
         </div>
     }
-
-    <form method="post" action="/auth/login">
-        <AntiforgeryToken />
-        <input type="hidden" name="returnUrl" value="@SafeReturnUrl" />
-
-        <div class="mb-3">
-            <label for="login-username" class="form-label">Username</label>
-            <input id="login-username" name="username" class="form-control" autocomplete="username" required />
+    else
+    {
+        <h4 class="mb-1 text-center">Register Pharmacy / Distribution Account</h4>
+        <div class="text-muted small text-center mb-3">
+            Enter account, business, drug licence, GST, pharmacist, and address details
         </div>
-        <div class="mb-3">
-            <label for="login-password" class="form-label">Password</label>
-            <input id="login-password" name="password" type="password" class="form-control" autocomplete="current-password" required />
+
+        @if (!string.IsNullOrWhiteSpace(SignupErrorMessage))
+        {
+            <div class="alert alert-danger py-2 small" role="alert">
+                @SignupErrorMessage
+            </div>
+        }
+
+        <form method="post" action="/auth/signup">
+            <AntiforgeryToken />
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">1. Account Credentials</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4">
+                    <label for="su-username" class="form-label small mb-1">Username *</label>
+                    <input id="su-username" name="username" class="form-control form-control-sm" autocomplete="username" maxlength="80" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-password" class="form-label small mb-1">Password (min 8 chars) *</label>
+                    <input id="su-password" name="password" type="password" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-confirm" class="form-label small mb-1">Confirm Password *</label>
+                    <input id="su-confirm" name="confirmPassword" type="password" class="form-control form-control-sm" autocomplete="new-password" minlength="8" required />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">2. Business &amp; Owner Details</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-6">
+                    <label for="su-businessName" class="form-label small mb-1">Pharmacy / Agency Name *</label>
+                    <input id="su-businessName" name="businessName" class="form-control form-control-sm" maxlength="200" required />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="su-businessType" class="form-label small mb-1">Business Type *</label>
+                    <select id="su-businessType" name="businessType" class="form-select form-select-sm" required>
+                        <option value="@PharmacyBusinessType.RetailPharmacy">Retail Pharmacy</option>
+                        <option value="@PharmacyBusinessType.WholesaleDistributor">Wholesale Distributor</option>
+                        <option value="@PharmacyBusinessType.RetailAndWholesale">Retail &amp; Wholesale</option>
+                        <option value="@PharmacyBusinessType.HospitalPharmacy">Hospital Pharmacy</option>
+                        <option value="@PharmacyBusinessType.ClinicDispensary">Clinic / Dispensary</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-owner" class="form-label small mb-1">Owner / Proprietor Name *</label>
+                    <input id="su-owner" name="ownerFullName" class="form-control form-control-sm" maxlength="150" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-mobile" class="form-label small mb-1">Mobile Number *</label>
+                    <input id="su-mobile" name="mobileNumber" type="tel" class="form-control form-control-sm" maxlength="20" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-email" class="form-label small mb-1">Email *</label>
+                    <input id="su-email" name="email" type="email" class="form-control form-control-sm" maxlength="180" required />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">3. Drug Licences &amp; Tax Details</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-4">
+                    <label for="su-dl20b" class="form-label small mb-1">Drug Licence 20B (Wholesale)</label>
+                    <input id="su-dl20b" name="drugLicenceNo20B" class="form-control form-control-sm" maxlength="100" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-dl21b" class="form-label small mb-1">Drug Licence 21B (Retail)</label>
+                    <input id="su-dl21b" name="drugLicenceNo21B" class="form-control form-control-sm" maxlength="100" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-dlvalid" class="form-label small mb-1">DL Valid Till</label>
+                    <input id="su-dlvalid" name="drugLicenceValidTill" type="date" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars)</label>
+                    <input id="su-gstin" name="gstin" class="form-control form-control-sm text-uppercase" maxlength="15" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-pan" class="form-label small mb-1">PAN (10 chars)</label>
+                    <input id="su-pan" name="panNumber" class="form-control form-control-sm text-uppercase" maxlength="10" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-fssai" class="form-label small mb-1">FSSAI Number</label>
+                    <input id="su-fssai" name="fssaiNumber" class="form-control form-control-sm" maxlength="20" />
+                </div>
+            </div>
+
+            <h6 class="text-uppercase text-muted small fw-semibold border-bottom pb-1 mb-2">4. Registered Pharmacist &amp; Address</h6>
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-md-6">
+                    <label for="su-pharmName" class="form-label small mb-1">Registered Pharmacist Name</label>
+                    <input id="su-pharmName" name="registeredPharmacistName" class="form-control form-control-sm" maxlength="150" />
+                </div>
+                <div class="col-12 col-md-6">
+                    <label for="su-pharmReg" class="form-label small mb-1">Pharmacist Registration No.</label>
+                    <input id="su-pharmReg" name="pharmacistRegistrationNo" class="form-control form-control-sm" maxlength="80" />
+                </div>
+                <div class="col-12">
+                    <label for="su-address" class="form-label small mb-1">Address *</label>
+                    <input id="su-address" name="addressLine1" class="form-control form-control-sm" maxlength="250" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-city" class="form-label small mb-1">City *</label>
+                    <input id="su-city" name="city" class="form-control form-control-sm" maxlength="100" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-state" class="form-label small mb-1">State *</label>
+                    <input id="su-state" name="state" class="form-control form-control-sm" maxlength="100" required />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label for="su-pincode" class="form-label small mb-1">Pincode *</label>
+                    <input id="su-pincode" name="pincode" class="form-control form-control-sm" maxlength="12" required />
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100">Create Account &amp; Sign In</button>
+        </form>
+        <div class="text-center mt-3 small text-muted">
+            Already have an account? <a href="/login">Sign In</a>
         </div>
-        <button type="submit" class="btn btn-primary w-100">Login</button>
-    </form>
+    }
 </div>
 
 @code
@@ -36,9 +180,29 @@
     [SupplyParameterFromQuery(Name = "error")]
     public string? Error { get; set; }
 
+    [SupplyParameterFromQuery(Name = "signupError")]
+    public string? SignupError { get; set; }
+
     [SupplyParameterFromQuery(Name = "ReturnUrl")]
     public string? ReturnUrl { get; set; }
 
+    private bool IsSignUpMode =>
+        Nav.Uri.Contains("/signup", StringComparison.OrdinalIgnoreCase);
+
     private bool HasError => !string.IsNullOrEmpty(Error);
+
     private string SafeReturnUrl => AuthPolicy.ResolveSafeReturnUrl(ReturnUrl);
+
+    private string? SignupErrorMessage => SignupError switch
+    {
+        "closed" => "Public self-registration is closed because an Owner account already exists. Please sign in or contact your administrator.",
+        "duplicate" => "That username or GSTIN is already registered. Please sign in or use different details.",
+        "validation" => "Please fill in all required fields and ensure passwords match (minimum 8 characters).",
+        "username" => "That username is already registered. Please choose a different username.",
+        "gstin" => "GSTIN must be exactly 15 characters when provided.",
+        "gstin_exists" => "An organization with that GSTIN is already registered.",
+        "pan" => "PAN must be exactly 10 characters when provided.",
+        "failed" => "Unable to create account right now. Please verify details and try again.",
+        _ => null
+    };
 }

@@ -10,6 +10,8 @@ public static class AuthPolicy
     public const string LoginPath = "/login";
     public const string AccessDeniedPath = "/login";
     public const string ErpMergeAdminPolicy = "ErpMergeAdmin";
+    public const string AllowPublicSignupConfigKey = "Auth:AllowPublicSignup";
+    public const string PostgresUniqueViolationSqlState = "23505";
     public static readonly TimeSpan SessionDuration = TimeSpan.FromHours(8);
 
     public static void ConfigureCookieOptions(CookieAuthenticationOptions options)
@@ -41,4 +43,10 @@ public static class AuthPolicy
 
     public static string ResolveSafeReturnUrl(string? returnUrl)
         => CulturePolicy.IsSafeLocalRedirect(returnUrl) ? returnUrl! : "/";
+
+    public static bool IsSignupAllowed(bool hasActiveOwner, bool allowPublicSignup)
+        => !hasActiveOwner || allowPublicSignup;
+
+    public static bool IsUniqueViolationSqlState(string? sqlState)
+        => string.Equals(sqlState, PostgresUniqueViolationSqlState, StringComparison.Ordinal);
 }

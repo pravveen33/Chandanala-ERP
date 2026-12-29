@@ -8,7 +8,9 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Npgsql;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.RateLimiting;
 using Chandanala.ERP.Application.Abstractions.Persistence;
@@ -175,6 +177,10 @@ using (var scope = app.Services.CreateScope())
 // ======================================================
 // HTTP Pipeline
 // ======================================================
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -202,7 +208,8 @@ app.UseAntiforgery();
 app.MapPost("/auth/login", async (
     HttpContext httpContext,
     ICoreDbContext coreDb,
-    IAntiforgery antiforgery) =>
+    IAntiforgery antiforgery,
+    ILogger<Program> logger) =>
 {
     try
     {
@@ -274,9 +281,206 @@ app.MapPost("/auth/login", async (
         var safeReturnUrl = AuthPolicy.ResolveSafeReturnUrl(returnUrl);
         return Results.LocalRedirect(safeReturnUrl);
     }
-    catch
+    catch (Exception ex)
     {
+        logger.LogError(ex, "Unexpected error during login request (TraceId: {TraceId}).", httpContext.TraceIdentifier);
         return Results.LocalRedirect("/login?error=1");
+    }
+}).AllowAnonymous().RequireRateLimiting("auth-login");
+
+app.MapPost("/auth/signup", async (
+    HttpContext httpContext,
+    ICoreDbContext coreDb,
+    IAntiforgery antiforgery,
+    IConfiguration configuration,
+    ILogger<Program> logger) =>
+{
+    try
+    {
+        await antiforgery.ValidateRequestAsync(httpContext);
+    }
+    catch (AntiforgeryValidationException)
+    {
+        return Results.BadRequest("Invalid antiforgery token.");
+    }
+
+    try
+    {
+        var allowPublicSignup = configuration.GetValue<bool>(AuthPolicy.AllowPublicSignupConfigKey);
+        var hasActiveOwner = await (
+            from ur in coreDb.UserRoles.AsNoTracking()
+            join u in coreDb.Users.AsNoTracking() on ur.UserId equals u.Id
+            join r in coreDb.Roles.AsNoTracking() on ur.RoleId equals r.Id
+            where ur.IsActive && u.IsActive && r.IsActive && r.Name == "Owner"
+            select u.Id)
+            .AnyAsync(httpContext.RequestAborted);
+
+        if (!AuthPolicy.IsSignupAllowed(hasActiveOwner, allowPublicSignup))
+        {
+            logger.LogWarning(
+                "Blocked self-service signup attempt because an active Owner already exists and {ConfigKey} is false (TraceId: {TraceId}).",
+                AuthPolicy.AllowPublicSignupConfigKey,
+                httpContext.TraceIdentifier);
+            return Results.LocalRedirect("/signup?signupError=closed");
+        }
+
+        var form = await httpContext.Request.ReadFormAsync(httpContext.RequestAborted);
+        var username = form["username"].ToString().Trim();
+        var password = form["password"].ToString();
+        var confirmPassword = form["confirmPassword"].ToString();
+        var businessName = form["businessName"].ToString().Trim();
+        var businessTypeRaw = form["businessType"].ToString().Trim();
+        var ownerFullName = form["ownerFullName"].ToString().Trim();
+        var mobileNumber = form["mobileNumber"].ToString().Trim();
+        var email = form["email"].ToString().Trim();
+        var dl20B = form["drugLicenceNo20B"].ToString().Trim();
+        var dl21B = form["drugLicenceNo21B"].ToString().Trim();
+        var dlValidTillRaw = form["drugLicenceValidTill"].ToString().Trim();
+        var gstin = form["gstin"].ToString().Trim().ToUpperInvariant();
+        var panNumber = form["panNumber"].ToString().Trim().ToUpperInvariant();
+        var fssaiNumber = form["fssaiNumber"].ToString().Trim();
+        var pharmacistName = form["registeredPharmacistName"].ToString().Trim();
+        var pharmacistRegNo = form["pharmacistRegistrationNo"].ToString().Trim();
+        var addressLine1 = form["addressLine1"].ToString().Trim();
+        var city = form["city"].ToString().Trim();
+        var state = form["state"].ToString().Trim();
+        var pincode = form["pincode"].ToString().Trim();
+
+        if (string.IsNullOrWhiteSpace(username) ||
+            password.Length < 8 ||
+            !string.Equals(password, confirmPassword, StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(businessName) ||
+            string.IsNullOrWhiteSpace(ownerFullName) ||
+            string.IsNullOrWhiteSpace(mobileNumber) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(addressLine1) ||
+            string.IsNullOrWhiteSpace(city) ||
+            string.IsNullOrWhiteSpace(state) ||
+            string.IsNullOrWhiteSpace(pincode))
+        {
+            return Results.LocalRedirect("/signup?signupError=validation");
+        }
+
+        if (!Enum.TryParse<Chandanala.ERP.Domain.Core.PharmacyBusinessType>(businessTypeRaw, ignoreCase: true, out var businessType))
+        {
+            return Results.LocalRedirect("/signup?signupError=validation");
+        }
+
+        DateOnly? dlValidTill = null;
+        if (!string.IsNullOrWhiteSpace(dlValidTillRaw))
+        {
+            if (!DateOnly.TryParse(dlValidTillRaw, out var parsedDate))
+            {
+                return Results.LocalRedirect("/signup?signupError=validation");
+            }
+            dlValidTill = parsedDate;
+        }
+
+        if (!string.IsNullOrEmpty(gstin) && gstin.Length != 15)
+        {
+            return Results.LocalRedirect("/signup?signupError=gstin");
+        }
+
+        if (!string.IsNullOrEmpty(panNumber) && panNumber.Length != 10)
+        {
+            return Results.LocalRedirect("/signup?signupError=pan");
+        }
+
+        var usernameExists = await coreDb.Users
+            .AsNoTracking()
+            .AnyAsync(u => u.Username.ToLower() == username.ToLower(), httpContext.RequestAborted);
+        if (usernameExists)
+        {
+            return Results.LocalRedirect("/signup?signupError=username");
+        }
+
+        if (!string.IsNullOrEmpty(gstin))
+        {
+            var gstinExists = await coreDb.OrganizationProfiles
+                .AsNoTracking()
+                .AnyAsync(o => o.Gstin == gstin, httpContext.RequestAborted);
+            if (gstinExists)
+            {
+                return Results.LocalRedirect("/signup?signupError=gstin_exists");
+            }
+        }
+
+        var hasher = new PasswordHasher<string>();
+        var passwordHash = hasher.HashPassword(username, password);
+        var user = Chandanala.ERP.Domain.Administration.Entities.User.Create(username, passwordHash, isActive: true);
+        coreDb.Users.Add(user);
+
+        var ownerRole = await coreDb.Roles
+            .FirstOrDefaultAsync(r => r.Name == "Owner", httpContext.RequestAborted);
+        if (ownerRole is null)
+        {
+            ownerRole = Chandanala.ERP.Domain.Administration.Entities.Role.Create(
+                "Owner",
+                "Self-registered pharmacy / distribution business owner",
+                isActive: true);
+            coreDb.Roles.Add(ownerRole);
+        }
+
+        var userRole = Chandanala.ERP.Domain.Administration.Entities.UserRole.Create(user.Id, ownerRole.Id, isActive: true);
+        coreDb.UserRoles.Add(userRole);
+
+        var profile = Chandanala.ERP.Domain.Core.OrganizationProfile.Create(
+            ownerUserId: user.Id,
+            businessName: businessName,
+            businessType: businessType,
+            ownerFullName: ownerFullName,
+            mobileNumber: mobileNumber,
+            email: email,
+            addressLine1: addressLine1,
+            city: city,
+            state: state,
+            pincode: pincode,
+            createdAtUtc: DateTimeOffset.UtcNow,
+            drugLicenceNo20B: dl20B,
+            drugLicenceNo21B: dl21B,
+            drugLicenceValidTill: dlValidTill,
+            gstin: gstin,
+            panNumber: panNumber,
+            fssaiNumber: fssaiNumber,
+            registeredPharmacistName: pharmacistName,
+            pharmacistRegistrationNo: pharmacistRegNo);
+        coreDb.OrganizationProfiles.Add(profile);
+
+        await coreDb.SaveChangesAsync(httpContext.RequestAborted);
+
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new(ClaimTypes.Name, user.Username),
+            new(ClaimTypes.Role, "Owner")
+        };
+
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+        var principal = new ClaimsPrincipal(identity);
+        await httpContext.SignInAsync(
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            principal,
+            new AuthenticationProperties
+            {
+                IsPersistent = true,
+                ExpiresUtc = DateTimeOffset.UtcNow.Add(AuthPolicy.SessionDuration)
+            });
+
+        return Results.LocalRedirect("/");
+    }
+    catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg && AuthPolicy.IsUniqueViolationSqlState(pg.SqlState))
+    {
+        logger.LogWarning(
+            ex,
+            "Signup conflict due to unique constraint violation {ConstraintName} (TraceId: {TraceId}).",
+            pg.ConstraintName,
+            httpContext.TraceIdentifier);
+        return Results.LocalRedirect("/signup?signupError=duplicate");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Unexpected error during signup request (TraceId: {TraceId}).", httpContext.TraceIdentifier);
+        return Results.LocalRedirect("/signup?signupError=failed");
     }
 }).AllowAnonymous().RequireRateLimiting("auth-login");
 app.MapPost("/auth/logout", async (HttpContext httpContext, IAntiforgery antiforgery) =>
