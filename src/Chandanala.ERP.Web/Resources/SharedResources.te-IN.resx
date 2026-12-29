@@ -487,4 +487,38 @@
   <data name="ErpMerge_ColKey" xml:space="preserve"><value>కీ</value></data>
   <data name="ErpMerge_ColReason" xml:space="preserve"><value>కారణం</value></data>
   <data name="ErpMerge_ColSeverity" xml:space="preserve"><value>తీవ్రత</value></data>
+  <data name="OrgProf_NavTitle" xml:space="preserve"><value>సంస్థ ప్రొఫైల్</value></data>
+  <data name="OrgProf_Title" xml:space="preserve"><value>సెట్టింగులు · సంస్థ ప్రొఫైల్</value></data>
+  <data name="OrgProf_Subtitle" xml:space="preserve"><value>ఫార్మసీ / డిస్ట్రిబ్యూషన్ లైసెన్సింగ్, పన్ను, ఫార్మసిస్ట్ మరియు చిరునామా వివరాలను నిర్వహించండి</value></data>
+  <data name="OrgProf_Loading" xml:space="preserve"><value>సంస్థ ప్రొఫైల్ లోడ్ అవుతోంది...</value></data>
+  <data name="OrgProf_NotFound" xml:space="preserve"><value>సంస్థ ప్రొఫైల్ కనుగొనబడలేదు. /signup ద్వారా ఓనర్ ఖాతాను నమోదు చేయండి.</value></data>
+  <data name="OrgProf_Reload" xml:space="preserve"><value>మళ్లీ లోడ్ చేయండి</value></data>
+  <data name="OrgProf_Save" xml:space="preserve"><value>ప్రొఫైల్ సేవ్ చేయండి</value></data>
+  <data name="OrgProf_Saving" xml:space="preserve"><value>సేవ్ అవుతోంది...</value></data>
+  <data name="OrgProf_Saved" xml:space="preserve"><value>సంస్థ ప్రొఫైల్ విజయవంతంగా సేవ్ చేయబడింది.</value></data>
+  <data name="OrgProf_LoadError" xml:space="preserve"><value>సంస్థ ప్రొఫైల్ లోడ్ చేయలేకపోయాము.</value></data>
+  <data name="OrgProf_SaveError" xml:space="preserve"><value>సంస్థ ప్రొఫైల్ సేవ్ చేయలేకపోయాము. వివరాలను సరిచూసి మళ్లీ ప్రయత్నించండి.</value></data>
+  <data name="OrgProf_ConcurrencyConflict" xml:space="preserve"><value>ఈ ప్రొఫైల్ మరొక సెషన్‌లో నవీకరించబడింది. సేవ్ చేయడానికి ముందు మళ్లీ లోడ్ చేయండి.</value></data>
+  <data name="OrgProf_DuplicateGstin" xml:space="preserve"><value>ఆ GSTINతో మరొక సంస్థ ప్రొఫైల్ ఇప్పటికే నమోదై ఉంది.</value></data>
+  <data name="OrgProf_SectionBusiness" xml:space="preserve"><value>1. వ్యాపారం &amp; యజమాని వివరాలు</value></data>
+  <data name="OrgProf_SectionLicences" xml:space="preserve"><value>2. డ్రగ్ లైసెన్సులు &amp; పన్ను వివరాలు</value></data>
+  <data name="OrgProf_SectionPharmacist" xml:space="preserve"><value>3. నమోదిత ఫార్మసిస్ట్</value></data>
+  <data name="OrgProf_SectionAddress" xml:space="preserve"><value>4. స్టోర్ చిరునామా</value></data>
+  <data name="OrgProf_BusinessName" xml:space="preserve"><value>వ్యాపార పేరు</value></data>
+  <data name="OrgProf_BusinessType" xml:space="preserve"><value>వ్యాపార రకం</value></data>
+  <data name="OrgProf_OwnerName" xml:space="preserve"><value>యజమాని పేరు</value></data>
+  <data name="OrgProf_Mobile" xml:space="preserve"><value>మొబైల్ నంబర్</value></data>
+  <data name="OrgProf_Email" xml:space="preserve"><value>ఇమెయిల్</value></data>
+  <data name="OrgProf_Dl20B" xml:space="preserve"><value>డ్రగ్ లైసెన్స్ 20B (హోల్‌సేల్)</value></data>
+  <data name="OrgProf_Dl21B" xml:space="preserve"><value>డ్రగ్ లైసెన్స్ 21B (రిటైల్)</value></data>
+  <data name="OrgProf_DlValidTill" xml:space="preserve"><value>లైసెన్స్ చెల్లుబాటు తేదీ</value></data>
+  <data name="OrgProf_Gstin" xml:space="preserve"><value>GSTIN (15 అక్షరాలు)</value></data>
+  <data name="OrgProf_Pan" xml:space="preserve"><value>PAN (10 అక్షరాలు)</value></data>
+  <data name="OrgProf_Fssai" xml:space="preserve"><value>FSSAI నంబర్</value></data>
+  <data name="OrgProf_PharmacistName" xml:space="preserve"><value>నమోదిత ఫార్మసిస్ట్ పేరు</value></data>
+  <data name="OrgProf_PharmacistRegNo" xml:space="preserve"><value>ఫార్మసిస్ట్ రిజిస్ట్రేషన్ నంబర్</value></data>
+  <data name="OrgProf_Address" xml:space="preserve"><value>చిరునామా</value></data>
+  <data name="OrgProf_City" xml:space="preserve"><value>నగరం</value></data>
+  <data name="OrgProf_State" xml:space="preserve"><value>రాష్ట్రం</value></data>
+  <data name="OrgProf_Pincode" xml:space="preserve"><value>పిన్‌కోడ్</value></data>
 </root>

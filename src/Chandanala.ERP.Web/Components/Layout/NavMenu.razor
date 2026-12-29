@@ -194,6 +194,11 @@
 
         <AuthorizeView Policy="@AuthPolicy.ErpMergeAdminPolicy">
             <div class="nav-item px-3">
+                <NavLink class="nav-link" href="settings/organization-profile">
+                    <span class="bi bi-building-nav-menu" aria-hidden="true"></span> @L["OrgProf_NavTitle"]
+                </NavLink>
+            </div>
+            <div class="nav-item px-3">
                 <NavLink class="nav-link" href="settings/erp-merge">
                     <span class="bi bi-arrow-left-right-nav-menu" aria-hidden="true"></span> @L["ErpMerge_NavTitle"]
                 </NavLink>
