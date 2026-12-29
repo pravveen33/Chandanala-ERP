@@ -123,10 +123,21 @@ public sealed class LocalDocumentStorageService : IDocumentStorageService
         if (string.IsNullOrWhiteSpace(relativeStoragePath))
             throw new ArgumentException("Storage path is required.", nameof(relativeStoragePath));
 
-        if (Path.IsPathRooted(relativeStoragePath))
-            throw new InvalidOperationException("Absolute storage paths are not allowed.");
+        if (Path.IsPathRooted(relativeStoragePath) ||
+            relativeStoragePath.StartsWith('/') ||
+            relativeStoragePath.StartsWith('\\') ||
+            relativeStoragePath.Contains(':'))
+        {
+            throw new InvalidOperationException("Absolute or drive-qualified storage paths are not allowed.");
+        }
 
-        var combined = Path.GetFullPath(Path.Combine(_rootDirectory, relativeStoragePath));
+        var normalized = relativeStoragePath.Replace('\\', '/');
+        var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Any(s => s is ".." or "."))
+            throw new InvalidOperationException("Path traversal segments are not allowed in storage paths.");
+
+        var platformRelative = Path.Combine(segments);
+        var combined = Path.GetFullPath(Path.Combine(_rootDirectory, platformRelative));
         var rootWithSep = _rootDirectory.EndsWith(Path.DirectorySeparatorChar)
             ? _rootDirectory
             : _rootDirectory + Path.DirectorySeparatorChar;

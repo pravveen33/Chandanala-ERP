@@ -106,6 +106,8 @@ public sealed class LocalDocumentStorageServiceTests
 
     [Theory]
     [InlineData("../../etc/passwd")]
+    [InlineData("../../secret.pdf")]
+    [InlineData("/etc/passwd")]
     [InlineData("..\\..\\secret.pdf")]
     [InlineData("C:\\Windows\\System32\\cmd.exe")]
     public async Task OpenReadAsync_PathTraversal_ThrowsInvalidOperationException(string maliciousPath)
