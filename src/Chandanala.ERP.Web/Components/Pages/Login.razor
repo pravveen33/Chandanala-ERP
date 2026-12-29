@@ -126,8 +126,16 @@
                     <input id="su-dlvalid" name="drugLicenceValidTill" type="date" class="form-control form-control-sm" />
                 </div>
                 <div class="col-12 col-md-4">
-                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars, Optional)</label>
-                    <input id="su-gstin" name="gstin" class="form-control form-control-sm text-uppercase" maxlength="15" />
+                    <label for="su-has-gstin" class="form-label small mb-1">Do you have GSTIN?</label>
+                    <select id="su-has-gstin" name="hasGstin" class="form-select form-select-sm"
+                            onchange="var g=document.getElementById('su-gstin-wrap'),i=document.getElementById('su-gstin');if(this.value==='yes'){g.classList.remove('d-none');i.disabled=false;i.required=true;i.focus();}else{g.classList.add('d-none');i.value='';i.disabled=true;i.required=false;}">
+                        <option value="no" selected>No</option>
+                        <option value="yes">Yes</option>
+                    </select>
+                </div>
+                <div id="su-gstin-wrap" class="col-12 col-md-4 d-none">
+                    <label for="su-gstin" class="form-label small mb-1">GSTIN (15 chars) *</label>
+                    <input id="su-gstin" name="gstin" class="form-control form-control-sm text-uppercase" maxlength="15" minlength="15" placeholder="e.g., 27AABCU9603R1ZM" disabled />
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-pan" class="form-label small mb-1">PAN (10 chars, Optional)</label>
