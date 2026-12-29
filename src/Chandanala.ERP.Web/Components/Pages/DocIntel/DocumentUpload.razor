@@ -11,6 +11,7 @@
 @using Chandanala.ERP.Web
 
 @inject IDocumentIngestionService IngestionService
+@inject IDistributorManifestImporter ManifestImporter
 @inject IModuleToggleService ModuleToggleService
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IStringLocalizer<SharedResources> L
@@ -125,6 +126,58 @@ else
             }
         </div>
     </div>
+
+    <div class="card shadow-sm mt-3" style="background-color: var(--surface-card, #FFFFFF);">
+        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+            <strong class="small">Distributor CSV Manifest Import (Zero-Token Draft Proposal)</strong>
+            <span class="badge bg-info text-dark">CSV Only · No Auto-Post</span>
+        </div>
+        <div class="card-body">
+            @if (!string.IsNullOrWhiteSpace(manifestError))
+            {
+                <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
+                    @manifestError
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="() => manifestError = null"></button>
+                </div>
+            }
+            @if (lastManifestResult is { } mr)
+            {
+                <div class="alert @(mr.IsDuplicate ? "alert-warning" : "alert-success") alert-dismissible fade show py-2 small" role="alert">
+                    @if (mr.IsDuplicate)
+                    {
+                        <strong>Duplicate manifest detected:</strong>
+                        <span> <code>@mr.DocumentCode</code> (@mr.BusinessDuplicateKey)</span>
+                    }
+                    else
+                    {
+                        <strong>Draft proposal created:</strong>
+                        <span> <code>@mr.DocumentCode</code> — @mr.ValidLineCount valid line(s), @mr.WarningCount warning(s).</span>
+                    }
+                    <a href="/docintel/proposals" class="alert-link ms-2">@L["DocUp_ViewQueue"]</a>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="() => lastManifestResult = null"></button>
+                </div>
+            }
+
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Supplier Code *</label>
+                    <input type="text" class="form-control form-control-sm" @bind="manifestSupplierCode" maxlength="60" placeholder="e.g., SUP-001" disabled="@isImportingManifest" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Invoice Number *</label>
+                    <input type="text" class="form-control form-control-sm" @bind="manifestInvoiceNo" maxlength="80" placeholder="e.g., PINV-0001-2026/27" disabled="@isImportingManifest" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Invoice Date *</label>
+                    <input type="date" class="form-control form-control-sm" @bind="manifestInvoiceDate" disabled="@isImportingManifest" />
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Manifest CSV *</label>
+                    <InputFile class="form-control form-control-sm" accept=".csv" disabled="@isImportingManifest" OnChange="HandleManifestCsvAsync" />
+                </div>
+            </div>
+        </div>
+    </div>
 }
 
 @code {
@@ -141,6 +194,12 @@ else
     private string? remarks;
     private string? errorMessage;
     private DocumentIngestionResult? lastResult;
+    private bool isImportingManifest;
+    private string manifestSupplierCode = string.Empty;
+    private string manifestInvoiceNo = string.Empty;
+    private DateOnly manifestInvoiceDate = DateOnly.FromDateTime(DateTime.UtcNow);
+    private string? manifestError;
+    private DistributorManifestImportResult? lastManifestResult;
 
     protected override async Task OnInitializedAsync()
     {
@@ -222,5 +281,54 @@ else
             ".tif" or ".tiff" => "image/tiff",
             _ => "application/octet-stream"
         };
+    }
+
+    private async Task HandleManifestCsvAsync(InputFileChangeEventArgs e)
+    {
+        manifestError = null;
+        lastManifestResult = null;
+
+        if (string.IsNullOrWhiteSpace(manifestSupplierCode) || string.IsNullOrWhiteSpace(manifestInvoiceNo))
+        {
+            manifestError = "Supplier Code and Invoice Number are required before importing a CSV manifest.";
+            return;
+        }
+
+        var file = e.File;
+        if (!file.Name.EndsWith(".csv", StringComparison.OrdinalIgnoreCase))
+        {
+            manifestError = "Only .csv distributor manifest files are supported.";
+            return;
+        }
+
+        isImportingManifest = true;
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var uploadedBy = authState.User.Identity?.Name ?? "authenticated-user";
+            await using var stream = file.OpenReadStream(DistributorManifestImporter.MaxCsvBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+
+            lastManifestResult = await ManifestImporter.ImportCsvAsync(new DistributorManifestImportRequest(
+                CsvBytes: memory.ToArray(),
+                OriginalFileName: Path.GetFileName(file.Name),
+                SupplierCode: manifestSupplierCode,
+                InvoiceNumber: manifestInvoiceNo,
+                InvoiceDate: manifestInvoiceDate,
+                UploadedBy: uploadedBy));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or FormatException)
+        {
+            manifestError = ex.Message;
+        }
+        catch
+        {
+            manifestError = "Unable to import CSV manifest right now. Please verify the file and try again.";
+        }
+        finally
+        {
+            isImportingManifest = false;
+        }
     }
 }
