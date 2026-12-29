@@ -403,7 +403,7 @@ public static class RaintechStagingReconciler
         return reader.ReadToEnd();
     }
 
-    private static string[] SplitCsvLine(string line)
+    internal static string[] SplitCsvLine(string line)
     {
         var fields = new List<string>();
         var current = new System.Text.StringBuilder();

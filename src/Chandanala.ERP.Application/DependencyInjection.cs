@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<ISalesStatementQueryService, SalesStatementQueryService>();
         services.AddScoped<IReturnOrchestrationService, ReturnOrchestrationService>();
         services.AddScoped<IDocumentIngestionService, DocumentIngestionService>();
+        services.AddScoped<IDistributorManifestImporter, DistributorManifestImporter>();
         services.AddScoped<IDocumentProposalHandoffService, DocumentProposalHandoffService>();
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();
