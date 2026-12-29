@@ -181,9 +181,12 @@ public static class RaintechStagingReconciler
         }
 
         int missingProductNames = 0;
-        decimal totalCgst = 0m;
-        decimal totalSgst = 0m;
-        decimal totalIgst = 0m;
+        decimal purchaseHeaderCgst = 0m, purchaseHeaderSgst = 0m, purchaseHeaderIgst = 0m;
+        decimal purchaseDetailCgst = 0m, purchaseDetailSgst = 0m, purchaseDetailIgst = 0m;
+        bool hasPurchaseHeaderTax = false;
+        decimal salesHeaderCgst = 0m, salesHeaderSgst = 0m, salesHeaderIgst = 0m;
+        decimal salesDetailCgst = 0m, salesDetailSgst = 0m, salesDetailIgst = 0m;
+        bool hasSalesHeaderTax = false;
         decimal totalGrand = 0m;
         decimal stockIn = 0m;
         decimal stockOut = 0m;
@@ -195,9 +198,13 @@ public static class RaintechStagingReconciler
         {
             var map = RaintechHeaderNormalizer.NormalizeHeaders("Purchases.csv", headers);
             AddDistinct(supplierIds, GetMappedValue(row, map, "SupplierID", "SupplierId"));
-            totalCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt"));
-            totalSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt"));
-            totalIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt"));
+            if (HasAnyColumn(row, "CGSTAmt", "CGST", "SGSTAmt", "SGST", "IGSTAmt", "IGST"))
+            {
+                hasPurchaseHeaderTax = true;
+                purchaseHeaderCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt", "CGST"));
+                purchaseHeaderSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt", "SGST"));
+                purchaseHeaderIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt", "IGST"));
+            }
             totalGrand += ParseDecimal(GetMappedValue(row, map, "GrandTotal"));
         });
 
@@ -211,6 +218,9 @@ public static class RaintechStagingReconciler
                 missingProductNames++;
             }
 
+            purchaseDetailCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt", "CGST"));
+            purchaseDetailSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt", "SGST"));
+            purchaseDetailIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt", "IGST"));
             purchaseQty += ParseDecimal(GetMappedValue(row, map, "Qty", "Quantity"));
             purchaseQty += ParseDecimal(GetMappedValue(row, map, "FreeQty"));
         });
@@ -219,9 +229,13 @@ public static class RaintechStagingReconciler
         {
             var map = RaintechHeaderNormalizer.NormalizeHeaders("Sales.csv", headers);
             AddDistinct(customerIds, GetMappedValue(row, map, "Customer_ID", "CustomerID", "CustomerId"));
-            totalCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt"));
-            totalSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt"));
-            totalIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt"));
+            if (HasAnyColumn(row, "CGSTAmt", "CGST", "SGSTAmt", "SGST", "IGSTAmt", "IGST"))
+            {
+                hasSalesHeaderTax = true;
+                salesHeaderCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt", "CGST"));
+                salesHeaderSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt", "SGST"));
+                salesHeaderIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt", "IGST"));
+            }
             totalGrand += ParseDecimal(GetMappedValue(row, map, "GrandTotal"));
         });
 
@@ -229,9 +243,20 @@ public static class RaintechStagingReconciler
         {
             var map = RaintechHeaderNormalizer.NormalizeHeaders("Sales_Details.csv", headers);
             AddDistinct(productIds, GetMappedValue(row, map, "ProductID", "ProductId"));
+            salesDetailCgst += ParseDecimal(GetMappedValue(row, map, "CGSTAmt", "CGST"));
+            salesDetailSgst += ParseDecimal(GetMappedValue(row, map, "SGSTAmt", "SGST"));
+            salesDetailIgst += ParseDecimal(GetMappedValue(row, map, "IGSTAmt", "IGST"));
             salesQty += ParseDecimal(GetMappedValue(row, map, "Qty", "Quantity"));
             salesQty += ParseDecimal(GetMappedValue(row, map, "FreeQty"));
         });
+
+        // Prefer header GST when header CSV has tax columns; otherwise fall back to detail GST (no double-counting)
+        decimal totalCgst = (hasPurchaseHeaderTax ? purchaseHeaderCgst : purchaseDetailCgst)
+                          + (hasSalesHeaderTax ? salesHeaderCgst : salesDetailCgst);
+        decimal totalSgst = (hasPurchaseHeaderTax ? purchaseHeaderSgst : purchaseDetailSgst)
+                          + (hasSalesHeaderTax ? salesHeaderSgst : salesDetailSgst);
+        decimal totalIgst = (hasPurchaseHeaderTax ? purchaseHeaderIgst : purchaseDetailIgst)
+                          + (hasSalesHeaderTax ? salesHeaderIgst : salesDetailIgst);
 
         ParseCsvIfExists(directoryPath, "Stock_Movements.csv", rowCounts, (headers, row) =>
         {
@@ -375,8 +400,64 @@ public static class RaintechStagingReconciler
         return reader.ReadToEnd();
     }
 
-    private static string[] SplitCsvLine(string line) =>
-        line.Split(',').Select(c => c.Trim().Trim('"')).ToArray();
+    private static string[] SplitCsvLine(string line)
+    {
+        var fields = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var inQuotes = false;
+
+        for (var i = 0; i < line.Length; i++)
+        {
+            var ch = line[i];
+
+            if (inQuotes)
+            {
+                if (ch == '"')
+                {
+                    if (i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        current.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = false;
+                    }
+                }
+                else
+                {
+                    current.Append(ch);
+                }
+            }
+            else if (ch == '"')
+            {
+                inQuotes = true;
+            }
+            else if (ch == ',')
+            {
+                fields.Add(current.ToString().Trim());
+                current.Clear();
+            }
+            else
+            {
+                current.Append(ch);
+            }
+        }
+
+        fields.Add(current.ToString().Trim());
+        return fields.ToArray();
+    }
+
+    private static bool HasAnyColumn(IReadOnlyDictionary<string, string> row, params string[] columnNames)
+    {
+        foreach (var col in columnNames)
+        {
+            if (row.ContainsKey(col))
+                return true;
+        }
+
+        return false;
+    }
 
     private static string? GetMappedValue(
         IReadOnlyDictionary<string, string> row,
