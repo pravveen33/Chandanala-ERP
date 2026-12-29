@@ -387,6 +387,17 @@ app.MapPost("/auth/signup", async (
             return Results.LocalRedirect("/signup?signupError=validation");
         }
 
+        if (!AuthPolicy.IsValidAddressLine1(addressLine1))
+        {
+            return Results.LocalRedirect("/signup?signupError=validation");
+        }
+
+        if (!AuthPolicy.TryNormalizeIndianState(state, out var canonicalState) || canonicalState is null)
+        {
+            return Results.LocalRedirect("/signup?signupError=validation");
+        }
+        state = canonicalState;
+
         if (!Enum.TryParse<Chandanala.ERP.Domain.Core.PharmacyBusinessType>(businessTypeRaw, ignoreCase: true, out var businessType))
         {
             return Results.LocalRedirect("/signup?signupError=validation");
