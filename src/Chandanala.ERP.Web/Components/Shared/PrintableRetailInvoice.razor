@@ -1,0 +1,201 @@
+@using Chandanala.ERP.Domain.Core
+
+@if (Invoice is not null)
+{
+    <style>
+        @((MarkupString)PrintableInvoiceHelpers.BuildPageSizeRule(PrintConfig))
+    </style>
+
+    <div class="a5-invoice" style="font-size: @PrintableInvoiceHelpers.ResolveFontScalePx(PrintConfig?.FontScale);">
+        @if (Invoice.IsDuplicateReprint)
+        {
+            <div class="a5-watermark" aria-hidden="true">
+                @(string.IsNullOrWhiteSpace(PrintConfig?.DuplicateWatermarkText) ? "DUPLICATE" : PrintConfig!.DuplicateWatermarkText)
+            </div>
+        }
+
+        <div class="a5-header">
+            <div class="a5-header-left">
+                @if (PrintConfig?.ShowLogo ?? true)
+                {
+                    <div class="a5-brand-mark" aria-hidden="true">Rx</div>
+                }
+                <div>
+                    <div class="a5-store-name">@(OrgProfile?.BusinessName ?? "CHANDANALA PHARMACY")</div>
+                    <div class="a5-muted">
+                        @if (OrgProfile is not null)
+                        {
+                            <span>@OrgProfile.AddressLine1, @OrgProfile.City, @OrgProfile.State - @OrgProfile.Pincode</span>
+                        }
+                        else
+                        {
+                            <span>Retail Tax Invoice / Cash Memo</span>
+                        }
+                    </div>
+                    <div class="a5-muted">
+                        @if (!string.IsNullOrWhiteSpace(OrgProfile?.DrugLicenceNo21B))
+                        {
+                            <span><strong>DL 21B:</strong> @OrgProfile!.DrugLicenceNo21B &nbsp;</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(OrgProfile?.DrugLicenceNo20B))
+                        {
+                            <span><strong>DL 20B:</strong> @OrgProfile!.DrugLicenceNo20B &nbsp;</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(OrgProfile?.Gstin))
+                        {
+                            <span><strong>GSTIN:</strong> @OrgProfile!.Gstin &nbsp;</span>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(OrgProfile?.MobileNumber))
+                        {
+                            <span><strong>Ph:</strong> @OrgProfile!.MobileNumber</span>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="a5-header-right">
+                <div class="a5-doc-title">TAX INVOICE</div>
+                <div><strong>Bill #:</strong> @Invoice.InvoiceNumber</div>
+                <div><strong>Date:</strong> @Invoice.DateDisplay</div>
+                <div><strong>Mode:</strong> @Invoice.PaymentMode</div>
+            </div>
+        </div>
+
+        @if (Invoice.IsCancelled)
+        {
+            <div class="a5-cancelled">CANCELLED INVOICE</div>
+        }
+
+        @if (HasPatientOrCustomerBlock)
+        {
+            <div class="a5-party-box">
+                <div>
+                    @if (!string.IsNullOrWhiteSpace(Invoice.PatientName ?? Invoice.CustomerName))
+                    {
+                        <span><strong>Patient / Customer:</strong> @(Invoice.PatientName ?? Invoice.CustomerName)</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Invoice.CustomerPhone))
+                    {
+                        <span class="ms-3"><strong>Phone:</strong> @Invoice.CustomerPhone</span>
+                    }
+                </div>
+                <div>
+                    @if (!string.IsNullOrWhiteSpace(Invoice.DoctorName))
+                    {
+                        <span><strong>Dr.:</strong> @Invoice.DoctorName</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Invoice.Uhid))
+                    {
+                        <span class="ms-3"><strong>UHID:</strong> @Invoice.Uhid</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Invoice.OpdNumber))
+                    {
+                        <span class="ms-3"><strong>OPD #:</strong> @Invoice.OpdNumber</span>
+                    }
+                </div>
+            </div>
+        }
+
+        <table class="a5-table">
+            <thead>
+                <tr>
+                    <th class="col-med">Medicine</th>
+                    <th class="col-hsn">HSN</th>
+                    <th class="col-sch">SCH</th>
+                    <th class="col-batch">Batch</th>
+                    <th class="col-exp">Expiry</th>
+                    <th class="col-num">Qty</th>
+                    <th class="col-num">MRP</th>
+                    <th class="col-num">Rate</th>
+                    <th class="col-num">GST %</th>
+                    <th class="col-num">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Invoice.Items)
+                {
+                    <tr>
+                        <td class="col-med">@item.MedicineName</td>
+                        <td class="col-hsn">@(string.IsNullOrWhiteSpace(item.HsnCode) ? "-" : item.HsnCode)</td>
+                        <td class="col-sch">@(string.IsNullOrWhiteSpace(item.ScheduleCode) ? "-" : item.ScheduleCode)</td>
+                        <td class="col-batch">@item.BatchNumber</td>
+                        <td class="col-exp">@item.ExpiryDisplay</td>
+                        <td class="col-num">@item.QuantityDisplay</td>
+                        <td class="col-num">₹@item.Mrp.ToString("N2")</td>
+                        <td class="col-num">₹@item.Rate.ToString("N2")</td>
+                        <td class="col-num">@item.GstPercent.ToString("N1")%</td>
+                        <td class="col-num">₹@item.LineTotal.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="a5-summary-row">
+            <div class="a5-gst-box">
+                @if (PrintConfig?.ShowGstDetails ?? true)
+                {
+                    <div class="a5-box-title">GST Summary (Inclusive in MRP)</div>
+                    <div class="a5-kv"><span>Taxable Value</span><span>₹@Invoice.Subtotal.ToString("N2")</span></div>
+                    <div class="a5-kv"><span>CGST (50%)</span><span>₹@CgstAmount.ToString("N2")</span></div>
+                    <div class="a5-kv"><span>SGST (50%)</span><span>₹@SgstAmount.ToString("N2")</span></div>
+                    <div class="a5-kv a5-kv-bold"><span>Total GST</span><span>₹@Invoice.GstAmount.ToString("N2")</span></div>
+                }
+            </div>
+
+            <div class="a5-totals-box">
+                <div class="a5-kv"><span>Net Amt</span><span>₹@Invoice.GrandTotal.ToString("N2")</span></div>
+                <div class="a5-kv"><span>Conc Amt</span><span>-₹@Invoice.DiscountAmount.ToString("N2")</span></div>
+                <div class="a5-kv"><span>Paid Amt</span><span>₹@Invoice.PaidAmount.ToString("N2")</span></div>
+                <div class="a5-kv a5-kv-bold"><span>Due Amt</span><span>₹@Invoice.DueAmount.ToString("N2")</span></div>
+            </div>
+        </div>
+
+        <div class="a5-sign-row">
+            <div class="a5-sign-line">Checked By: ________________________</div>
+            <div class="a5-sign-line">Verified By: ________________________</div>
+        </div>
+
+        <div class="a5-footer">
+            <div class="a5-legal">
+                <div>1. Original bill is mandatory for returns/exchanges within permitted window.</div>
+                <div>2. Cold-chain / freezer items and opened strips are non-returnable.</div>
+                <div>3. All statutory taxes are inclusive in MRP. Subject to local jurisdiction.</div>
+            </div>
+            @if (PrintConfig?.ShowBarcodeQr ?? false)
+            {
+                <div class="a5-barcode">
+                    @((MarkupString)PrintableInvoiceHelpers.BuildInlineBarcodeSvg(Invoice.InvoiceNumber))
+                    <div class="a5-barcode-label">@Invoice.InvoiceNumber</div>
+                </div>
+            }
+        </div>
+
+        <div class="a5-audit-footer">
+            <span><strong>Billed By:</strong> @Invoice.BilledBy (@Invoice.BilledAtDisplay)</span>
+            <span><strong>Printed By:</strong> @Invoice.PrintedBy (@Invoice.PrintedAtDisplay)</span>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public PrintableInvoiceData? Invoice { get; set; }
+
+    [Parameter]
+    public PrintConfiguration? PrintConfig { get; set; }
+
+    [Parameter]
+    public OrganizationProfile? OrgProfile { get; set; }
+
+    private decimal CgstAmount => Math.Round(Invoice?.GstAmount / 2m ?? 0m, 2, MidpointRounding.AwayFromZero);
+
+    private decimal SgstAmount => (Invoice?.GstAmount ?? 0m) - CgstAmount;
+
+    private bool HasPatientOrCustomerBlock =>
+        Invoice is not null &&
+        (!string.IsNullOrWhiteSpace(Invoice.CustomerName) ||
+         !string.IsNullOrWhiteSpace(Invoice.CustomerPhone) ||
+         !string.IsNullOrWhiteSpace(Invoice.PatientName) ||
+         !string.IsNullOrWhiteSpace(Invoice.DoctorName) ||
+         !string.IsNullOrWhiteSpace(Invoice.Uhid) ||
+         !string.IsNullOrWhiteSpace(Invoice.OpdNumber));
+}

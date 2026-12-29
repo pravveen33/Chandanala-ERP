@@ -1,0 +1,210 @@
+.a5-invoice {
+    position: relative;
+    color: #111827;
+    background: #FFFFFF;
+    padding: 6px 8px;
+    line-height: 1.25;
+}
+
+.a5-watermark {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.2rem;
+    font-weight: 800;
+    letter-spacing: 0.2em;
+    color: rgba(185, 28, 28, 0.14);
+    transform: rotate(-22deg);
+    pointer-events: none;
+    user-select: none;
+    z-index: 0;
+}
+
+.a5-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1.5px solid #233F8C;
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+}
+
+.a5-header-left {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+}
+
+.a5-brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    background: #233F8C;
+    color: #FFFFFF;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.a5-store-name {
+    font-size: 1.2em;
+    font-weight: 800;
+    color: #233F8C;
+}
+
+.a5-muted {
+    color: #475569;
+    font-size: 0.9em;
+}
+
+.a5-header-right {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.a5-doc-title {
+    font-weight: 800;
+    color: #24B24B;
+    letter-spacing: 0.06em;
+}
+
+.a5-cancelled {
+    border: 1px solid #B91C1C;
+    color: #B91C1C;
+    background: #FEF2F2;
+    font-weight: 700;
+    text-align: center;
+    padding: 2px 6px;
+    margin-bottom: 5px;
+}
+
+.a5-party-box {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    background: #F4F6F9;
+    border: 1px solid #D6DCE5;
+    border-radius: 4px;
+    padding: 3px 6px;
+    margin-bottom: 5px;
+}
+
+.a5-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-bottom: 6px;
+}
+
+.a5-table th,
+.a5-table td {
+    border: 1px solid #CBD5E1;
+    padding: 2px 4px;
+    vertical-align: top;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+}
+
+.a5-table thead th {
+    background: #F4F6F9;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.col-med { width: 28%; }
+.col-hsn { width: 10%; }
+.col-sch { width: 6%; text-align: center; }
+.col-batch { width: 11%; }
+.col-exp { width: 9%; }
+.col-num { width: 7.2%; text-align: right; white-space: nowrap; }
+
+.a5-summary-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.a5-gst-box,
+.a5-totals-box {
+    border: 1px solid #CBD5E1;
+    border-radius: 4px;
+    padding: 4px 6px;
+}
+
+.a5-gst-box { width: 52%; }
+.a5-totals-box { width: 42%; }
+
+.a5-box-title {
+    font-weight: 700;
+    border-bottom: 1px solid #E2E8F0;
+    margin-bottom: 2px;
+}
+
+.a5-kv {
+    display: flex;
+    justify-content: space-between;
+}
+
+.a5-kv-bold {
+    font-weight: 800;
+    border-top: 1px solid #94A3B8;
+    margin-top: 2px;
+    padding-top: 2px;
+}
+
+.a5-sign-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 10px 0 6px;
+    font-weight: 600;
+}
+
+.a5-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    border-top: 1px solid #CBD5E1;
+    padding-top: 4px;
+}
+
+.a5-legal {
+    font-size: 0.85em;
+    color: #475569;
+}
+
+.a5-barcode {
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.a5-barcode-label {
+    font-size: 0.8em;
+    font-family: monospace;
+}
+
+.a5-audit-footer {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.82em;
+    color: #475569;
+    margin-top: 4px;
+    border-top: 1px dashed #CBD5E1;
+    padding-top: 3px;
+}
+
+@media print {
+    .a5-invoice {
+        padding: 0;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}
