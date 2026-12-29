@@ -1,0 +1,226 @@
+@page "/docintel/upload"
+@rendermode InteractiveServer
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.Extensions.Localization
+@using Chandanala.ERP.Application.Core.ModuleToggles
+@using Chandanala.ERP.Application.DocIntel.Services
+@using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Domain.DocIntel.Enums
+@using Chandanala.ERP.Web
+
+@inject IDocumentIngestionService IngestionService
+@inject IModuleToggleService ModuleToggleService
+@inject AuthenticationStateProvider AuthStateProvider
+@inject IStringLocalizer<SharedResources> L
+
+<PageTitle>@L["DocUp_Title"]</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-0" style="color: var(--color-brand-primary, #0B4F6C);">@L["DocUp_Title"]</h3>
+        <div class="text-muted small">@L["DocUp_Subtitle"]</div>
+    </div>
+    <a href="/docintel/proposals" class="btn btn-sm btn-outline-primary">@L["DocUp_ViewQueue"]</a>
+</div>
+
+<div class="alert alert-info py-2 small mb-3" role="note">
+    @L["DocUp_ReviewNote"]
+</div>
+
+@if (isLoading)
+{
+    <div class="text-muted py-4">@L["DocUp_Loading"]</div>
+}
+else if (isModuleDisabled)
+{
+    <div class="alert alert-warning" role="alert">
+        <strong>@L["DocUp_ModuleDisabledTitle"]</strong> @L["DocUp_ModuleDisabledBody"]
+    </div>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show py-2 small" role="alert">
+            @errorMessage
+            <button type="button" class="btn-close" aria-label="Close" @onclick="() => errorMessage = null"></button>
+        </div>
+    }
+
+    @if (lastResult is { } res)
+    {
+        <div class="alert @(res.IsDuplicate ? "alert-warning" : "alert-success") alert-dismissible fade show py-2 small" role="alert">
+            @if (res.IsDuplicate)
+            {
+                <strong>@L["DocUp_DuplicateFound"]</strong>
+                <span> <code>@res.DocumentCode</code> (@res.Sha256Hash[..12]…)</span>
+            }
+            else
+            {
+                <strong>@L["DocUp_UploadSuccess"]</strong>
+                <span> <code>@res.DocumentCode</code></span>
+            }
+            <a href="/docintel/proposals" class="alert-link ms-2">@L["DocUp_ViewQueue"]</a>
+            <button type="button" class="btn-close" aria-label="Close" @onclick="() => lastResult = null"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm" style="background-color: var(--surface-card, #FFFFFF);">
+        <div class="card-body">
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-5">
+                    <label class="form-label small fw-semibold mb-1">@L["DocUp_DocTypeLabel"]</label>
+                    <select class="form-select form-select-sm" @bind="selectedDocumentType" disabled="@isUploading">
+                        <option value="@DocumentType.PurchaseInvoice">Purchase Invoice</option>
+                        <option value="@DocumentType.ExpenseBill">Expense Receipt / Bill</option>
+                        <option value="@DocumentType.PaymentReceipt">Payment Receipt / Voucher</option>
+                        <option value="@DocumentType.GstInvoice">GST Invoice</option>
+                        <option value="@DocumentType.PrintedPrescription">Printed Prescription</option>
+                        <option value="@DocumentType.HandwrittenPrescription">Handwritten Prescription</option>
+                        <option value="@DocumentType.RentReceipt">Rent Receipt</option>
+                        <option value="@DocumentType.ElectricityBill">Electricity Bill</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-7">
+                    <label class="form-label small fw-semibold mb-1">@L["DocUp_RemarksLabel"]</label>
+                    <input type="text" class="form-control form-control-sm" maxlength="300" @bind="remarks" disabled="@isUploading" placeholder="@L["DocUp_RemarksPlaceholder"]" />
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-6">
+                    <div class="border rounded p-3 h-100 text-center">
+                        <h6 class="fw-semibold mb-1">@L["DocUp_ScanHeading"]</h6>
+                        <p class="small text-muted mb-2">@L["DocUp_ScanHelp"]</p>
+                        <label class="btn btn-sm btn-primary @(isUploading ? "disabled" : "")">
+                            @L["DocUp_ScanButton"]
+                            <InputFile class="d-none"
+                                       accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff"
+                                       disabled="@isUploading"
+                                       OnChange='e => HandleFileUploadAsync(e, "ScannerOrFile")' />
+                        </label>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6">
+                    <div class="border rounded p-3 h-100 text-center">
+                        <h6 class="fw-semibold mb-1">@L["DocUp_CameraHeading"]</h6>
+                        <p class="small text-muted mb-2">@L["DocUp_CameraHelp"]</p>
+                        <label class="btn btn-sm btn-outline-primary @(isUploading ? "disabled" : "")">
+                            @L["DocUp_CameraButton"]
+                            <InputFile class="d-none"
+                                       accept="image/*"
+                                       capture="environment"
+                                       disabled="@isUploading"
+                                       OnChange='e => HandleFileUploadAsync(e, "Camera")' />
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            @if (isUploading)
+            {
+                <div class="text-muted small mt-3">@L["DocUp_Uploading"]</div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private const long MaxUploadBytes = 15L * 1024 * 1024;
+    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"
+    };
+
+    private bool isLoading = true;
+    private bool isModuleDisabled;
+    private bool isUploading;
+    private DocumentType selectedDocumentType = DocumentType.PurchaseInvoice;
+    private string? remarks;
+    private string? errorMessage;
+    private DocumentIngestionResult? lastResult;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var aiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+        var docIntelEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
+        isModuleDisabled = !(aiEnabled && docIntelEnabled);
+        isLoading = false;
+    }
+
+    private async Task HandleFileUploadAsync(InputFileChangeEventArgs e, string sourceChannel)
+    {
+        errorMessage = null;
+        lastResult = null;
+
+        var file = e.File;
+        var ext = Path.GetExtension(file.Name);
+        if (string.IsNullOrEmpty(ext) || !AllowedExtensions.Contains(ext))
+        {
+            errorMessage = L["DocUp_InvalidType"];
+            return;
+        }
+
+        if (file.Size <= 0 || file.Size > MaxUploadBytes)
+        {
+            errorMessage = L["DocUp_InvalidSize"];
+            return;
+        }
+
+        isUploading = true;
+        try
+        {
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var uploadedBy = authState.User.Identity?.Name ?? "authenticated-user";
+            var contentType = ResolveContentType(file.ContentType, ext);
+
+            await using var stream = file.OpenReadStream(MaxUploadBytes);
+            lastResult = await IngestionService.IngestAsync(new DocumentIngestionRequest(
+                Content: stream,
+                OriginalFileName: Path.GetFileName(file.Name),
+                ContentType: contentType,
+                DocumentType: selectedDocumentType,
+                UploadedBy: uploadedBy,
+                SourceChannel: sourceChannel,
+                Remarks: remarks));
+
+            if (!lastResult.IsDuplicate)
+            {
+                remarks = null;
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            errorMessage = ex.Message;
+        }
+        catch
+        {
+            errorMessage = L["DocUp_UploadError"];
+        }
+        finally
+        {
+            isUploading = false;
+        }
+    }
+
+    private static string ResolveContentType(string? browserType, string extension)
+    {
+        if (!string.IsNullOrWhiteSpace(browserType) &&
+            DocumentIngestionService.AllowedContentTypes.Contains(browserType.Split(';', 2)[0].Trim()))
+        {
+            return browserType.Split(';', 2)[0].Trim();
+        }
+
+        return extension.ToLowerInvariant() switch
+        {
+            ".pdf" => "application/pdf",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            ".tif" or ".tiff" => "image/tiff",
+            _ => "application/octet-stream"
+        };
+    }
+}

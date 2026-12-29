@@ -521,4 +521,27 @@
   <data name="OrgProf_City" xml:space="preserve"><value>शहर</value></data>
   <data name="OrgProf_State" xml:space="preserve"><value>राज्य</value></data>
   <data name="OrgProf_Pincode" xml:space="preserve"><value>पिनकोड</value></data>
+  <data name="DocUp_NavTitle" xml:space="preserve"><value>स्कैन / फोटो अपलोड</value></data>
+  <data name="DocUp_Title" xml:space="preserve"><value>DocIntel · स्कैन, फोटो या PDF अपलोड</value></data>
+  <data name="DocUp_Subtitle" xml:space="preserve"><value>प्रिंटर स्कैनर या मोबाइल कैमरे से चालान, रसीद, वाउचर और प्रिस्क्रिप्शन अपलोड करें</value></data>
+  <data name="DocUp_ReviewNote" xml:space="preserve"><value>केवल स्टेजिंग — मैनुअल समीक्षा के बिना स्टॉक, बिलिंग या लेजर में ऑटो-पोस्ट नहीं होगा।</value></data>
+  <data name="DocUp_ViewQueue" xml:space="preserve"><value>प्रस्ताव समीक्षा सूची खोलें</value></data>
+  <data name="DocUp_Loading" xml:space="preserve"><value>मॉड्यूल स्थिति जाँची जा रही है...</value></data>
+  <data name="DocUp_ModuleDisabledTitle" xml:space="preserve"><value>मॉड्यूल बंद है:</value></data>
+  <data name="DocUp_ModuleDisabledBody" xml:space="preserve"><value>दस्तावेज़ अपलोड के लिए D9_OptionalAI और DocIntel दोनों चालू होने चाहिए।</value></data>
+  <data name="DocUp_DocTypeLabel" xml:space="preserve"><value>दस्तावेज़ प्रकार</value></data>
+  <data name="DocUp_RemarksLabel" xml:space="preserve"><value>टिप्पणी (वैकल्पिक)</value></data>
+  <data name="DocUp_RemarksPlaceholder" xml:space="preserve"><value>उदा., सप्लायर बिल बैच या वाउचर नोट</value></data>
+  <data name="DocUp_ScanHeading" xml:space="preserve"><value>प्रिंटर स्कैनर / फ़ाइल अपलोड</value></data>
+  <data name="DocUp_ScanHelp" xml:space="preserve"><value>PDF, JPG, PNG, WEBP, या TIFF (अधिकतम 15 MB)</value></data>
+  <data name="DocUp_ScanButton" xml:space="preserve"><value>स्कैन / PDF अपलोड करें</value></data>
+  <data name="DocUp_CameraHeading" xml:space="preserve"><value>मोबाइल / टैबलेट कैमरा</value></data>
+  <data name="DocUp_CameraHelp" xml:space="preserve"><value>रसीद, वाउचर या प्रिस्क्रिप्शन की फोटो सीधे खींचें</value></data>
+  <data name="DocUp_CameraButton" xml:space="preserve"><value>फोटो लें (कैमरा)</value></data>
+  <data name="DocUp_Uploading" xml:space="preserve"><value>अपलोड और SHA-256 डुप्लीकेट जाँच जारी...</value></data>
+  <data name="DocUp_UploadSuccess" xml:space="preserve"><value>दस्तावेज़ सफलतापूर्वक अपलोड किया गया:</value></data>
+  <data name="DocUp_DuplicateFound" xml:space="preserve"><value>डुप्लीकेट दस्तावेज़ मिला (SHA-256 मिलान)। मौजूदा कोड:</value></data>
+  <data name="DocUp_InvalidType" xml:space="preserve"><value>असमर्थित फ़ाइल प्रकार। अनुमति: .pdf, .jpg, .jpeg, .png, .webp, .tif, .tiff।</value></data>
+  <data name="DocUp_InvalidSize" xml:space="preserve"><value>फ़ाइल का आकार 1 बाइट से 15 MB के बीच होना चाहिए।</value></data>
+  <data name="DocUp_UploadError" xml:space="preserve"><value>अभी दस्तावेज़ अपलोड नहीं हो सका। कृपया पुनः प्रयास करें।</value></data>
 </root>
