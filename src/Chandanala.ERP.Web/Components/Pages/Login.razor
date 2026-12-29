@@ -149,9 +149,13 @@
                     <label for="su-pharmReg" class="form-label small mb-1">Pharmacist Registration No.</label>
                     <input id="su-pharmReg" name="pharmacistRegistrationNo" class="form-control form-control-sm" maxlength="80" />
                 </div>
-                <div class="col-12">
-                    <label for="su-address" class="form-label small mb-1">Address *</label>
-                    <input id="su-address" name="addressLine1" class="form-control form-control-sm" maxlength="250" required />
+                <div class="col-12 col-md-4">
+                    <label for="su-houseNo" class="form-label small mb-1">House / Door No. *</label>
+                    <input id="su-houseNo" name="addressHouseNo" class="form-control form-control-sm" maxlength="80" placeholder="e.g., H.No. 1-2-34" required />
+                </div>
+                <div class="col-12 col-md-8">
+                    <label for="su-street" class="form-label small mb-1">Street Name / Area *</label>
+                    <input id="su-street" name="addressStreet" class="form-control form-control-sm" maxlength="165" placeholder="e.g., Main Road, Near Bus Stand" required />
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-city" class="form-label small mb-1">City *</label>
@@ -159,7 +163,13 @@
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-state" class="form-label small mb-1">State *</label>
-                    <input id="su-state" name="state" class="form-control form-control-sm" maxlength="100" required />
+                    <select id="su-state" name="state" class="form-select form-select-sm" required>
+                        <option value="">-- Select State --</option>
+                        @foreach (var stateName in AuthPolicy.IndianStatesAndUTs)
+                        {
+                            <option value="@stateName">@stateName</option>
+                        }
+                    </select>
                 </div>
                 <div class="col-12 col-md-4">
                     <label for="su-pincode" class="form-label small mb-1">Pincode *</label>

@@ -362,7 +362,12 @@ app.MapPost("/auth/signup", async (
         var fssaiNumber = AuthPolicy.NormalizeOptional(form["fssaiNumber"].ToString());
         var pharmacistName = AuthPolicy.NormalizeOptional(form["registeredPharmacistName"].ToString());
         var pharmacistRegNo = AuthPolicy.NormalizeOptional(form["pharmacistRegistrationNo"].ToString());
-        var addressLine1 = form["addressLine1"].ToString().Trim();
+        var addressHouseNo = form["addressHouseNo"].ToString().Trim();
+        var addressStreet = form["addressStreet"].ToString().Trim();
+        var legacyAddressLine1 = form["addressLine1"].ToString().Trim();
+        var addressLine1 = !string.IsNullOrWhiteSpace(addressHouseNo) || !string.IsNullOrWhiteSpace(addressStreet)
+            ? string.Join(", ", new[] { addressHouseNo, addressStreet }.Where(p => !string.IsNullOrWhiteSpace(p)))
+            : legacyAddressLine1;
         var city = form["city"].ToString().Trim();
         var state = form["state"].ToString().Trim();
         var pincode = form["pincode"].ToString().Trim();
