@@ -14,6 +14,7 @@ using Chandanala.ERP.Application.Finance.Settlements;
 using Chandanala.ERP.Application.Customers.Commands.CreateCustomer;
 using Chandanala.ERP.Application.Manufacturers.CommandHandlers;
 using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
+using Chandanala.ERP.Application.Mdm;
 using Chandanala.ERP.Application.Medicines.CommandHandlers;
 using Chandanala.ERP.Application.Medicines.QueryHandlers;
 using Chandanala.ERP.Application.Operations.Sales;
@@ -68,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<ITokenBudgetGuard, TokenBudgetGuard>();
         services.AddScoped<IAiUsageRecorder, AiUsageRecorder>();
         services.AddScoped<IPromptPrefixBuilder, PromptPrefixBuilder>();
+        services.AddSingleton<IMdmIngestionStateStore, InMemoryMdmIngestionStateStore>();
+        services.AddScoped<IRaintechIngestionPipeline, RaintechIngestionPipeline>();
         services.AddMediatR(cfg =>
             cfg.RegisterServicesFromAssemblyContaining<CreateCustomerCommand>());
         services.AddScoped<
