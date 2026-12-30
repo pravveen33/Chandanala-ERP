@@ -3,6 +3,7 @@
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 
 @using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Infrastructure.Persistence
 
@@ -90,6 +91,10 @@
                                 {
                                     <button class="btn btn-sm btn-outline-warning me-1" disabled="@(c.Items.Count == 0)" @onclick="() => SubmitAsync(c)">Submit</button>
                                     <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(c)">Cancel</button>
+                                }
+                                else if (c.Status == StockCountStatus.PendingApproval)
+                                {
+                                    <button class="btn btn-sm btn-outline-success" @onclick="() => PostAsync(c)">Post</button>
                                 }
                             </td>
                         </tr>
@@ -184,6 +189,36 @@
             await LoadAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task PostAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        try
+        {
+            var now = TimeProvider.GetUtcNow();
+            var batchIds = count.Items.Select(i => i.BatchId).Distinct().ToList();
+            var batchesById = await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => batchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id);
+
+            count.MarkPosted(now.UtcDateTime);
+            var entries = StockLedgerWriter.CreateStockCountVarianceEntries(count, batchesById, now);
+            if (entries.Count > 0)
+            {
+                OperationsDb.StockLedgerEntries.AddRange(entries);
+            }
+
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Posted '{count.CountNumber}' ({entries.Count} variance ledger entries).";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             isError = true;
             message = ex.Message;
