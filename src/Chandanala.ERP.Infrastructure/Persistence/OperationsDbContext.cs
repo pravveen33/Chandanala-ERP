@@ -1,5 +1,7 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Operations.Entities;
+using Chandanala.ERP.Infrastructure.Persistence.Configurations.Inventory;
+using ChandanalaCore.Inventory;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Infrastructure.Persistence;
 
@@ -17,11 +19,13 @@ public sealed class OperationsDbContext : DbContext, IOperationsDbContext
     public DbSet<SalesReturn> SalesReturns => Set<SalesReturn>();
     public DbSet<SalesReturnItem> SalesReturnItems => Set<SalesReturnItem>();
     public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
+    public DbSet<StockLedgerEntry> StockLedgerEntries => Set<StockLedgerEntry>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(
             typeof(OperationsDbContext).Assembly,
             type => type.Namespace?.Contains(".Configurations.Operations") == true);
+        modelBuilder.ApplyConfiguration(new StockLedgerEntryConfiguration());
     }
 }

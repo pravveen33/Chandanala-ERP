@@ -578,6 +578,55 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                     b.ToTable("stock_transactions", "operations");
                 });
 
+            modelBuilder.Entity("ChandanalaCore.Inventory.StockLedgerEntry", b =>
+                {
+                    b.Property<Guid>("EntryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BatchNumber")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DeltaTablets")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReferenceDocNo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<int>("TabletsPerStrip")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("EntryId");
+
+                    b.HasIndex("ProductId", "BatchNumber", "CreatedAtUtc");
+
+                    b.ToTable("stock_ledger_entries", "operations");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.SaleItem", b =>
                 {
                     b.HasOne("Chandanala.ERP.Domain.Operations.Entities.Batch", "Batch")
@@ -615,6 +664,52 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                         .IsRequired();
 
                     b.Navigation("Batch");
+                });
+
+            modelBuilder.Entity("ChandanalaCore.Inventory.StockLedgerEntry", b =>
+                {
+                    b.OwnsOne("ChandanalaCore.Inventory.DrugComplianceMeta", "ComplianceSnapshot", b1 =>
+                        {
+                            b1.Property<Guid>("StockLedgerEntryEntryId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("HsnCode")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("SnapshotHsnCode");
+
+                            b1.Property<string>("IndexSource")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("SnapshotIndexSource");
+
+                            b1.Property<bool>("RequiresPrescription")
+                                .HasColumnType("boolean")
+                                .HasColumnName("SnapshotRequiresPrescription");
+
+                            b1.Property<string>("ScheduleCategory")
+                                .IsRequired()
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("SnapshotScheduleCategory");
+
+                            b1.Property<string>("StorageType")
+                                .IsRequired()
+                                .HasMaxLength(64)
+                                .HasColumnType("character varying(64)")
+                                .HasColumnName("SnapshotStorageType");
+
+                            b1.HasKey("StockLedgerEntryEntryId");
+
+                            b1.ToTable("stock_ledger_entries", "operations");
+
+                            b1.WithOwner()
+                                .HasForeignKey("StockLedgerEntryEntryId");
+                        });
+
+                    b.Navigation("ComplianceSnapshot");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.Sale", b =>
