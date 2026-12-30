@@ -26,6 +26,11 @@ public sealed class BatchConfiguration : IEntityTypeConfiguration<Batch>
             .HasColumnType("xid")
             .ValueGeneratedOnAddOrUpdate()
             .IsConcurrencyToken();
+        builder.HasOne<InventoryLocation>()
+            .WithMany()
+            .HasForeignKey(x => x.LocationId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(x => x.LocationId);
         builder.HasIndex(x => new { x.MedicineId, x.BatchNumber }).IsUnique();
     }
 }

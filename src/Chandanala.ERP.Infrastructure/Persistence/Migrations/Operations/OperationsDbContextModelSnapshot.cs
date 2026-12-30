@@ -55,6 +55,9 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                     b.Property<DateTime?>("LastModifiedUtc")
                         .HasColumnType("timestamp without time zone");
 
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateOnly?>("ManufactureDate")
                         .HasColumnType("date");
 
@@ -106,10 +109,76 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LocationId");
+
                     b.HasIndex("MedicineId", "BatchNumber")
                         .IsUnique();
 
                     b.ToTable("batches", "operations");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.InventoryLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("IsRetailSellable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("LocationType")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid?>("ParentLocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ParentLocationId");
+
+                    b.HasIndex("LocationType", "IsRetailSellable", "IsActive");
+
+                    b.ToTable("inventory_locations", "operations");
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.InvoiceSequence", b =>
@@ -625,6 +694,22 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                     b.HasIndex("ProductId", "BatchNumber", "CreatedAtUtc");
 
                     b.ToTable("stock_ledger_entries", "operations");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.Batch", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Domain.Operations.Entities.InventoryLocation", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.InventoryLocation", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Domain.Operations.Entities.InventoryLocation", null)
+                        .WithMany()
+                        .HasForeignKey("ParentLocationId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.SaleItem", b =>
