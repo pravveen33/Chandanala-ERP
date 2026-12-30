@@ -1,0 +1,209 @@
+@page "/inventory/counts"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Stock Counts</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Stock Counts &amp; Reconciliation</h3>
+        <div class="text-muted small">Create physical count sessions and review variances before approval</div>
+    </div>
+    <a href="/inventory/dashboard" class="btn btn-sm btn-outline-secondary">Back to Dashboard</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">New Draft Stock Count</div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1">Location</label>
+                <select class="form-select form-select-sm" @bind="locationId">
+                    <option value="">-- Select --</option>
+                    @foreach (var loc in locations)
+                    {
+                        <option value="@loc.Id">@loc.Code — @loc.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-6">
+                <label class="form-label small mb-1">Notes</label>
+                <input class="form-control form-control-sm" @bind="notes" maxlength="500" placeholder="Optional audit cycle note" />
+            </div>
+            <div class="col-12 col-md-2">
+                <button class="btn btn-sm btn-primary w-100" @onclick="CreateDraftAsync">Create Count</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Count #</th>
+                    <th>Location</th>
+                    <th>Status</th>
+                    <th class="text-end">Items</th>
+                    <th class="text-end">Net Variance</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (counts.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No stock counts recorded yet.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var c in counts)
+                    {
+                        var netVariance = c.Items.Sum(i => i.VarianceQuantity);
+                        <tr>
+                            <td><code>@c.CountNumber</code></td>
+                            <td>@locationNames.GetValueOrDefault(c.LocationId, "-")</td>
+                            <td><span class="badge bg-secondary">@c.Status</span></td>
+                            <td class="text-end">@c.Items.Count</td>
+                            <td class="text-end">@(netVariance > 0 ? $"+{netVariance}" : netVariance.ToString())</td>
+                            <td class="text-end">
+                                @if (c.Status == StockCountStatus.Draft)
+                                {
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => StartAsync(c)">Start</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(c)">Cancel</button>
+                                }
+                                else if (c.Status == StockCountStatus.InProgress)
+                                {
+                                    <button class="btn btn-sm btn-outline-warning me-1" disabled="@(c.Items.Count == 0)" @onclick="() => SubmitAsync(c)">Submit</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(c)">Cancel</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<InventoryLocation> locations = [];
+    private Dictionary<Guid, string> locationNames = [];
+    private List<Chandanala.ERP.Domain.Operations.Entities.StockCount> counts = [];
+    private string locationId = string.Empty;
+    private string? notes;
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        locations = await OperationsDb.InventoryLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.Code)
+            .ToListAsync();
+
+        locationNames = locations.ToDictionary(l => l.Id, l => l.Code);
+
+        counts = await OperationsDb.StockCounts
+            .Include(c => c.Items)
+            .OrderByDescending(c => c.CreatedUtc)
+            .Take(50)
+            .ToListAsync();
+    }
+
+    private async Task CreateDraftAsync()
+    {
+        message = null;
+        isError = false;
+        if (!Guid.TryParse(locationId, out var locId))
+        {
+            isError = true;
+            message = "Select a location.";
+            return;
+        }
+
+        try
+        {
+            var number = $"CNT-{TimeProvider.GetUtcNow():yyyyMMdd-HHmmss}";
+            var count = Chandanala.ERP.Domain.Operations.Entities.StockCount.Create(number, locId, notes);
+            OperationsDb.StockCounts.Add(count);
+            await OperationsDb.SaveChangesAsync();
+            notes = null;
+            message = $"Created draft stock count '{count.CountNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task StartAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        try
+        {
+            count.Start(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Started '{count.CountNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task SubmitAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        try
+        {
+            count.SubmitForApproval();
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Submitted '{count.CountNumber}' for approval.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task CancelAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        try
+        {
+            count.Cancel(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Cancelled '{count.CountNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+}

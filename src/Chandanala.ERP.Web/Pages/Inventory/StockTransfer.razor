@@ -1,0 +1,218 @@
+@page "/inventory/transfers"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Stock Transfers</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Stock Transfers</h3>
+        <div class="text-muted small">Draft, dispatch (in-transit), receive, or cancel transfers between locations</div>
+    </div>
+    <a href="/inventory/dashboard" class="btn btn-sm btn-outline-secondary">Back to Dashboard</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">New Draft Transfer</div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1">From Location</label>
+                <select class="form-select form-select-sm" @bind="fromLocationId">
+                    <option value="">-- Select --</option>
+                    @foreach (var loc in locations)
+                    {
+                        <option value="@loc.Id">@loc.Code — @loc.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-3">
+                <label class="form-label small mb-1">To Location</label>
+                <select class="form-select form-select-sm" @bind="toLocationId">
+                    <option value="">-- Select --</option>
+                    @foreach (var loc in locations)
+                    {
+                        <option value="@loc.Id">@loc.Code — @loc.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small mb-1">Notes</label>
+                <input class="form-control form-control-sm" @bind="notes" maxlength="500" placeholder="Optional reason / remark" />
+            </div>
+            <div class="col-12 col-md-2">
+                <button class="btn btn-sm btn-primary w-100" @onclick="CreateDraftAsync">Create Draft</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Transfer #</th>
+                    <th>From</th>
+                    <th>To</th>
+                    <th>Status</th>
+                    <th class="text-end">Lines</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (transfers.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No stock transfers recorded yet.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var t in transfers)
+                    {
+                        <tr>
+                            <td><code>@t.TransferNumber</code></td>
+                            <td>@locationNames.GetValueOrDefault(t.FromLocationId, "-")</td>
+                            <td>@locationNames.GetValueOrDefault(t.ToLocationId, "-")</td>
+                            <td><span class="badge bg-secondary">@t.Status</span></td>
+                            <td class="text-end">@t.Lines.Count</td>
+                            <td class="text-end">
+                                @if (t.Status == StockTransferStatus.Draft)
+                                {
+                                    <button class="btn btn-sm btn-outline-primary me-1" disabled="@(t.Lines.Count == 0)" @onclick="() => DispatchAsync(t)">Dispatch</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(t)">Cancel</button>
+                                }
+                                else if (t.Status == StockTransferStatus.Dispatched)
+                                {
+                                    <button class="btn btn-sm btn-outline-success" @onclick="() => ReceiveAsync(t)">Mark Received</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<InventoryLocation> locations = [];
+    private Dictionary<Guid, string> locationNames = [];
+    private List<Chandanala.ERP.Domain.Operations.Entities.StockTransfer> transfers = [];
+    private string fromLocationId = string.Empty;
+    private string toLocationId = string.Empty;
+    private string? notes;
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        locations = await OperationsDb.InventoryLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.Code)
+            .ToListAsync();
+
+        locationNames = locations.ToDictionary(l => l.Id, l => l.Code);
+
+        transfers = await OperationsDb.StockTransfers
+            .Include(t => t.Lines)
+            .OrderByDescending(t => t.CreatedUtc)
+            .Take(50)
+            .ToListAsync();
+    }
+
+    private async Task CreateDraftAsync()
+    {
+        message = null;
+        isError = false;
+        if (!Guid.TryParse(fromLocationId, out var fromId) || !Guid.TryParse(toLocationId, out var toId))
+        {
+            isError = true;
+            message = "Select both From and To locations.";
+            return;
+        }
+
+        try
+        {
+            var number = $"TRN-{TimeProvider.GetUtcNow():yyyyMMdd-HHmmss}";
+            var transfer = Chandanala.ERP.Domain.Operations.Entities.StockTransfer.Create(number, fromId, toId, notes);
+            OperationsDb.StockTransfers.Add(transfer);
+            await OperationsDb.SaveChangesAsync();
+            notes = null;
+            message = $"Created draft transfer '{transfer.TransferNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task DispatchAsync(Chandanala.ERP.Domain.Operations.Entities.StockTransfer transfer)
+    {
+        try
+        {
+            transfer.Dispatch(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Dispatched '{transfer.TransferNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task ReceiveAsync(Chandanala.ERP.Domain.Operations.Entities.StockTransfer transfer)
+    {
+        try
+        {
+            transfer.MarkReceived(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Marked '{transfer.TransferNumber}' as received.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task CancelAsync(Chandanala.ERP.Domain.Operations.Entities.StockTransfer transfer)
+    {
+        try
+        {
+            transfer.Cancel(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Cancelled '{transfer.TransferNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+}
