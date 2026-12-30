@@ -151,4 +151,18 @@ public sealed class LocalCatalogMedicineAutoFillProviderTests
         Assert.True(outcome.ManufacturerMatched);
         Assert.False(outcome.ManufacturerPrefilledForQuickAdd);
     }
+
+    [Theory]
+    [InlineData(null, "  Dolo 650  ", "Dolo 650")]
+    [InlineData("", "Montair LC", "Montair LC")]
+    [InlineData("   ", "Pan D", "Pan D")]
+    [InlineData("  Paracetamol  ", "Dolo 650", "Paracetamol")]
+    public void ResolveGenericName_FallsBackToBrandNameWhenBlankAndPreservesExisting(
+        string? existingGeneric,
+        string brandName,
+        string expected)
+    {
+        var resolved = MedicineAutoFillDraftApplier.ResolveGenericName(existingGeneric, brandName);
+        Assert.Equal(expected, resolved);
+    }
 }

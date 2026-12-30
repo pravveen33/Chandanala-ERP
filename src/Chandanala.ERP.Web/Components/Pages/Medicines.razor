@@ -122,17 +122,6 @@
                     <ValidationMessage For="@(() => form.BrandName)" />
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Generic Name *</label>
-                    <InputText class="form-control" @bind-Value="form.GenericName" list="generic-names-list" />
-                    <datalist id="generic-names-list">
-                        @foreach (var generic in DistinctGenericNames)
-                        {
-                            <option value="@generic"></option>
-                        }
-                    </datalist>
-                    <ValidationMessage For="@(() => form.GenericName)" />
-                </div>
-                <div class="col-md-4 mb-3">
                     <label class="form-label">Manufacturer</label>
                     <select class="form-select" @bind="form.ManufacturerId">
                         <option value="@Guid.Empty">Select</option>
@@ -506,7 +495,6 @@
         public string Barcode { get; set; } = string.Empty;
         [Required(ErrorMessage = "Brand Name is required.")]
         public string BrandName { get; set; } = string.Empty;
-        [Required(ErrorMessage = "Generic Name is required.")]
         public string GenericName { get; set; } = string.Empty;
         public Guid ManufacturerId { get; set; }
         public Guid CategoryId { get; set; }
@@ -737,6 +725,7 @@
                 form.StorageConditionId = localMatch.StorageConditionId;
             }
         }
+        form.GenericName = MedicineAutoFillDraftApplier.ResolveGenericName(form.GenericName, form.BrandName);
 
         if (outcome.ManufacturerPrefilledForQuickAdd)
         {
@@ -745,9 +734,6 @@
 
         CloseAutoFillDropdown();
     }
-
-    private IEnumerable<string> DistinctGenericNames =>
-        medicines.Select(m => m.GenericName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
 
     private async Task OnBrandNameChanged(ChangeEventArgs e)
     {
@@ -999,12 +985,13 @@
                 return;
             }
             compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
+            var resolvedGenericName = MedicineAutoFillDraftApplier.ResolveGenericName(form.GenericName, form.BrandName);
             if (isNew)
             {
                 var command = new CreateMedicineCommand(
                     MedicineCode: string.Empty,
                     BrandName: form.BrandName.Trim(),
-                    GenericName: form.GenericName.Trim(),
+                    GenericName: resolvedGenericName,
                     Barcode: form.Barcode,
                     ManufacturerId: form.ManufacturerId,
                     CategoryId: form.CategoryId,
@@ -1039,7 +1026,7 @@
                 var command = new UpdateMedicineCommand(
                     Id: editingId!.Value,
                     BrandName: form.BrandName.Trim(),
-                    GenericName: form.GenericName.Trim(),
+                    GenericName: resolvedGenericName,
                     Barcode: form.Barcode,
                     ManufacturerId: form.ManufacturerId,
                     CategoryId: form.CategoryId,
