@@ -191,6 +191,7 @@ using (var scope = app.Services.CreateScope())
     await MasterDataSeeder.SeedAsync(catalogDbContext);
     await MedicineCategorySeeder.SeedAsync(catalogDbContext);
     await MedicineClassificationSeeder.SeedAsync(catalogDbContext);
+    await FinanceChartOfAccountsSeeder.SeedAsync(financeDbContext);
 }
 // ======================================================
 // HTTP Pipeline

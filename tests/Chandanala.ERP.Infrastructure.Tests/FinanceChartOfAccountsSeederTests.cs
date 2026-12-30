@@ -13,7 +13,7 @@ public sealed class FinanceChartOfAccountsSeederTests
     {
         var accounts = FinanceChartOfAccountsSeeder.GetBaselineAccounts();
 
-        Assert.Equal(78, accounts.Count);
+        Assert.Equal(93, accounts.Count);
         Assert.Equal(accounts.Count, accounts.Select(a => a.Code).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.Equal(accounts.Count, accounts.Select(a => a.Id).Distinct().Count());
         Assert.All(accounts, a =>
@@ -39,7 +39,7 @@ public sealed class FinanceChartOfAccountsSeederTests
     public void GetBaselineAccounts_IsDeterministicAndIdempotentAcrossRepeatedCalls()
     {
         var firstRun = FinanceChartOfAccountsSeeder.GetMissingAccounts([]);
-        Assert.Equal(78, firstRun.Count);
+        Assert.Equal(93, firstRun.Count);
 
         var secondRun = FinanceChartOfAccountsSeeder.GetMissingAccounts(firstRun.Select(a => a.Code));
         Assert.Empty(secondRun);
