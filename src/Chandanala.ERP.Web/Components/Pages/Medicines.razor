@@ -221,10 +221,20 @@
                     <label class="form-label">Remarks</label>
                     <textarea class="form-control" rows="2" @bind="form.Remarks"></textarea>
                 </div>
-                <div class="col-md-6">
-                    <div class="form-check mb-2">
-                        <input class="form-check-input" type="checkbox" id="rxRequired" @bind="form.RequiresPrescription" />
-                        <label class="form-check-label" for="rxRequired">Prescription Required</label>
+                <div class="col-md-12">
+                    <div class="d-flex flex-wrap gap-4 mb-2">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="rxRequired" @bind="form.RequiresPrescription" />
+                            <label class="form-check-label" for="rxRequired">Prescription Required</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="allowRetailSale" @bind="form.AllowRetailSale" />
+                            <label class="form-check-label" for="allowRetailSale">Allow Retail Sale</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="allowDistributionSale" @bind="form.AllowDistributionSale" />
+                            <label class="form-check-label" for="allowDistributionSale">Allow Distribution Sale</label>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -273,19 +283,40 @@
 <div class="card shadow-sm">
     <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
         <strong>@L["Med_ListTitle"] (@FilteredMedicines.Count() total)</strong>
-        <div style="min-width: 280px;">
-            <input class="form-control"
-                   placeholder="@L["Med_SearchPlaceholder"]"
-                   value="@searchText"
-                   @oninput="OnSearchChanged" />
-        </div>
-        <div style="width: 100px;">
-            <select class="form-select" @onchange="OnPageSizeChanged">
-                <option value="10">10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-                <option value="100">100</option>
-            </select>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+            <div style="min-width: 240px;">
+                <input class="form-control form-control-sm"
+                       placeholder="@L["Med_SearchPlaceholder"]"
+                       value="@searchText"
+                       @oninput="OnSearchChanged" />
+            </div>
+            <div style="min-width: 150px;">
+                <select class="form-select form-select-sm" aria-label="Filter by schedule" @bind="selectedScheduleFilter" @bind:after="ResetPage">
+                    <option value="">All Schedules</option>
+                    @foreach (var s in medicineSchedules)
+                    {
+                        <option value="@s.Id">@s.Name</option>
+                    }
+                </select>
+            </div>
+            <div style="min-width: 150px;">
+                <select class="form-select form-select-sm" aria-label="Filter by channel" @bind="selectedChannelFilter" @bind:after="ResetPage">
+                    <option value="All">All Channels</option>
+                    <option value="Retail">Retail</option>
+                    <option value="Distribution">Distribution</option>
+                    <option value="RetailOnly">Retail Only</option>
+                    <option value="DistributionOnly">Distribution Only</option>
+                    <option value="Restricted">Restricted</option>
+                </select>
+            </div>
+            <div style="width: 85px;">
+                <select class="form-select form-select-sm" @onchange="OnPageSizeChanged">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
         </div>
     </div>
     <div class="card-body">
@@ -314,6 +345,7 @@
                             </th>
                             <th>Generic Name</th>
                             <th>HSN / GST</th>
+                            <th>Channel</th>
                             <th>Stock (Min/Max/Re)</th>
                             <th>Status</th>
                             <th></th>
@@ -328,6 +360,24 @@
                                 <td>@m.BrandName</td>
                                 <td>@m.GenericName</td>
                                 <td>@m.HsnCode @if (m.GstPercent > 0) { <span class="text-muted small">(@m.GstPercent.ToString("0.##")%)</span> }</td>
+                                <td>
+                                    @if (m.AllowRetailSale && m.AllowDistributionSale)
+                                    {
+                                        <span class="badge bg-primary">Both</span>
+                                    }
+                                    else if (m.AllowRetailSale)
+                                    {
+                                        <span class="badge bg-success">Retail</span>
+                                    }
+                                    else if (m.AllowDistributionSale)
+                                    {
+                                        <span class="badge bg-info text-dark">Dist</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Restricted</span>
+                                    }
+                                </td>
                                 <td>@m.MinimumStock / @m.MaximumStock / @m.ReorderLevel</td>
                                 <td>
                                     @switch (m.Status)
@@ -417,6 +467,8 @@
         [Range(0, int.MaxValue, ErrorMessage = "Reorder Level cannot be negative.")]
         public int ReorderLevel { get; set; }
         public bool RequiresPrescription { get; set; }
+        public bool AllowRetailSale { get; set; } = true;
+        public bool AllowDistributionSale { get; set; } = true;
         public string? Strength { get; set; }
         public string? Composition { get; set; }
         public string? Division { get; set; }
@@ -597,13 +649,29 @@
             isLoading = false;
         }
     }
+    private string selectedScheduleFilter = string.Empty;
+    private string selectedChannelFilter = "All";
+    private void ResetPage() => currentPage = 1;
     private IEnumerable<MedicineDto> FilteredMedicines =>
         medicines.Where(x =>
-            string.IsNullOrWhiteSpace(searchText) ||
-            (x.BrandName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.GenericName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
-            (x.MedicineCode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false));
+            (string.IsNullOrWhiteSpace(searchText) ||
+             (x.BrandName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (x.GenericName?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (x.Barcode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (x.MedicineCode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false) ||
+             (x.HsnCode?.Contains(searchText, StringComparison.OrdinalIgnoreCase) ?? false)) &&
+            (string.IsNullOrWhiteSpace(selectedScheduleFilter) ||
+             !Guid.TryParse(selectedScheduleFilter, out var scheduleId) ||
+             x.MedicineScheduleId == scheduleId) &&
+            selectedChannelFilter switch
+            {
+                "Retail" => x.AllowRetailSale,
+                "Distribution" => x.AllowDistributionSale,
+                "RetailOnly" => x.AllowRetailSale && !x.AllowDistributionSale,
+                "DistributionOnly" => !x.AllowRetailSale && x.AllowDistributionSale,
+                "Restricted" => !x.AllowRetailSale && !x.AllowDistributionSale,
+                _ => true
+            });
     private IEnumerable<MedicineDto> SortedMedicines
     {
         get
@@ -722,7 +790,9 @@
                     Status: form.Status,
                     RouteOfAdministrationId: form.RouteOfAdministrationId,
                     ReleaseTypeId: form.ReleaseTypeId,
-                    PackagingTypeId: form.PackagingTypeId);
+                    PackagingTypeId: form.PackagingTypeId,
+                    AllowRetailSale: form.AllowRetailSale,
+                    AllowDistributionSale: form.AllowDistributionSale);
                 await CreateMedicineHandler.HandleAsync(command);
                 message = "Medicine Saved Successfully.";
             }
@@ -755,7 +825,9 @@
                     Status: form.Status,
                     RouteOfAdministrationId: form.RouteOfAdministrationId,
                     ReleaseTypeId: form.ReleaseTypeId,
-                    PackagingTypeId: form.PackagingTypeId);
+                    PackagingTypeId: form.PackagingTypeId,
+                    AllowRetailSale: form.AllowRetailSale,
+                    AllowDistributionSale: form.AllowDistributionSale);
                 var updated = await UpdateMedicineHandler.HandleAsync(command);
                 message = updated
                     ? "Medicine Updated Successfully."
@@ -800,6 +872,8 @@
             MaximumStock = selected.MaximumStock,
             ReorderLevel = selected.ReorderLevel,
             RequiresPrescription = selected.RequiresPrescription,
+            AllowRetailSale = selected.AllowRetailSale,
+            AllowDistributionSale = selected.AllowDistributionSale,
             Strength = selected.Strength,
             Composition = selected.Composition,
             Division = selected.Division,

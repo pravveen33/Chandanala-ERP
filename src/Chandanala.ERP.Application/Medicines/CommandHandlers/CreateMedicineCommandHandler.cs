@@ -70,6 +70,7 @@ public sealed class CreateMedicineCommandHandler
             command.Division,
             command.WholesalePrice);
         medicine.SetProductStatus(command.Status);
+        medicine.UpdateChannels(command.AllowRetailSale, command.AllowDistributionSale);
         await _catalog.Medicines.AddAsync(medicine, cancellationToken);
         await _catalog.SaveChangesAsync(cancellationToken);
         return medicine.Id;

@@ -63,6 +63,7 @@ public sealed class UpdateMedicineCommandHandler
             command.Division,
             command.WholesalePrice);
         medicine.SetProductStatus(command.Status);
+        medicine.UpdateChannels(command.AllowRetailSale, command.AllowDistributionSale);
         await _catalog.SaveChangesAsync(cancellationToken);
         return true;
     }
