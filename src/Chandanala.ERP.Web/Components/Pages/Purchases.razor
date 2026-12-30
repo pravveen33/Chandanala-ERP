@@ -111,9 +111,11 @@
                                 <th style="min-width: 120px;">Batch *</th>
                                 <th style="min-width: 145px;">Mfg Date</th>
                                 <th style="min-width: 145px;">Expiry *</th>
-                                <th style="min-width: 110px;">Purchase Rate *</th>
-                                <th style="min-width: 100px;">MRP *</th>
-                                <th style="min-width: 110px;">Selling Price</th>
+                                <th style="min-width: 120px;">Purchase Rate (&#8377;) *</th>
+                                <th style="min-width: 105px;">MRP (&#8377;) *</th>
+                                <th style="min-width: 105px;" title="Price to Retailer">PTR (&#8377;)</th>
+                                <th style="min-width: 105px;" title="Price to Stockist">PTS (&#8377;)</th>
+                                <th style="min-width: 120px;">Selling Price (&#8377;)</th>
                                 <th style="min-width: 90px;">GST %</th>
                                 <th style="min-width: 90px;">Qty *</th>
                                 <th style="min-width: 90px;">Free</th>
@@ -167,6 +169,8 @@
                                     <td><InputDate class="form-control form-control-sm" @bind-Value="item.ExpiryDate" /></td>
                                     <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.PurchaseRate" @bind:event="oninput" /></td>
                                     <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.MRP" @bind:event="oninput" /></td>
+                                    <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.Ptr" @bind:event="oninput" placeholder="Optional" /></td>
+                                    <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.Pts" @bind:event="oninput" placeholder="Optional" /></td>
                                     <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.SellingPrice" @bind:event="oninput" /></td>
                                     <td><input type="number" step="0.01" class="form-control form-control-sm" @bind="item.GSTPercentage" @bind:event="oninput" /></td>
                                     <td><input type="number" class="form-control form-control-sm" @bind="item.Quantity" @bind:event="oninput" /></td>
@@ -682,6 +686,8 @@
         ExpiryDate = source.ExpiryDate,
         PurchaseRate = source.PurchaseRate,
         MRP = source.Mrp,
+        Ptr = source.Ptr,
+        Pts = source.Pts,
         SellingPrice = source.SellingPrice,
         GSTPercentage = source.GstPercentage,
         Quantity = source.Quantity,
@@ -746,6 +752,8 @@
         public DateOnly ExpiryDate { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddMonths(12));
         public decimal PurchaseRate { get; set; }
         public decimal MRP { get; set; }
+        public decimal? Ptr { get; set; }
+        public decimal? Pts { get; set; }
         public decimal SellingPrice { get; set; }
         public decimal GSTPercentage { get; set; }
         public int Quantity { get; set; } = 1;
@@ -765,7 +773,9 @@
             quantity: Quantity,
             freeQuantity: FreeQuantity,
             discountPercentage: DiscountPercentage,
-            lineTotal: LineTotal);
+            lineTotal: LineTotal,
+            ptr: Ptr,
+            pts: Pts);
     }
 }
 
