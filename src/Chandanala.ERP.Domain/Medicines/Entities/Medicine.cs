@@ -54,6 +54,8 @@ public sealed class Medicine : AuditableEntity
     public RuleApprovalStatus ClassificationVerificationStatus { get; private set; } = RuleApprovalStatus.Draft;
     public bool IsActive { get; private set; }
     public bool IsDiscontinued { get; private set; }
+    public bool AllowRetailSale { get; private set; } = true;
+    public bool AllowDistributionSale { get; private set; } = true;
     public IReadOnlyCollection<MedicineBatch> Batches => _batches.AsReadOnly();
     public static Medicine Create(
         string medicineCode,
@@ -73,7 +75,9 @@ public sealed class Medicine : AuditableEntity
             GenericName = genericName.Trim(),
             Status = ProductStatus.Active,
             IsActive = true,
-            IsDiscontinued = false
+            IsDiscontinued = false,
+            AllowRetailSale = true,
+            AllowDistributionSale = true
         };
     }
     public void Rename(string brandName)
@@ -229,4 +233,13 @@ public sealed class Medicine : AuditableEntity
         ClassificationEffectiveDate = classificationEffectiveDate;
         ClassificationVerificationStatus = classificationVerificationStatus;
     }
+
+    public void UpdateChannels(bool allowRetailSale, bool allowDistributionSale)
+    {
+        AllowRetailSale = allowRetailSale;
+        AllowDistributionSale = allowDistributionSale;
+    }
+
+    public bool IsAllowedForChannel(bool isRetail) =>
+        isRetail ? AllowRetailSale : AllowDistributionSale;
 }
