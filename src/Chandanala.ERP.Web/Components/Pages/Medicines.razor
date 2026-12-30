@@ -1,8 +1,10 @@
 @page "/medicines"
 @rendermode InteractiveServer
+@implements IDisposable
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
 @using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Medicines.Commands
 @using Chandanala.ERP.Application.Medicines.CommandHandlers
@@ -15,6 +17,7 @@
 @inject UpdateMedicineCommandHandler UpdateMedicineHandler
 @inject DeleteMedicineCommandHandler DeleteMedicineHandler
 @inject ICatalogDbContext CatalogDb
+@inject IEnumerable<IMedicineAutoFillProvider> AutoFillProviders
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<Medicines> Logger
 @using Microsoft.Extensions.Localization
@@ -51,15 +54,71 @@
                         <button type="button" class="btn btn-outline-secondary" @onclick="GenerateBarcode" title="Auto-generate internal EAN-13 barcode">Generate</button>
                     </div>
                 </div>
-                <div class="col-md-4 mb-3">
+                <div class="col-md-4 mb-3 position-relative">
                     <label class="form-label">Brand Name *</label>
-                    <InputText class="form-control" @bind-Value="form.BrandName" @oninput="OnBrandNameChanged" list="brand-names-list" />
-                    <datalist id="brand-names-list">
-                        @foreach (var brand in DistinctBrandNames)
-                        {
-                            <option value="@brand"></option>
-                        }
-                    </datalist>
+                    <InputText class="form-control"
+                               @bind-Value="form.BrandName"
+                               @oninput="OnBrandNameChanged"
+                               @onkeydown="OnBrandNameKeyDown"
+                               autocomplete="off" />
+                    @if (editingId is null && showAutoFillDropdown)
+                    {
+                        <div class="list-group position-absolute w-100 shadow-sm mt-1"
+                             style="z-index: 1050; max-height: 300px; overflow-y: auto;"
+                             role="listbox"
+                             aria-label="Medicine draft suggestions">
+                            <div class="list-group-item py-1 px-2 bg-light d-flex justify-content-between align-items-center">
+                                <small class="text-muted">Draft suggestions (click to fill)</small>
+                                <button type="button"
+                                        class="btn-close btn-sm"
+                                        aria-label="Close suggestions"
+                                        @onclick="CloseAutoFillDropdown"></button>
+                            </div>
+                            @if (isAutoFillLoading)
+                            {
+                                <div class="list-group-item py-2 text-muted small">Searching...</div>
+                            }
+                            else if (autoFillSuggestions.Count == 0)
+                            {
+                                <div class="list-group-item py-2 text-muted small">No matching suggestions.</div>
+                            }
+                            else
+                            {
+                                @foreach (var suggestion in autoFillSuggestions)
+                                {
+                                    <button type="button"
+                                            class="list-group-item list-group-item-action py-2 px-2 text-start"
+                                            role="option"
+                                            @onclick="() => ApplyAutoFillSuggestion(suggestion)">
+                                        <div class="d-flex justify-content-between align-items-center gap-2">
+                                            <strong class="text-truncate">@suggestion.ProductName</strong>
+                                            <span class="badge @(suggestion.ProviderName == "RaintechDraft" ? "bg-info text-dark" : "bg-secondary") flex-shrink-0">
+                                                @GetProviderBadgeLabel(suggestion.ProviderName)
+                                            </span>
+                                        </div>
+                                        <div class="small text-muted d-flex flex-wrap gap-2 mt-1">
+                                            @if (!string.IsNullOrWhiteSpace(suggestion.ManufacturerName))
+                                            {
+                                                <span>@suggestion.ManufacturerName</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(suggestion.HsnCode))
+                                            {
+                                                <span>HSN: @suggestion.HsnCode</span>
+                                            }
+                                            @if (suggestion.GstPercent.HasValue)
+                                            {
+                                                <span>GST: @suggestion.GstPercent.Value.ToString("0.##")%</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(suggestion.PackSize))
+                                            {
+                                                <span>Pack: @suggestion.PackSize</span>
+                                            }
+                                        </div>
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
                     <ValidationMessage For="@(() => form.BrandName)" />
                 </div>
                 <div class="col-md-4 mb-3">
@@ -602,40 +661,166 @@
         }
         form.PackSizeId = existing.Id;
     }
-    private IEnumerable<string> DistinctBrandNames =>
-        medicines.Select(m => m.BrandName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
+    private IReadOnlyList<MedicineAutoFillResult> autoFillSuggestions = Array.Empty<MedicineAutoFillResult>();
+    private bool showAutoFillDropdown = false;
+    private bool isAutoFillLoading = false;
+    private CancellationTokenSource? autoFillCts;
+
+    private void CancelPendingAutoFill()
+    {
+        if (autoFillCts is not null)
+        {
+            autoFillCts.Cancel();
+            autoFillCts.Dispose();
+            autoFillCts = null;
+        }
+    }
+
+    private void CloseAutoFillDropdown()
+    {
+        CancelPendingAutoFill();
+        showAutoFillDropdown = false;
+        isAutoFillLoading = false;
+        autoFillSuggestions = Array.Empty<MedicineAutoFillResult>();
+    }
+
+    private void OnBrandNameKeyDown(KeyboardEventArgs e)
+    {
+        if (string.Equals(e.Key, "Escape", StringComparison.OrdinalIgnoreCase))
+        {
+            CloseAutoFillDropdown();
+        }
+    }
+
+    private static string GetProviderBadgeLabel(string providerName) => providerName switch
+    {
+        "LocalCatalog" => "Local Catalog",
+        "RaintechDraft" => "Raintech Draft",
+        _ => string.IsNullOrWhiteSpace(providerName) ? "Draft" : providerName
+    };
+
+    private void ApplyAutoFillSuggestion(MedicineAutoFillResult suggestion)
+    {
+        var target = new MedicineAutoFillDraftTarget
+        {
+            BrandName = form.BrandName,
+            HsnCode = form.HsnCode,
+            GstPercent = form.GstPercent,
+            ManufacturerId = form.ManufacturerId,
+            QuickManufacturerName = quickManufacturerName,
+            PackSizeId = form.PackSizeId
+        };
+
+        var mfgLookups = manufacturers.Select(m => (m.Id, m.Name)).ToList();
+        var packLookups = packSizes.Select(p => (p.Id, p.Name)).ToList();
+
+        var outcome = MedicineAutoFillDraftApplier.Apply(target, suggestion, mfgLookups, packLookups);
+
+        form.BrandName = target.BrandName;
+        form.HsnCode = target.HsnCode;
+        form.GstPercent = target.GstPercent;
+        form.ManufacturerId = target.ManufacturerId;
+        quickManufacturerName = target.QuickManufacturerName;
+        form.PackSizeId = target.PackSizeId;
+
+        var localMatch = medicines.FirstOrDefault(m =>
+            string.Equals(m.BrandName, form.BrandName, StringComparison.OrdinalIgnoreCase));
+        if (localMatch is not null)
+        {
+            if (string.IsNullOrWhiteSpace(form.GenericName) && !string.IsNullOrWhiteSpace(localMatch.GenericName))
+            {
+                form.GenericName = localMatch.GenericName;
+            }
+            if ((form.StorageConditionId == Guid.Empty || form.StorageConditionId == defaultStorageConditionId)
+                && localMatch.StorageConditionId != Guid.Empty)
+            {
+                form.StorageConditionId = localMatch.StorageConditionId;
+            }
+        }
+
+        if (outcome.ManufacturerPrefilledForQuickAdd)
+        {
+            message = $"Draft applied. Manufacturer '{quickManufacturerName}' is not in catalog yet — click Auto-Add if you want to create it.";
+        }
+
+        CloseAutoFillDropdown();
+    }
+
     private IEnumerable<string> DistinctGenericNames =>
         medicines.Select(m => m.GenericName).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
-    private void OnBrandNameChanged(ChangeEventArgs e)
+
+    private async Task OnBrandNameChanged(ChangeEventArgs e)
     {
         if (editingId is not null)
         {
             return;
         }
-        var entered = e.Value?.ToString()?.Trim();
-        if (string.IsNullOrWhiteSpace(entered))
+
+        var entered = e.Value?.ToString() ?? string.Empty;
+        form.BrandName = entered;
+        var trimmed = entered.Trim();
+
+        CancelPendingAutoFill();
+
+        if (trimmed.Length < LocalCatalogMedicineAutoFillProvider.DefaultMinQueryLength)
         {
+            showAutoFillDropdown = false;
+            isAutoFillLoading = false;
+            autoFillSuggestions = Array.Empty<MedicineAutoFillResult>();
             return;
         }
-        var match = medicines.FirstOrDefault(m =>
-            string.Equals(m.BrandName, entered, StringComparison.OrdinalIgnoreCase));
-        if (match is null)
+
+        var cts = new CancellationTokenSource();
+        autoFillCts = cts;
+        var token = cts.Token;
+
+        try
         {
-            return;
+            isAutoFillLoading = true;
+            showAutoFillDropdown = true;
+            await Task.Delay(250, token);
+
+            var combined = new List<MedicineAutoFillResult>();
+            foreach (var provider in AutoFillProviders)
+            {
+                token.ThrowIfCancellationRequested();
+                var hits = await provider.SearchAsync(
+                    trimmed,
+                    LocalCatalogMedicineAutoFillProvider.DefaultMaxResults,
+                    token);
+                combined.AddRange(hits);
+            }
+
+            if (token.IsCancellationRequested)
+                return;
+
+            autoFillSuggestions = LocalCatalogMedicineAutoFillProvider.RankAndSelect(
+                combined,
+                trimmed,
+                LocalCatalogMedicineAutoFillProvider.DefaultMaxResults);
+            showAutoFillDropdown = true;
         }
-        if (string.IsNullOrWhiteSpace(form.GenericName) && !string.IsNullOrWhiteSpace(match.GenericName))
+        catch (OperationCanceledException)
         {
-            form.GenericName = match.GenericName;
+            // Superseded by a newer keystroke, close action, or component disposal.
         }
-        if (form.ManufacturerId == Guid.Empty && match.ManufacturerId != Guid.Empty)
+        catch (Exception ex)
         {
-            form.ManufacturerId = match.ManufacturerId;
+            Logger.LogWarning(ex, "Medicine auto-fill search failed.");
+            autoFillSuggestions = Array.Empty<MedicineAutoFillResult>();
         }
-        if ((form.StorageConditionId == Guid.Empty || form.StorageConditionId == defaultStorageConditionId)
-            && match.StorageConditionId != Guid.Empty)
+        finally
         {
-            form.StorageConditionId = match.StorageConditionId;
+            if (ReferenceEquals(autoFillCts, cts))
+            {
+                isAutoFillLoading = false;
+            }
         }
+    }
+
+    public void Dispose()
+    {
+        CancelPendingAutoFill();
     }
     private string searchText = string.Empty;
     private string message = string.Empty;
@@ -934,6 +1119,7 @@
             Status = selected.Status
         };
         editingId = selected.Id;
+        CloseAutoFillDropdown();
         compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
         duplicateWarningAcknowledged = false;
         message = string.Empty;
@@ -974,6 +1160,7 @@
             StorageConditionId = defaultStorageConditionId
         };
         editingId = null;
+        CloseAutoFillDropdown();
         compositeDuplicates = Array.Empty<MedicineDuplicateCandidate>();
         duplicateWarningAcknowledged = false;
     }

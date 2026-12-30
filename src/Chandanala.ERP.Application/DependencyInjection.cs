@@ -19,6 +19,7 @@ using Chandanala.ERP.Application.Manufacturers.QueryHandlers;
 using Chandanala.ERP.Application.Mdm;
 using Chandanala.ERP.Application.Medicines.CommandHandlers;
 using Chandanala.ERP.Application.Medicines.QueryHandlers;
+using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Application.Operations.StockAdjustments;
 using Chandanala.ERP.Application.Reporting;
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<GetMedicinesQueryHandler>();
         services.AddScoped<GetMedicineByIdQueryHandler>();
         services.AddScoped<SearchMedicineQueryHandler>();
+        services.TryAddScoped<IMedicineAutoFillProvider, LocalCatalogMedicineAutoFillProvider>();
         services.AddScoped<CreateMedicineCommandHandler>();
         services.AddScoped<UpdateMedicineCommandHandler>();
         services.AddScoped<DeleteMedicineCommandHandler>();
