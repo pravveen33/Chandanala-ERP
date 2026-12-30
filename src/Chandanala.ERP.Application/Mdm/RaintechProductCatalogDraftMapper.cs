@@ -25,7 +25,7 @@ public static class RaintechProductCatalogDraftMapper
     public const string DefaultPurchaseDetailsFileName = "Purchase_Details.csv";
 
     private static readonly string[] ProductIdAliases =
-        ["ProductID", "ProductId", "ProductCode", "ItemCode", "ITEM_CODE"];
+        ["ProductID", "ProductId", "ProductCode", "ProdCode", "ItemCode", "ITEM_CODE"];
 
     private static readonly string[] ProductNameAliases =
         ["ProductName", "ProdName", "ItemName", "ITEM_NAME", "PRODNAME"];
@@ -37,7 +37,16 @@ public static class RaintechProductCatalogDraftMapper
         ["Company", "CompanyName", "Manufacturer", "ManufacturerName", "Mfg", "Mfr"];
 
     private static readonly string[] GstPercentAliases =
-        ["GST", "GST%", "GSTPercent", "GstPercent", "GST_Percent", "GSTRate", "GST_Rate", "TaxPercent", "Tax%", "TaxRate"];
+        ["GST", "GST%", "GSTPercent", "GstPercent", "GSTPer", "GST_Percent", "GSTRate", "GST_Rate", "TaxPercent", "TaxPer", "Tax%", "TaxRate"];
+
+    private static readonly string[] IgstPercentAliases =
+        ["IGSTPer", "IGST%", "IGSTPercent", "IGST_Per"];
+
+    private static readonly string[] CgstPercentAliases =
+        ["CGSTPer", "CGST%", "CGSTPercent", "CGST_Per"];
+
+    private static readonly string[] SgstPercentAliases =
+        ["SGSTPer", "SGST%", "SGSTPercent", "SGST_Per"];
 
     private static readonly string[] PackSizeAliases =
         ["Pack", "PackSize", "Packing", "PACK_SIZE"];
@@ -83,7 +92,7 @@ public static class RaintechProductCatalogDraftMapper
                 ProductName: productName,
                 HsnCode: CleanOptional(GetMappedValue(row, headerMap, HsnAliases)),
                 ManufacturerName: CleanOptional(GetMappedValue(row, headerMap, ManufacturerAliases)),
-                GstPercent: ParseOptionalGstPercent(GetMappedValue(row, headerMap, GstPercentAliases)),
+                GstPercent: ResolveOptionalGstPercent(row, headerMap),
                 PackSize: CleanOptional(GetMappedValue(row, headerMap, PackSizeAliases)),
                 SourceFiscalYear: fy,
                 SourceFile: file));
@@ -230,6 +239,29 @@ public static class RaintechProductCatalogDraftMapper
 
     private static string? CleanOptional(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static decimal? ResolveOptionalGstPercent(
+        IReadOnlyDictionary<string, string> row,
+        IReadOnlyDictionary<string, string> headerMap)
+    {
+        var direct = ParseOptionalGstPercent(GetMappedValue(row, headerMap, GstPercentAliases));
+        if (direct.HasValue)
+            return direct;
+
+        var igst = ParseOptionalGstPercent(GetMappedValue(row, headerMap, IgstPercentAliases));
+        if (igst.HasValue && igst.Value > 0m)
+            return igst;
+
+        var cgst = ParseOptionalGstPercent(GetMappedValue(row, headerMap, CgstPercentAliases));
+        var sgst = ParseOptionalGstPercent(GetMappedValue(row, headerMap, SgstPercentAliases));
+        if (cgst.HasValue || sgst.HasValue)
+        {
+            var total = (cgst ?? 0m) + (sgst ?? 0m);
+            return total is >= 0m and <= 100m ? total : null;
+        }
+
+        return null;
+    }
 
     private static decimal? ParseOptionalGstPercent(string? value)
     {
