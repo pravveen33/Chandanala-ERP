@@ -96,6 +96,7 @@ builder.Services.AddScoped<IComplianceDbContext>(
     sp => sp.GetRequiredService<ComplianceDbContext>());
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
+builder.Services.AddRaintechAutoFillProvider(builder.Configuration);
 builder.Services.AddSingleton(TimeProvider.System);
 // ======================================================
 // Core ERP Services
