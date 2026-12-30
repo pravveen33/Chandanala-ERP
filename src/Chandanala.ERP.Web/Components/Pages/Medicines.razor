@@ -156,26 +156,6 @@
                     </select>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Release Type</label>
-                    <select class="form-select" @bind="form.ReleaseTypeId">
-                        <option value="">Select</option>
-                        @foreach (var item in releaseTypes)
-                        {
-                            <option value="@item.Id">@item.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Packaging Type</label>
-                    <select class="form-select" @bind="form.PackagingTypeId">
-                        <option value="">Select</option>
-                        @foreach (var item in packagingTypes)
-                        {
-                            <option value="@item.Id">@item.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4 mb-3">
                     <label class="form-label">Pack Size</label>
                     <div class="input-group">
                         <select class="form-select" @bind="form.PackSizeId">
@@ -213,9 +193,9 @@
                     </select>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Storage Condition</label>
+                    <label class="form-label">Storage Condition (Optional)</label>
                     <select class="form-select" @bind="form.StorageConditionId">
-                        <option value="@Guid.Empty">Select</option>
+                        <option value="@Guid.Empty">Auto (Room Temp)</option>
                         @foreach (var item in storageConditions)
                         {
                             <option value="@item.Id">@item.Name</option>
@@ -231,12 +211,14 @@
                     <InputText class="form-control" @bind-Value="form.Strength" maxlength="100" />
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Division</label>
-                    <InputText class="form-control" @bind-Value="form.Division" maxlength="100" />
-                </div>
-                <div class="col-md-4 mb-3">
-                    <label class="form-label">Wholesale Price (₹)</label>
-                    <InputNumber class="form-control" @bind-Value="form.WholesalePrice" />
+                    <label class="form-label">Division (Optional)</label>
+                    <InputText class="form-control" @bind-Value="form.Division" maxlength="100" list="divisions-list" placeholder="Auto-select or type" />
+                    <datalist id="divisions-list">
+                        @foreach (var division in DistinctDivisions)
+                        {
+                            <option value="@division"></option>
+                        }
+                    </datalist>
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Status</label>
@@ -734,6 +716,9 @@
 
         CloseAutoFillDropdown();
     }
+
+    private IEnumerable<string> DistinctDivisions =>
+        medicines.Select(m => m.Division).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
 
     private async Task OnBrandNameChanged(ChangeEventArgs e)
     {
