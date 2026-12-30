@@ -587,6 +587,110 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                     b.ToTable("stock_adjustments", "operations");
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockCount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("CountNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("PostedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<DateTime?>("StartedAtUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasDefaultValue("Draft");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CountNumber")
+                        .IsUnique();
+
+                    b.HasIndex("LocationId");
+
+                    b.HasIndex("Status", "LocationId");
+
+                    b.ToTable("stock_counts", "operations");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockCountItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CountedQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("LastModifiedBy")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("LastModifiedUtc")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid>("StockCountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SystemQuantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BatchId");
+
+                    b.HasIndex("StockCountId", "BatchId")
+                        .IsUnique();
+
+                    b.ToTable("stock_count_items", "operations");
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockReservation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -922,6 +1026,30 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockCount", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Domain.Operations.Entities.InventoryLocation", null)
+                        .WithMany()
+                        .HasForeignKey("LocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockCountItem", b =>
+                {
+                    b.HasOne("Chandanala.ERP.Domain.Operations.Entities.Batch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Chandanala.ERP.Domain.Operations.Entities.StockCount", null)
+                        .WithMany("Items")
+                        .HasForeignKey("StockCountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockReservation", b =>
                 {
                     b.HasOne("Chandanala.ERP.Domain.Operations.Entities.Batch", null)
@@ -1029,6 +1157,11 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                 });
 
             modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.SalesReturn", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Chandanala.ERP.Domain.Operations.Entities.StockCount", b =>
                 {
                     b.Navigation("Items");
                 });

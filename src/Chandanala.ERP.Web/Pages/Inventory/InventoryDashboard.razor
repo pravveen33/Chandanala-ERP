@@ -1,0 +1,137 @@
+@page "/inventory/dashboard"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Inventory Dashboard</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Inventory Dashboard</h3>
+        <div class="text-muted small">Unified overview across Retail Store &amp; Distribution Godown locations</div>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="/stock" class="btn btn-sm btn-outline-primary">Receive / View Stock</a>
+        <a href="/inventory/expiry" class="btn btn-sm btn-outline-warning">Near-Expiry</a>
+        <a href="/inventory/transfers" class="btn btn-sm btn-outline-secondary">Transfers</a>
+        <a href="/inventory/counts" class="btn btn-sm btn-outline-secondary">Stock Counts</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Active Locations</div>
+                <div class="fs-3 fw-bold">@locations.Count</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Active Reservations</div>
+                <div class="fs-3 fw-bold">@activeReservationCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">In-Transit Transfers</div>
+                <div class="fs-3 fw-bold">@inTransitTransferCount</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Near-Expiry / Expired</div>
+                <div class="fs-3 fw-bold">@expiringBatchCount</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-semibold">Locations Summary</div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Retail Sellable</th>
+                    <th class="text-end">Active Batches</th>
+                    <th class="text-end">Available Qty</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var loc in locations)
+                {
+                    var stats = batchStatsByLocation.GetValueOrDefault(loc.Id);
+                    <tr>
+                        <td><code>@loc.Code</code></td>
+                        <td>@loc.Name</td>
+                        <td>@loc.LocationType</td>
+                        <td>
+                            <span class="badge @(loc.IsRetailSellable ? "bg-success" : "bg-secondary")">
+                                @(loc.IsRetailSellable ? "Yes" : "No")
+                            </span>
+                        </td>
+                        <td class="text-end">@stats.BatchCount</td>
+                        <td class="text-end">@stats.AvailableQty</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<InventoryLocation> locations = [];
+    private Dictionary<Guid, (int BatchCount, int AvailableQty)> batchStatsByLocation = [];
+    private int activeReservationCount;
+    private int inTransitTransferCount;
+    private int expiringBatchCount;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        var horizon = today.AddDays(90);
+
+        locations = await OperationsDb.InventoryLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.Code)
+            .ToListAsync();
+
+        var activeBatches = await OperationsDb.Batches
+            .AsNoTracking()
+            .Where(b => b.IsActive && b.QuantityAvailable > 0)
+            .Select(b => new { b.LocationId, b.QuantityAvailable, b.ExpiryDate })
+            .ToListAsync();
+
+        batchStatsByLocation = activeBatches
+            .Where(b => b.LocationId.HasValue)
+            .GroupBy(b => b.LocationId!.Value)
+            .ToDictionary(g => g.Key, g => (g.Count(), g.Sum(x => x.QuantityAvailable)));
+
+        expiringBatchCount = activeBatches.Count(b => b.ExpiryDate <= horizon);
+
+        activeReservationCount = await OperationsDb.StockReservations
+            .AsNoTracking()
+            .CountAsync(r => r.Status == StockReservationStatus.Active);
+
+        inTransitTransferCount = await OperationsDb.StockTransfers
+            .AsNoTracking()
+            .CountAsync(t => t.Status == StockTransferStatus.Dispatched);
+    }
+}
