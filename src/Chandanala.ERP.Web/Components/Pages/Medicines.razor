@@ -11,12 +11,14 @@
 @using Chandanala.ERP.Application.Medicines.DTOs
 @using Chandanala.ERP.Application.Medicines.Services
 @using Chandanala.ERP.Domain.Medicines.Entities
+@using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Application.Medicines.QueryHandlers
 @inject GetMedicinesQueryHandler GetMedicinesHandler
 @inject CreateMedicineCommandHandler CreateMedicineHandler
 @inject UpdateMedicineCommandHandler UpdateMedicineHandler
 @inject DeleteMedicineCommandHandler DeleteMedicineHandler
 @inject ICatalogDbContext CatalogDb
+@inject IOperationsDbContext OperationsDb
 @inject IEnumerable<IMedicineAutoFillProvider> AutoFillProviders
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<Medicines> Logger
@@ -207,8 +209,14 @@
                     <InputText class="form-control" @bind-Value="form.HsnCode" />
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Strength</label>
-                    <InputText class="form-control" @bind-Value="form.Strength" maxlength="100" />
+                    <label class="form-label">Strength (mg / gm)</label>
+                    <InputText class="form-control" @bind-Value="form.Strength" maxlength="100" list="strength-units-list" placeholder="e.g. 500 mg, 1 gm" />
+                    <datalist id="strength-units-list">
+                        @foreach (var s in DistinctStrengthSuggestions)
+                        {
+                            <option value="@s"></option>
+                        }
+                    </datalist>
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Division (Optional)</label>
@@ -379,6 +387,7 @@
                             </th>
                             <th>Generic Name</th>
                             <th>HSN / GST</th>
+                            <th>Batches</th>
                             <th>Channel</th>
                             <th>Stock (Min/Max/Re)</th>
                             <th>Status</th>
@@ -394,6 +403,28 @@
                                 <td>@m.BrandName</td>
                                 <td>@m.GenericName</td>
                                 <td>@m.HsnCode @if (m.GstPercent > 0) { <span class="text-muted small">(@m.GstPercent.ToString("0.##")%)</span> }</td>
+                                <td class="small">
+                                    @if (activeBatchesByMedicine.TryGetValue(m.Id, out var medBatches) && medBatches.Count > 0)
+                                    {
+                                        <div class="d-flex flex-column gap-1">
+                                            @foreach (var batch in medBatches.Take(3))
+                                            {
+                                                <span class="text-nowrap">
+                                                    <code>@batch.BatchNumber</code>
+                                                    <span class="text-muted">(@batch.ExpiryDate.ToString("MM/yy"), Qty @batch.QuantityAvailable)</span>
+                                                </span>
+                                            }
+                                            @if (medBatches.Count > 3)
+                                            {
+                                                <span class="text-muted">+@(medBatches.Count - 3) more</span>
+                                            }
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">&mdash;</span>
+                                    }
+                                </td>
                                 <td>
                                     @if (m.AllowRetailSale && m.AllowDistributionSale)
                                     {
@@ -717,6 +748,14 @@
         CloseAutoFillDropdown();
     }
 
+    private static readonly string[] CommonStrengths =
+        ["100 mg", "250 mg", "500 mg", "650 mg", "1000 mg", "500 gm", "1 gm", "50 mcg", "100 mcg", "5 ml", "10 ml"];
+
+    private IEnumerable<string> DistinctStrengthSuggestions =>
+        CommonStrengths
+            .Concat(medicines.Select(m => m.Strength).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
     private IEnumerable<string> DistinctDivisions =>
         medicines.Select(m => m.Division).Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s => s);
 
@@ -814,6 +853,18 @@
         try
         {
             medicines = await GetMedicinesHandler.HandleAsync();
+            var activeBatches = await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => b.IsActive && b.Status == BatchStatus.Active && b.QuantityAvailable > 0)
+                .OrderBy(b => b.ExpiryDate)
+                .ThenBy(b => b.BatchNumber)
+                .Select(b => new { b.MedicineId, b.BatchNumber, b.ExpiryDate, b.QuantityAvailable })
+                .ToListAsync();
+            activeBatchesByMedicine = activeBatches
+                .GroupBy(b => b.MedicineId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(b => new ActiveBatchSummary(b.BatchNumber, b.ExpiryDate, b.QuantityAvailable)).ToList());
             manufacturers = await CatalogDb.Manufacturers.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
             categories = await CatalogDb.Categories.AsNoTracking()
@@ -858,6 +909,8 @@
             isLoading = false;
         }
     }
+    private sealed record ActiveBatchSummary(string BatchNumber, DateOnly ExpiryDate, int QuantityAvailable);
+    private Dictionary<Guid, List<ActiveBatchSummary>> activeBatchesByMedicine = new();
     private string selectedScheduleFilter = string.Empty;
     private string selectedChannelFilter = "All";
     private void ResetPage() => currentPage = 1;
