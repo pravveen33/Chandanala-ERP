@@ -3,6 +3,7 @@
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 
 @using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Infrastructure.Persistence
 
@@ -169,13 +170,22 @@
     {
         try
         {
-            transfer.Dispatch(TimeProvider.GetUtcNow().UtcDateTime);
+            var now = TimeProvider.GetUtcNow();
+            var batchIds = transfer.Lines.Select(l => l.BatchId).Distinct().ToList();
+            var batchesById = await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => batchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id);
+
+            transfer.Dispatch(now.UtcDateTime);
+            var entries = StockLedgerWriter.CreateTransferDispatchEntries(transfer, batchesById, now);
+            OperationsDb.StockLedgerEntries.AddRange(entries);
             await OperationsDb.SaveChangesAsync();
             isError = false;
             message = $"Dispatched '{transfer.TransferNumber}'.";
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             isError = true;
             message = ex.Message;
@@ -186,13 +196,22 @@
     {
         try
         {
-            transfer.MarkReceived(TimeProvider.GetUtcNow().UtcDateTime);
+            var now = TimeProvider.GetUtcNow();
+            var batchIds = transfer.Lines.Select(l => l.BatchId).Distinct().ToList();
+            var batchesById = await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => batchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id);
+
+            transfer.MarkReceived(now.UtcDateTime);
+            var entries = StockLedgerWriter.CreateTransferReceiveEntries(transfer, batchesById, now);
+            OperationsDb.StockLedgerEntries.AddRange(entries);
             await OperationsDb.SaveChangesAsync();
             isError = false;
             message = $"Marked '{transfer.TransferNumber}' as received.";
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             isError = true;
             message = ex.Message;

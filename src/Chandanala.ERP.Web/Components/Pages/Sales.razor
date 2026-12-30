@@ -1185,6 +1185,13 @@
                 if (batch is not null)
                 {
                     batch.DeductStock(baseQty);
+                    OperationsDbConcrete.StockLedgerEntries.Add(StockLedgerWriter.CreateSaleEntry(
+                        batch: batch,
+                        baseQuantitySold: baseQty,
+                        tabletsPerStrip: line.UnitsPerStrip,
+                        isLooseUnit: line.IsLooseUnit,
+                        invoiceNumber: sale.InvoiceNumber,
+                        utcNow: TimeProvider.GetUtcNow()));
                 }
                 OperationsDb.StockTransactions.Add(StockTransaction.Record(
                     medicineId: line.MedicineId,
