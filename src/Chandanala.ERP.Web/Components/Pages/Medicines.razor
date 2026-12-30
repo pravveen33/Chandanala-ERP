@@ -82,6 +82,10 @@
                             <option value="@item.Id">@item.Name</option>
                         }
                     </select>
+                    <div class="input-group input-group-sm mt-1">
+                        <input class="form-control" @bind="quickManufacturerName" maxlength="150" placeholder="New manufacturer name..." />
+                        <button type="button" class="btn btn-outline-secondary" @onclick="QuickAddManufacturerAsync">Auto-Add</button>
+                    </div>
                 </div>
                 <div class="col-md-4 mb-3">
                     <label class="form-label">Category</label>
@@ -479,6 +483,7 @@
     private IReadOnlyList<MedicineDto> medicines = Array.Empty<MedicineDto>();
     private MedicineFormModel form = new();
     private List<LookupItem> manufacturers = new();
+    private string quickManufacturerName = string.Empty;
     private List<LookupItem> categories = new();
     private List<LookupItem> dosageForms = new();
     private List<LookupItem> routesOfAdministration = new();
@@ -492,6 +497,54 @@
     private Guid defaultStorageConditionId = Guid.Empty;
     private int customPackMultiplier = 1;
     private int customPackUnits = 10;
+    private async Task QuickAddManufacturerAsync()
+    {
+        var name = quickManufacturerName.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var existing = await CatalogDb.Manufacturers.AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Name.ToLower() == name.ToLower());
+
+        if (existing is null)
+        {
+            var existingCodes = (await CatalogDb.Manufacturers.AsNoTracking()
+                .Select(m => m.Code)
+                .ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var slug = new string(name.ToUpperInvariant().Where(char.IsLetterOrDigit).Take(10).ToArray());
+            var baseCode = string.IsNullOrEmpty(slug) ? "MFG" : $"MFG-{slug}";
+            var code = baseCode;
+            var suffix = 2;
+            while (existingCodes.Contains(code))
+            {
+                code = $"{baseCode}-{suffix++}";
+            }
+
+            var created = Manufacturer.Create(code, name);
+            CatalogDb.Manufacturers.Add(created);
+            await CatalogDb.SaveChangesAsync();
+
+            existing = created;
+            manufacturers = await CatalogDb.Manufacturers.AsNoTracking()
+                .Where(m => m.IsActive)
+                .OrderBy(m => m.Name)
+                .Select(m => new LookupItem(m.Id, m.Name))
+                .ToListAsync();
+            message = $"Manufacturer '{created.Name}' added with auto-generated code '{created.Code}'.";
+        }
+        else
+        {
+            message = $"Manufacturer '{existing.Name}' already exists — selected automatically.";
+        }
+
+        form.ManufacturerId = existing.Id;
+        quickManufacturerName = string.Empty;
+    }
+
     private void GenerateBarcode()
     {
         var existing = new HashSet<string>(
