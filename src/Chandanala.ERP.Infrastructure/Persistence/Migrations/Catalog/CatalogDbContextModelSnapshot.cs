@@ -184,6 +184,16 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Catalog
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AllowDistributionSale")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("AllowRetailSale")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<string>("ApplicableLicenceRequirements")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");

@@ -54,6 +54,14 @@ public sealed class MedicineConfiguration : IEntityTypeConfiguration<Medicine>
         builder.Property(x => x.PharmacistValidationRequired)
             .HasDefaultValue(false)
             .IsRequired();
+        builder.Property(x => x.AllowRetailSale)
+            .HasDefaultValue(true)
+            .HasSentinel(true)
+            .IsRequired();
+        builder.Property(x => x.AllowDistributionSale)
+            .HasDefaultValue(true)
+            .HasSentinel(true)
+            .IsRequired();
         builder.Property(x => x.ApplicableLicenceRequirements)
             .HasMaxLength(200);
         builder.Property(x => x.DispensingRestrictions)
