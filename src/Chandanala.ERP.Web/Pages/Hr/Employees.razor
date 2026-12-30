@@ -1,0 +1,163 @@
+@page "/hr/employees"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Employees</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Employees</h3>
+        <div class="text-muted small">Manage pharmacy &amp; distribution staff records and base salaries</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/hr/attendance" class="btn btn-sm btn-outline-primary">Attendance</a>
+        <a href="/hr/salaries" class="btn btn-sm btn-outline-secondary">Salary Runs</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Add Employee</div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Code *</label>
+                <input class="form-control form-control-sm" @bind="newCode" maxlength="40" placeholder="EMP-001" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1">Full Name *</label>
+                <input class="form-control form-control-sm" @bind="newName" maxlength="150" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Role *</label>
+                <input class="form-control form-control-sm" @bind="newRole" maxlength="80" placeholder="Pharmacist" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Phone</label>
+                <input class="form-control form-control-sm" @bind="newPhone" maxlength="20" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Base Salary *</label>
+                <input type="number" min="0" step="0.01" class="form-control form-control-sm" @bind="newSalary" />
+            </div>
+            <div class="col-6 col-md-1">
+                <button class="btn btn-sm btn-primary w-100" @onclick="AddEmployeeAsync">Add</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Role</th>
+                    <th>Phone</th>
+                    <th class="text-end">Base Salary</th>
+                    <th>Status</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (employees.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">No employees added yet.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var e in employees)
+                    {
+                        <tr>
+                            <td><code>@e.EmployeeCode</code></td>
+                            <td>@e.FullName</td>
+                            <td>@e.RoleTitle</td>
+                            <td>@(e.Phone ?? "-")</td>
+                            <td class="text-end">₹@e.MonthlyBaseSalary.ToString("N2")</td>
+                            <td>
+                                <span class="badge @(e.IsActive ? "bg-success" : "bg-secondary")">
+                                    @(e.IsActive ? "Active" : "Inactive")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ToggleActiveAsync(e)">
+                                    @(e.IsActive ? "Deactivate" : "Activate")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<Employee> employees = [];
+    private string newCode = string.Empty;
+    private string newName = string.Empty;
+    private string newRole = "Pharmacist";
+    private string? newPhone;
+    private decimal newSalary;
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        employees = await OperationsDb.Employees
+            .OrderBy(e => e.EmployeeCode)
+            .ToListAsync();
+    }
+
+    private async Task AddEmployeeAsync()
+    {
+        message = null;
+        isError = false;
+        try
+        {
+            var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+            var employee = Employee.Create(newCode, newName, newRole, today, newSalary, newPhone);
+            OperationsDb.Employees.Add(employee);
+            await OperationsDb.SaveChangesAsync();
+            newCode = string.Empty;
+            newName = string.Empty;
+            newPhone = null;
+            newSalary = 0m;
+            message = $"Added employee '{employee.EmployeeCode}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task ToggleActiveAsync(Employee employee)
+    {
+        if (employee.IsActive)
+            employee.Deactivate();
+        else
+            employee.Activate();
+
+        await OperationsDb.SaveChangesAsync();
+        await LoadAsync();
+    }
+}

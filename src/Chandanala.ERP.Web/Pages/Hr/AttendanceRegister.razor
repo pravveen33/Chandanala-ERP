@@ -1,0 +1,140 @@
+@page "/hr/attendance"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Attendance Register</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Daily Attendance Register</h3>
+        <div class="text-muted small">Mark Present, Absent, Half Day, Paid Leave, or Unpaid Leave</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/hr/employees" class="btn btn-sm btn-outline-secondary">Employees</a>
+        <a href="/hr/salaries" class="btn btn-sm btn-outline-primary">Salary Runs</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+}
+
+<div class="card shadow-sm mb-3">
+    <div class="card-body py-2 d-flex align-items-center gap-2">
+        <label class="form-label small mb-0 fw-semibold">Date:</label>
+        <input type="date" class="form-control form-control-sm" style="max-width: 180px;" @bind="selectedDate" />
+        <button class="btn btn-sm btn-outline-primary" @onclick="LoadAsync">Load</button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Employee</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th class="text-end">Mark</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (employees.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">No active employees found.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var e in employees)
+                    {
+                        var existing = recordsByEmployee.GetValueOrDefault(e.Id);
+                        <tr>
+                            <td><code>@e.EmployeeCode</code></td>
+                            <td>@e.FullName</td>
+                            <td>@e.RoleTitle</td>
+                            <td>
+                                <span class="badge bg-secondary">@(existing?.Status.ToString() ?? "Unmarked")</span>
+                            </td>
+                            <td class="text-end">
+                                @foreach (var status in Enum.GetValues<AttendanceStatus>())
+                                {
+                                    <button class="btn btn-sm @(existing?.Status == status ? "btn-primary" : "btn-outline-secondary") ms-1"
+                                            @onclick="() => MarkAsync(e.Id, status)">
+                                        @status
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private DateOnly selectedDate;
+    private List<Employee> employees = [];
+    private Dictionary<Guid, AttendanceRecord> recordsByEmployee = [];
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        selectedDate = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        employees = await OperationsDb.Employees
+            .AsNoTracking()
+            .Where(e => e.IsActive)
+            .OrderBy(e => e.EmployeeCode)
+            .ToListAsync();
+
+        var records = await OperationsDb.AttendanceRecords
+            .Where(r => r.AttendanceDate == selectedDate)
+            .ToListAsync();
+
+        recordsByEmployee = records.ToDictionary(r => r.EmployeeId);
+    }
+
+    private async Task MarkAsync(Guid employeeId, AttendanceStatus status)
+    {
+        message = null;
+        isError = false;
+        try
+        {
+            if (recordsByEmployee.TryGetValue(employeeId, out var existing))
+            {
+                existing.Update(status, existing.CheckInUtc, existing.CheckOutUtc, existing.Notes);
+            }
+            else
+            {
+                var created = AttendanceRecord.Create(employeeId, selectedDate, status);
+                OperationsDb.AttendanceRecords.Add(created);
+                recordsByEmployee[employeeId] = created;
+            }
+
+            await OperationsDb.SaveChangesAsync();
+            message = $"Saved attendance for {selectedDate:yyyy-MM-dd}.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+}

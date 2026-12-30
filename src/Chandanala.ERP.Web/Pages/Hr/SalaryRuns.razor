@@ -1,0 +1,221 @@
+@page "/hr/salaries"
+@rendermode InteractiveServer
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Domain.Operations.Entities
+@using Chandanala.ERP.Infrastructure.Persistence
+
+@inject OperationsDbContext OperationsDb
+@inject TimeProvider TimeProvider
+
+<PageTitle>Salary Runs</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h3 class="mb-0">Monthly Salary Runs</h3>
+        <div class="text-muted small">Generate draft runs from attendance, preview net pay, and approve / mark paid (no auto GL posting)</div>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/hr/employees" class="btn btn-sm btn-outline-secondary">Employees</a>
+        <a href="/hr/attendance" class="btn btn-sm btn-outline-secondary">Attendance</a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") py-2 small">@message</div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header fw-semibold">Generate Draft Salary Run</div>
+    <div class="card-body">
+        <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Year</label>
+                <input type="number" min="2000" max="2100" class="form-control form-control-sm" @bind="periodYear" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1">Month (1–12)</label>
+                <input type="number" min="1" max="12" class="form-control form-control-sm" @bind="periodMonth" />
+            </div>
+            <div class="col-12 col-md-3">
+                <button class="btn btn-sm btn-primary w-100" @onclick="GenerateDraftRunAsync">Generate Draft Run</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Run #</th>
+                    <th>Period</th>
+                    <th>Status</th>
+                    <th class="text-end">Slips</th>
+                    <th class="text-end">Gross</th>
+                    <th class="text-end">Deductions</th>
+                    <th class="text-end">Net</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (runs.Count == 0)
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">No salary runs generated yet.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var r in runs)
+                    {
+                        <tr>
+                            <td><code>@r.RunNumber</code></td>
+                            <td>@r.PeriodYear-@r.PeriodMonth.ToString("D2")</td>
+                            <td><span class="badge bg-secondary">@r.Status</span></td>
+                            <td class="text-end">@r.Slips.Count</td>
+                            <td class="text-end">₹@r.TotalGrossAmount.ToString("N2")</td>
+                            <td class="text-end">₹@r.TotalDeductions.ToString("N2")</td>
+                            <td class="text-end fw-semibold">₹@r.TotalNetAmount.ToString("N2")</td>
+                            <td class="text-end">
+                                @if (r.Status == SalaryRunStatus.Draft)
+                                {
+                                    <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => ApproveAsync(r)">Approve</button>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelAsync(r)">Cancel</button>
+                                }
+                                else if (r.Status == SalaryRunStatus.Approved)
+                                {
+                                    <button class="btn btn-sm btn-outline-success" @onclick="() => MarkPaidAsync(r)">Mark Paid</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private int periodYear;
+    private int periodMonth;
+    private List<SalaryRun> runs = [];
+    private string? message;
+    private bool isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = TimeProvider.GetUtcNow().UtcDateTime;
+        periodYear = today.Year;
+        periodMonth = today.Month;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        runs = await OperationsDb.SalaryRuns
+            .Include(r => r.Slips)
+            .OrderByDescending(r => r.CreatedUtc)
+            .Take(24)
+            .ToListAsync();
+    }
+
+    private async Task GenerateDraftRunAsync()
+    {
+        message = null;
+        isError = false;
+        try
+        {
+            var start = new DateOnly(periodYear, periodMonth, 1);
+            var daysInMonth = DateTime.DaysInMonth(periodYear, periodMonth);
+            var end = new DateOnly(periodYear, periodMonth, daysInMonth);
+
+            var employees = await OperationsDb.Employees
+                .AsNoTracking()
+                .Where(e => e.IsActive)
+                .OrderBy(e => e.EmployeeCode)
+                .ToListAsync();
+
+            var attendance = await OperationsDb.AttendanceRecords
+                .AsNoTracking()
+                .Where(a => a.AttendanceDate >= start && a.AttendanceDate <= end)
+                .ToListAsync();
+
+            var runNumber = $"SAL-{periodYear}{periodMonth:D2}-{TimeProvider.GetUtcNow():HHmmss}";
+            var run = SalaryRun.Create(runNumber, periodYear, periodMonth);
+
+            foreach (var emp in employees)
+            {
+                var empStatuses = attendance
+                    .Where(a => a.EmployeeId == emp.Id)
+                    .Select(a => a.Status);
+                var payableDays = SalarySlip.ComputePayableDays(empStatuses);
+                run.AddSlip(emp.Id, emp.MonthlyBaseSalary, daysInMonth, payableDays);
+            }
+
+            OperationsDb.SalaryRuns.Add(run);
+            await OperationsDb.SaveChangesAsync();
+            message = $"Generated draft run '{run.RunNumber}' with {run.Slips.Count} slip(s).";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task ApproveAsync(SalaryRun run)
+    {
+        try
+        {
+            run.Approve(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Approved '{run.RunNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task MarkPaidAsync(SalaryRun run)
+    {
+        try
+        {
+            run.MarkPaid(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Marked '{run.RunNumber}' as paid.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task CancelAsync(SalaryRun run)
+    {
+        try
+        {
+            run.Cancel(TimeProvider.GetUtcNow().UtcDateTime);
+            await OperationsDb.SaveChangesAsync();
+            isError = false;
+            message = $"Cancelled '{run.RunNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+}
