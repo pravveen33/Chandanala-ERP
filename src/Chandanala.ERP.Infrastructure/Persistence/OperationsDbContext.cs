@@ -26,6 +26,10 @@ public sealed class OperationsDbContext : DbContext, IOperationsDbContext
     public DbSet<StockTransferLine> StockTransferLines => Set<StockTransferLine>();
     public DbSet<StockCount> StockCounts => Set<StockCount>();
     public DbSet<StockCountItem> StockCountItems => Set<StockCountItem>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<AttendanceRecord> AttendanceRecords => Set<AttendanceRecord>();
+    public DbSet<SalaryRun> SalaryRuns => Set<SalaryRun>();
+    public DbSet<SalarySlip> SalarySlips => Set<SalarySlip>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
