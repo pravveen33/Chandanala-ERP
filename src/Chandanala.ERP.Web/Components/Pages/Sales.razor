@@ -76,7 +76,15 @@
 
     <div class="col-lg-5 mb-4">
         <div class="card shadow-sm">
-            <div class="card-header bg-primary text-white"><strong>@L["Sales_AddItem"]</strong></div>
+            <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center gap-2">
+                <strong>@L["Sales_AddItem"]</strong>
+                <button type="button"
+                        class="btn btn-sm @(counterSaleMode ? "btn-warning text-dark fw-semibold" : "btn-outline-light")"
+                        @onclick="ToggleCounterSaleMode"
+                        title="Quick retail counter sale mode for loose tablets (1, 2, 3 tabs)">
+                    Counter Sale (Loose Tabs)
+                </button>
+            </div>
             <div class="card-body">
 
                 <div class="mb-3">
@@ -115,6 +123,32 @@
                                 <div class="btn-group btn-group-sm w-100" role="group">
                                     <button type="button" class="btn @(sellLooseUnit ? "btn-outline-secondary" : "btn-secondary")" @onclick="() => OnUnitModeChanged(false)">@L["Sales_PackStrip"]</button>
                                     <button type="button" class="btn @(sellLooseUnit ? "btn-secondary" : "btn-outline-secondary")" @onclick="() => OnUnitModeChanged(true)">@L["Sales_LooseUnit"]</button>
+                                </div>
+                                @if (sellLooseUnit)
+                                {
+                                    <div class="d-flex flex-wrap align-items-center gap-1 mt-2" role="group" aria-label="Quick loose tablet quantities">
+                                        <span class="small text-muted me-1">Quick tabs:</span>
+                                        @foreach (var tabQty in QuickTabQuantities)
+                                        {
+                                            var qty = tabQty;
+                                            <button type="button"
+                                                    class="btn btn-sm @(lineQuantity == qty ? "btn-primary" : "btn-outline-primary")"
+                                                    @onclick="() => SetQuickTabQuantity(qty)">
+                                                @qty @(qty == 1 ? "Tab" : "Tabs")
+                                            </button>
+                                        }
+                                        <span class="small text-muted ms-auto">
+                                            &#8377;@lineRate.ToString("N2")/tab &middot; <strong>&#8377;@((lineQuantity * lineRate).ToString("N2"))</strong>
+                                        </span>
+                                    </div>
+                                }
+                            </div>
+                        }
+                        else if (counterSaleMode)
+                        {
+                            <div class="col-12 mb-2">
+                                <div class="form-text text-muted">
+                                    No pack size &gt; 1 configured for this item — billed as single unit. Set Pack Size (e.g. 1&times;10) in Medicines to split strips into loose tabs.
                                 </div>
                             </div>
                         }
@@ -473,6 +507,8 @@
     private decimal lineGstPercent = 0;
     private decimal lineDiscount = 0;
     private decimal unitsPerPack = 1m;
+    private static readonly int[] QuickTabQuantities = [1, 2, 3, 5, 10];
+    private bool counterSaleMode = false;
     private bool sellLooseUnit = false;
     private bool isGstInclusive = false;
 
@@ -686,6 +722,10 @@
                 .Select(p => p.Quantity)
                 .FirstOrDefaultAsync();
             unitsPerPack = packQty > 0m ? packQty : 1m;
+            if (counterSaleMode && unitsPerPack > 1m)
+            {
+                sellLooseUnit = true;
+            }
         }
 
         var medicineBatches = await OperationsDb.Batches.AsNoTracking()
@@ -722,6 +762,34 @@
 
         var medicine = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
         ApplyBatchPricing(batch, medicine);
+    }
+
+    private void ToggleCounterSaleMode()
+    {
+        counterSaleMode = !counterSaleMode;
+        if (counterSaleMode)
+        {
+            selectedWholesaleCustomerId = string.Empty;
+            selectedWholesaleCustomer = null;
+            selectedCustomerCode = string.Empty;
+            selectedCustomerOutstanding = 0m;
+            if (string.IsNullOrWhiteSpace(customerName))
+            {
+                customerName = "Walk-in Customer";
+            }
+            if (unitsPerPack > 1m)
+            {
+                OnUnitModeChanged(true);
+            }
+        }
+    }
+
+    private void SetQuickTabQuantity(int qty)
+    {
+        if (qty > 0)
+        {
+            lineQuantity = qty;
+        }
     }
 
     private void OnUnitModeChanged(bool loose)
