@@ -38,6 +38,7 @@ public sealed class MedicineConfiguration : IEntityTypeConfiguration<Medicine>
             .HasConversion<string>()
             .HasMaxLength(20)
             .HasDefaultValue(ProductStatus.Active)
+            .HasSentinel((ProductStatus)(-1))
             .IsRequired();
         builder.Property(x => x.HsnCode)
             .HasMaxLength(20);
