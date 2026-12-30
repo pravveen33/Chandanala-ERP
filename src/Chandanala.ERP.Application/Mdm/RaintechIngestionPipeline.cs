@@ -563,14 +563,14 @@ public sealed class RaintechIngestionPipeline : IRaintechIngestionPipeline
             return [];
         }
 
-        headers = SplitCsvLine(lines[0]);
+        headers = RaintechStagingReconciler.SplitCsvLine(lines[0]);
         var rows = new List<Dictionary<string, string>>(Math.Max(0, lines.Length - 1));
         for (var i = 1; i < lines.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(lines[i]))
                 continue;
 
-            var cols = SplitCsvLine(lines[i]);
+            var cols = RaintechStagingReconciler.SplitCsvLine(lines[i]);
             var row = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (var c = 0; c < headers.Length; c++)
             {
@@ -581,9 +581,6 @@ public sealed class RaintechIngestionPipeline : IRaintechIngestionPipeline
 
         return rows;
     }
-
-    private static string[] SplitCsvLine(string line) =>
-        line.Split(',').Select(c => c.Trim().Trim('"')).ToArray();
 
     private static string? GetMappedValue(
         IReadOnlyDictionary<string, string> row,
