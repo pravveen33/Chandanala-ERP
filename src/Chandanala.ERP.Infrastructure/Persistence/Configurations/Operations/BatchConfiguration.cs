@@ -12,6 +12,8 @@ public sealed class BatchConfiguration : IEntityTypeConfiguration<Batch>
         builder.Property(x => x.BatchNumber).HasMaxLength(60).IsRequired();
         builder.Property(x => x.PurchaseRate).HasPrecision(18, 2);
         builder.Property(x => x.Mrp).HasPrecision(18, 2);
+        builder.Property(x => x.Ptr).HasPrecision(18, 2);
+        builder.Property(x => x.Pts).HasPrecision(18, 2);
         builder.Property(x => x.SellingPrice).HasPrecision(18, 2);
         builder.Property(x => x.GstPercentage).HasPrecision(5, 2);
         builder.Property(x => x.ReservedQuantity).HasDefaultValue(0).IsRequired();

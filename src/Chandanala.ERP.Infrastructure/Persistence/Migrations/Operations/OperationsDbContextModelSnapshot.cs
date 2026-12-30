@@ -125,6 +125,14 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Migrations.Operations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal?>("Ptr")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal?>("Pts")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
                     b.Property<Guid?>("PurchaseId")
                         .HasColumnType("uuid");
 

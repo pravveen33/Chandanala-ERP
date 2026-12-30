@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Domain.Administration.Entities;
 using Chandanala.ERP.Domain.Operations.Entities;
 using Chandanala.ERP.Domain.Operations.Services;
@@ -122,7 +122,9 @@ public class PurchaseService
                             quantity: item.Quantity,
                             freeQuantity: item.FreeQuantity,
                             discountPercentage: item.DiscountPercentage,
-                            lineTotal: item.LineTotal);
+                            lineTotal: item.LineTotal,
+                            ptr: item.Ptr,
+                            pts: item.Pts);
                         procurementDb.PurchaseItems.Add(domainItem);
                         await ApplyStockInAsync(purchase, domainItem, token);
                     }
@@ -178,7 +180,9 @@ public class PurchaseService
                             quantity: item.Quantity,
                             freeQuantity: item.FreeQuantity,
                             discountPercentage: item.DiscountPercentage,
-                            lineTotal: item.LineTotal);
+                            lineTotal: item.LineTotal,
+                            ptr: item.Ptr,
+                            pts: item.Pts);
                         procurementDb.PurchaseItems.Add(domainItem);
                         await ApplyStockInAsync(existing, domainItem, token);
                     }
@@ -301,14 +305,16 @@ public class PurchaseService
                 gstPercentage: item.GstPercentage,
                 initialQuantity: receivedQty,
                 manufactureDate: item.ManufactureDate,
-                purchaseId: purchase.Id);
+                purchaseId: purchase.Id,
+                ptr: item.Ptr,
+                pts: item.Pts);
             operationsDb.Batches.Add(batch);
             await operationsDb.SaveChangesAsync(ct);
         }
         else
         {
             batch.ReceiveStock(receivedQty);
-            batch.UpdatePrices(item.PurchaseRate, item.Mrp, item.SellingPrice, item.GstPercentage);
+            batch.UpdatePrices(item.PurchaseRate, item.Mrp, item.SellingPrice, item.GstPercentage, item.Ptr, item.Pts);
         }
         operationsDb.StockTransactions.Add(StockTransaction.Record(
             medicineId: item.MedicineId,
