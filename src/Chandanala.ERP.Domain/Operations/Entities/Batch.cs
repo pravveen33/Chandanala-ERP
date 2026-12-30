@@ -14,6 +14,7 @@ public sealed class Batch : AuditableEntity
     private Batch() { }
     public Guid MedicineId { get; private set; }
     public Guid? PurchaseId { get; private set; }
+    public Guid? LocationId { get; private set; }
     public string BatchNumber { get; private set; } = string.Empty;
     public DateOnly? ManufactureDate { get; private set; }
     public DateOnly ExpiryDate { get; private set; }
@@ -42,16 +43,20 @@ public sealed class Batch : AuditableEntity
         decimal gstPercentage,
         int initialQuantity,
         DateOnly? manufactureDate = null,
-        Guid? purchaseId = null)
+        Guid? purchaseId = null,
+        Guid? locationId = null)
     {
         if (string.IsNullOrWhiteSpace(batchNumber))
             throw new ArgumentException("Batch number is required.");
         if (initialQuantity < 0)
             throw new ArgumentOutOfRangeException(nameof(initialQuantity));
+        if (locationId == Guid.Empty)
+            throw new ArgumentException("LocationId cannot be Guid.Empty.", nameof(locationId));
         return new Batch
         {
             MedicineId = medicineId,
             PurchaseId = purchaseId,
+            LocationId = locationId,
             BatchNumber = batchNumber.Trim(),
             ManufactureDate = manufactureDate,
             ExpiryDate = expiryDate,
@@ -63,6 +68,12 @@ public sealed class Batch : AuditableEntity
             QuantityAvailable = initialQuantity,
             IsActive = true
         };
+    }
+    public void AssignLocation(Guid? locationId)
+    {
+        if (locationId == Guid.Empty)
+            throw new ArgumentException("LocationId cannot be Guid.Empty.", nameof(locationId));
+        LocationId = locationId;
     }
     public void ReceiveStock(int quantity)
     {
