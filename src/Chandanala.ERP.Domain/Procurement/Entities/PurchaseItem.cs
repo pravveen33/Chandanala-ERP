@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Domain.Common.Base;
+using Chandanala.ERP.Domain.Common.Base;
 namespace Chandanala.ERP.Domain.Procurement.Entities;
 
 public sealed class PurchaseItem : AuditableEntity
@@ -11,6 +11,8 @@ public sealed class PurchaseItem : AuditableEntity
     public DateOnly ExpiryDate { get; private set; }
     public decimal PurchaseRate { get; private set; }
     public decimal Mrp { get; private set; }
+    public decimal? Ptr { get; private set; }
+    public decimal? Pts { get; private set; }
     public decimal SellingPrice { get; private set; }
     public decimal GstPercentage { get; private set; }
     public int Quantity { get; private set; }
@@ -31,7 +33,9 @@ public sealed class PurchaseItem : AuditableEntity
         int quantity,
         int freeQuantity,
         decimal discountPercentage,
-        decimal lineTotal)
+        decimal lineTotal,
+        decimal? ptr = null,
+        decimal? pts = null)
     {
         if (string.IsNullOrWhiteSpace(batchNumber))
             throw new ArgumentException("Batch number is required.");
@@ -46,6 +50,8 @@ public sealed class PurchaseItem : AuditableEntity
             ExpiryDate = expiryDate,
             PurchaseRate = purchaseRate,
             Mrp = mrp,
+            Ptr = ptr,
+            Pts = pts,
             SellingPrice = sellingPrice,
             GstPercentage = gstPercentage,
             Quantity = quantity,

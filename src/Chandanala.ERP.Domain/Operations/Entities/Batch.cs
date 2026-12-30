@@ -20,6 +20,8 @@ public sealed class Batch : AuditableEntity
     public DateOnly ExpiryDate { get; private set; }
     public decimal PurchaseRate { get; private set; }
     public decimal Mrp { get; private set; }
+    public decimal? Ptr { get; private set; }
+    public decimal? Pts { get; private set; }
     public decimal SellingPrice { get; private set; }
     public decimal GstPercentage { get; private set; }
     public int QuantityReceived { get; private set; }
@@ -44,7 +46,9 @@ public sealed class Batch : AuditableEntity
         int initialQuantity,
         DateOnly? manufactureDate = null,
         Guid? purchaseId = null,
-        Guid? locationId = null)
+        Guid? locationId = null,
+        decimal? ptr = null,
+        decimal? pts = null)
     {
         if (string.IsNullOrWhiteSpace(batchNumber))
             throw new ArgumentException("Batch number is required.");
@@ -62,6 +66,8 @@ public sealed class Batch : AuditableEntity
             ExpiryDate = expiryDate,
             PurchaseRate = purchaseRate,
             Mrp = mrp,
+            Ptr = ptr,
+            Pts = pts,
             SellingPrice = sellingPrice,
             GstPercentage = gstPercentage,
             QuantityReceived = initialQuantity,
@@ -125,10 +131,12 @@ public sealed class Batch : AuditableEntity
             throw new InvalidOperationException($"Cannot release {quantity} from batch '{BatchNumber}'. Reserved: {ReservedQuantity}.");
         ReservedQuantity -= quantity;
     }
-    public void UpdatePrices(decimal purchaseRate, decimal mrp, decimal sellingPrice, decimal gstPercentage)
+    public void UpdatePrices(decimal purchaseRate, decimal mrp, decimal sellingPrice, decimal gstPercentage, decimal? ptr = null, decimal? pts = null)
     {
         PurchaseRate = purchaseRate;
         Mrp = mrp;
+        Ptr = ptr;
+        Pts = pts;
         SellingPrice = sellingPrice;
         GstPercentage = gstPercentage;
     }
