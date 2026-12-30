@@ -21,6 +21,7 @@ public sealed class OperationsDbContext : DbContext, IOperationsDbContext
     public DbSet<InvoiceSequence> InvoiceSequences => Set<InvoiceSequence>();
     public DbSet<StockLedgerEntry> StockLedgerEntries => Set<StockLedgerEntry>();
     public DbSet<InventoryLocation> InventoryLocations => Set<InventoryLocation>();
+    public DbSet<StockReservation> StockReservations => Set<StockReservation>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
