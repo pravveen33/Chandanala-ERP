@@ -43,6 +43,44 @@ public static class FefoBatchSelector
             .ToList();
     }
 
+    /// <summary>
+    /// Selects sellable batches eligible for retail counter billing in strict FEFO order,
+    /// strictly excluding any batch assigned to a non-retail location (e.g. distribution godown).
+    /// </summary>
+    public static IReadOnlyList<Batch> SelectRetailSellableBatches(
+        IEnumerable<Batch> batches,
+        DateOnly asOfDate,
+        IReadOnlySet<Guid> retailSellableLocationIds,
+        bool includeUnassignedLegacyBatches = true)
+    {
+        ArgumentNullException.ThrowIfNull(batches);
+        ArgumentNullException.ThrowIfNull(retailSellableLocationIds);
+
+        return SelectSellableBatches(batches, asOfDate)
+            .Where(b => IsRetailLocationEligible(b, retailSellableLocationIds, includeUnassignedLegacyBatches))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Transition rule: batches with <c>LocationId == null</c> (created before PR 2 introduced
+    /// <c>InventoryLocation</c> with zero destructive backfill) remain eligible by default so
+    /// legacy store stock is not blocked. Any batch assigned to a non-null location that is not
+    /// in <paramref name="retailSellableLocationIds"/> (e.g. GODOWN-MAIN) is strictly excluded.
+    /// </summary>
+    public static bool IsRetailLocationEligible(
+        Batch batch,
+        IReadOnlySet<Guid> retailSellableLocationIds,
+        bool includeUnassignedLegacyBatches = true)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        ArgumentNullException.ThrowIfNull(retailSellableLocationIds);
+
+        if (batch.LocationId is null)
+            return includeUnassignedLegacyBatches;
+
+        return retailSellableLocationIds.Contains(batch.LocationId.Value);
+    }
+
     public static FefoAllocationResult AllocateFefo(
         IEnumerable<Batch> batches,
         int requestedQuantity,
@@ -50,13 +88,35 @@ public static class FefoBatchSelector
     {
         ArgumentNullException.ThrowIfNull(batches);
 
+        return AllocateFromOrderedBatches(SelectSellableBatches(batches, asOfDate), requestedQuantity);
+    }
+
+    public static FefoAllocationResult AllocateRetailFefo(
+        IEnumerable<Batch> batches,
+        int requestedQuantity,
+        DateOnly asOfDate,
+        IReadOnlySet<Guid> retailSellableLocationIds,
+        bool includeUnassignedLegacyBatches = true)
+    {
+        ArgumentNullException.ThrowIfNull(batches);
+        ArgumentNullException.ThrowIfNull(retailSellableLocationIds);
+
+        return AllocateFromOrderedBatches(
+            SelectRetailSellableBatches(batches, asOfDate, retailSellableLocationIds, includeUnassignedLegacyBatches),
+            requestedQuantity);
+    }
+
+    private static FefoAllocationResult AllocateFromOrderedBatches(
+        IReadOnlyList<Batch> orderedBatches,
+        int requestedQuantity)
+    {
         if (requestedQuantity <= 0)
             return new FefoAllocationResult([], 0, 0);
 
         var remaining = requestedQuantity;
         var allocations = new List<FefoBatchAllocation>();
 
-        foreach (var batch in SelectSellableBatches(batches, asOfDate))
+        foreach (var batch in orderedBatches)
         {
             if (remaining <= 0)
                 break;

@@ -14,7 +14,8 @@ public sealed class FefoAndReorderTests
         string batchNumber,
         DateOnly expiryDate,
         int quantity,
-        bool isActive = true)
+        bool isActive = true,
+        Guid? locationId = null)
     {
         var batch = Batch.Create(
             medicineId: Guid.NewGuid(),
@@ -24,7 +25,8 @@ public sealed class FefoAndReorderTests
             mrp: 15m,
             sellingPrice: 14m,
             gstPercentage: 12m,
-            initialQuantity: quantity);
+            initialQuantity: quantity,
+            locationId: locationId);
 
         if (!isActive)
         {
@@ -97,6 +99,76 @@ public sealed class FefoAndReorderTests
         Assert.True(FefoBatchSelector.IsNearExpiry(today, Today));
         Assert.True(FefoBatchSelector.IsNearExpiry(day90, Today));
         Assert.False(FefoBatchSelector.IsNearExpiry(day91, Today));
+    }
+
+    [Fact]
+    public void SelectRetailSellableBatches_SkipsGodownEvenWhenExpiringSooner_AndOrdersStoreBatchesFefo()
+    {
+        var retailStoreId = Guid.NewGuid();
+        var godownId = Guid.NewGuid();
+        var retailLocations = new HashSet<Guid> { retailStoreId };
+
+        var godownEarliest = CreateBatch("B-GODOWN", Today.AddDays(5), 50, locationId: godownId);
+        var storeLater = CreateBatch("B-STORE-2", Today.AddDays(60), 10, locationId: retailStoreId);
+        var storeEarlier = CreateBatch("B-STORE-1", Today.AddDays(20), 10, locationId: retailStoreId);
+
+        var retail = FefoBatchSelector.SelectRetailSellableBatches(
+            [godownEarliest, storeLater, storeEarlier],
+            Today,
+            retailLocations);
+
+        Assert.Equal(["B-STORE-1", "B-STORE-2"], retail.Select(b => b.BatchNumber).ToArray());
+
+        // Wholesale / non-retail selection keeps access to godown batches in strict FEFO order.
+        var allSellable = FefoBatchSelector.SelectSellableBatches(
+            [godownEarliest, storeLater, storeEarlier],
+            Today);
+
+        Assert.Equal(["B-GODOWN", "B-STORE-1", "B-STORE-2"], allSellable.Select(b => b.BatchNumber).ToArray());
+    }
+
+    [Fact]
+    public void AllocateRetailFefo_ReportsShortageRatherThanConsumingGodownStock()
+    {
+        var retailStoreId = Guid.NewGuid();
+        var godownId = Guid.NewGuid();
+        var retailLocations = new HashSet<Guid> { retailStoreId };
+
+        var godown = CreateBatch("B-GODOWN", Today.AddDays(10), 100, locationId: godownId);
+        var store = CreateBatch("B-STORE", Today.AddDays(30), 6, locationId: retailStoreId);
+
+        var result = FefoBatchSelector.AllocateRetailFefo([godown, store], requestedQuantity: 10, Today, retailLocations);
+
+        Assert.False(result.IsFullyAllocated);
+        Assert.Equal(6, result.TotalAllocated);
+        Assert.Equal(4, result.ShortageQuantity);
+        Assert.Single(result.Allocations);
+        Assert.Equal("B-STORE", result.Allocations[0].BatchNumber);
+    }
+
+    [Fact]
+    public void SelectRetailSellableBatches_LegacyNullLocationId_EligibleByDefaultAndExcludedWhenStrict()
+    {
+        var retailStoreId = Guid.NewGuid();
+        var godownId = Guid.NewGuid();
+        var retailLocations = new HashSet<Guid> { retailStoreId };
+
+        var legacyNull = CreateBatch("B-LEGACY", Today.AddDays(15), 8, locationId: null);
+        var store = CreateBatch("B-STORE", Today.AddDays(30), 10, locationId: retailStoreId);
+        var godown = CreateBatch("B-GODOWN", Today.AddDays(5), 20, locationId: godownId);
+
+        var defaultResult = FefoBatchSelector.SelectRetailSellableBatches(
+            [godown, store, legacyNull],
+            Today,
+            retailLocations);
+        Assert.Equal(["B-LEGACY", "B-STORE"], defaultResult.Select(b => b.BatchNumber).ToArray());
+
+        var strictResult = FefoBatchSelector.SelectRetailSellableBatches(
+            [godown, store, legacyNull],
+            Today,
+            retailLocations,
+            includeUnassignedLegacyBatches: false);
+        Assert.Equal(["B-STORE"], strictResult.Select(b => b.BatchNumber).ToArray());
     }
 
     [Fact]
