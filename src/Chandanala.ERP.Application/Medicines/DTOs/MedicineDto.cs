@@ -34,6 +34,8 @@ public sealed class MedicineDto
     public int MaximumStock { get; init; }
     public int ReorderLevel { get; init; }
     public bool RequiresPrescription { get; init; }
+    public bool AllowRetailSale { get; init; } = true;
+    public bool AllowDistributionSale { get; init; } = true;
     public bool IsActive { get; init; }
     public bool IsDiscontinued { get; init; }
 }

@@ -31,4 +31,6 @@ public sealed record UpdateMedicineCommand(
     ProductStatus Status = ProductStatus.Active,
     Guid? RouteOfAdministrationId = null,
     Guid? ReleaseTypeId = null,
-    Guid? PackagingTypeId = null);
+    Guid? PackagingTypeId = null,
+    bool AllowRetailSale = true,
+    bool AllowDistributionSale = true);

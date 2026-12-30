@@ -44,6 +44,8 @@ public sealed class GetMedicineByIdQueryHandler
                 MaximumStock = m.MaximumStock,
                 ReorderLevel = m.ReorderLevel,
                 RequiresPrescription = m.RequiresPrescription,
+                AllowRetailSale = m.AllowRetailSale,
+                AllowDistributionSale = m.AllowDistributionSale,
                 IsActive = m.IsActive,
                 IsDiscontinued = m.IsDiscontinued
             })

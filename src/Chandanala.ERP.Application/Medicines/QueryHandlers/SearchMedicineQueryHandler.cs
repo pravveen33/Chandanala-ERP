@@ -1,4 +1,4 @@
-﻿using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Medicines.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace Chandanala.ERP.Application.Medicines.QueryHandlers;
@@ -46,6 +46,8 @@ public sealed class SearchMedicineQueryHandler
                 MaximumStock = m.MaximumStock,
                 ReorderLevel = m.ReorderLevel,
                 RequiresPrescription = m.RequiresPrescription,
+                AllowRetailSale = m.AllowRetailSale,
+                AllowDistributionSale = m.AllowDistributionSale,
                 IsActive = m.IsActive,
                 IsDiscontinued = m.IsDiscontinued
             })
