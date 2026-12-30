@@ -3,10 +3,14 @@
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 
 @using Microsoft.EntityFrameworkCore
+@using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Application.Finance.Services
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Infrastructure.Persistence
 
 @inject OperationsDbContext OperationsDb
+@inject IFinanceDbContext FinanceDb
+@inject ISalaryJournalDraftService SalaryDraftService
 @inject TimeProvider TimeProvider
 
 <PageTitle>Salary Runs</PageTitle>
@@ -88,7 +92,19 @@
                                 }
                                 else if (r.Status == SalaryRunStatus.Approved)
                                 {
-                                    <button class="btn btn-sm btn-outline-success" @onclick="() => MarkPaidAsync(r)">Mark Paid</button>
+                                    <button class="btn btn-sm btn-outline-success me-1" @onclick="() => MarkPaidAsync(r)">Mark Paid</button>
+                                }
+                                @if (r.Status is SalaryRunStatus.Approved or SalaryRunStatus.Paid)
+                                {
+                                    var refKey = SalaryJournalDraftService.BuildReferenceKey(r);
+                                    if (existingDraftVoucherNumbers.Contains(refKey))
+                                    {
+                                        <span class="badge bg-info text-dark" title="@refKey">Draft Created</span>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => CreateDraftJournalAsync(r)">Create Draft Journal</button>
+                                    }
                                 }
                             </td>
                         </tr>
@@ -103,6 +119,7 @@
     private int periodYear;
     private int periodMonth;
     private List<SalaryRun> runs = [];
+    private HashSet<string> existingDraftVoucherNumbers = new(StringComparer.OrdinalIgnoreCase);
     private string? message;
     private bool isError;
 
@@ -121,6 +138,20 @@
             .OrderByDescending(r => r.CreatedUtc)
             .Take(24)
             .ToListAsync();
+
+        var voucherNumbers = runs
+            .Select(SalaryJournalDraftService.BuildReferenceKey)
+            .Distinct()
+            .ToList();
+
+        existingDraftVoucherNumbers = voucherNumbers.Count == 0
+            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            : (await FinanceDb.JournalEntries
+                .AsNoTracking()
+                .Where(j => voucherNumbers.Contains(j.VoucherNumber))
+                .Select(j => j.VoucherNumber)
+                .ToListAsync())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task GenerateDraftRunAsync()
@@ -196,6 +227,24 @@
             await LoadAsync();
         }
         catch (Exception ex) when (ex is InvalidOperationException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task CreateDraftJournalAsync(SalaryRun run)
+    {
+        try
+        {
+            var result = await SalaryDraftService.CreateDraftAsync(run);
+            isError = false;
+            message = result.AlreadyExists
+                ? $"Draft journal '{result.VoucherNumber}' already exists."
+                : $"Created draft journal '{result.VoucherNumber}' (Debit/Credit: ₹{result.TotalDebit:N2}). Review in Finance before posting.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             isError = true;
             message = ex.Message;
