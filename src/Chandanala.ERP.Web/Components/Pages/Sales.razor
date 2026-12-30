@@ -32,6 +32,7 @@
 @using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
+@inject OperationsDbContext OperationsDbConcrete
 @inject IInvoiceNumberGenerator InvoiceNumberGenerator
 @inject ISalePostingService SalePostingService
 @inject IPartyLedgerService PartyLedgerService
@@ -82,7 +83,7 @@
                     <label class="form-label" for="sales-medicine-select">@L["Sales_Medicine"]</label>
                     <select id="sales-medicine-select" class="form-select" value="@selectedMedicineId" @onchange="OnMedicineChanged">
                         <option value="0">@L["Sales_SelectMedicine"]</option>
-                        @foreach (var m in medicines)
+                        @foreach (var m in SelectableMedicines)
                         {
                             <option value="@m.Id">@m.BrandName (@m.GenericName)</option>
                         }
@@ -446,6 +447,10 @@
 
 @code {
     private List<Medicine> medicines = new();
+    private HashSet<Guid> retailSellableLocationIds = [];
+    private bool IsRetailSale => selectedWholesaleCustomer is null && string.IsNullOrWhiteSpace(selectedWholesaleCustomerId);
+    private IReadOnlyList<Medicine> SelectableMedicines =>
+        SalesChannelGuard.FilterMedicinesForChannel(medicines, IsRetailSale);
     private Dictionary<Guid, int> packSizeQuantities = new();
     private List<Batch> availableBatches = new();
     private List<Sale> recentSales = new();
@@ -587,6 +592,13 @@
             .OrderBy(m => m.BrandName)
             .ToListAsync();
 
+        retailSellableLocationIds = (await OperationsDbConcrete.InventoryLocations
+            .AsNoTracking()
+            .Where(l => l.IsActive && l.IsRetailSellable)
+            .Select(l => l.Id)
+            .ToListAsync())
+            .ToHashSet();
+
         var packSizes = await catalogDb.PackSizes.AsNoTracking().ToListAsync();
         packSizeQuantities = packSizes.ToDictionary(
             p => p.Id,
@@ -654,6 +666,12 @@
         if (selectedMedicineId == Guid.Empty) return;
 
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
+        if (!medicine.IsAllowedForChannel(IsRetailSale))
+        {
+            message = $"Medicine '{medicine.BrandName}' is not enabled for {(IsRetailSale ? "retail" : "distribution/wholesale")} sales.";
+            selectedMedicineId = Guid.Empty;
+            return;
+        }
         lineMrp = 0m;
         lineRate = 0m;
         lineGstPercent = medicine.GstPercent;
@@ -673,8 +691,13 @@
         var medicineBatches = await OperationsDb.Batches.AsNoTracking()
             .Where(b => b.IsActive && b.MedicineId == selectedMedicineId)
             .ToListAsync();
-        availableBatches = FefoBatchSelector
-            .SelectSellableBatches(medicineBatches, DateOnly.FromDateTime(DateTime.UtcNow))
+        availableBatches = SalesChannelGuard
+            .SelectBatchesForChannel(
+                medicineBatches,
+                DateOnly.FromDateTime(DateTime.UtcNow),
+                IsRetailSale,
+                retailSellableLocationIds,
+                includeUnassignedLegacyBatches: true)
             .ToList();
 
         // Default to the earliest-expiry batch, matching FEFO Ã¢â‚¬â€ user can override.
@@ -779,6 +802,11 @@
         }
 
         var medicine = medicines.First(m => m.Id == selectedMedicineId);
+        if (!medicine.IsAllowedForChannel(IsRetailSale))
+        {
+            message = $"Medicine '{medicine.BrandName}' is not enabled for {(IsRetailSale ? "retail" : "distribution/wholesale")} sales.";
+            return;
+        }
         var amount = gross - lineDiscount;
         var gstBreakdown = isGstInclusive
             ? RetailPricingCalculator.ExtractInclusiveGst(amount, lineGstPercent)
@@ -822,6 +850,9 @@
 
         if (!Guid.TryParse(selectedWholesaleCustomerId, out var customerId))
         {
+            selectedMedicineId = Guid.Empty;
+            selectedBatchId = Guid.Empty;
+            availableBatches = new();
             return;
         }
 
@@ -831,6 +862,9 @@
             return;
         }
 
+        selectedMedicineId = Guid.Empty;
+        selectedBatchId = Guid.Empty;
+        availableBatches = new();
         selectedWholesaleCustomer = customer;
         selectedCustomerCode = customer.CustomerCode;
         customerName = customer.FullName;
@@ -1003,6 +1037,12 @@
                 if (freshBatch is null || freshBatch.QuantityAvailable < entry.RequiredBaseUnits)
                 {
                     message = $"Stock changed since this item was added â€” {entry.Sample.MedicineName} / {entry.Sample.BatchNo} no longer has enough available quantity. Please review the cart.";
+                    return;
+                }
+
+                if (IsRetailSale && !FefoBatchSelector.IsRetailLocationEligible(freshBatch, retailSellableLocationIds, includeUnassignedLegacyBatches: true))
+                {
+                    message = $"Batch '{entry.Sample.BatchNo}' for '{entry.Sample.MedicineName}' belongs to a non-retail location and cannot be sold on a retail bill.";
                     return;
                 }
 
