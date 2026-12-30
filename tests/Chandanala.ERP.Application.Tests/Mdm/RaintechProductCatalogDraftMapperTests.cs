@@ -126,4 +126,94 @@ public sealed class RaintechProductCatalogDraftMapperTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void MapFromCsv_RaintechSplitRateColumns_SumsCgstSgstAndPrefersPositiveIgst()
+    {
+        const string csv =
+            "ProductID,ProductName,CGSTPer,SGSTPer,IGSTPer\n" +
+            "RT-1,Dolo 650,6,6,0\n" +
+            "RT-2,Insulin Vial,0,0,18\n";
+
+        var drafts = RaintechProductCatalogDraftMapper.MapFromCsv(
+            csv,
+            "FY2025-26",
+            "sample_raintech.csv",
+            LegacyErpSourceType.Raintech);
+
+        Assert.Equal(2, drafts.Count);
+
+        var dolo = drafts.Single(d => d.ExternalProductId == "RT-1");
+        Assert.Equal("Dolo 650", dolo.ProductName);
+        Assert.Equal(12m, dolo.GstPercent);
+        Assert.Null(dolo.HsnCode);
+        Assert.Null(dolo.ManufacturerName);
+        Assert.Null(dolo.PackSize);
+
+        var insulin = drafts.Single(d => d.ExternalProductId == "RT-2");
+        Assert.Equal("Insulin Vial", insulin.ProductName);
+        Assert.Equal(18m, insulin.GstPercent);
+    }
+
+    [Fact]
+    public void MapFromCsv_MargStyleAliases_MapsItemCodeItemNameAndGstPer()
+    {
+        const string csv =
+            "ItemCode,ItemName,GSTPer\n" +
+            "MRG-101,Augmentin 625,12\n";
+
+        var drafts = RaintechProductCatalogDraftMapper.MapFromCsv(
+            csv,
+            "FY2025-26",
+            "sample_marg.csv",
+            LegacyErpSourceType.MargErp);
+
+        var draft = Assert.Single(drafts);
+        Assert.Equal("MRG-101", draft.ExternalProductId);
+        Assert.Equal("Augmentin 625", draft.ProductName);
+        Assert.Equal(12m, draft.GstPercent);
+        Assert.Null(draft.HsnCode);
+        Assert.Null(draft.ManufacturerName);
+        Assert.Null(draft.PackSize);
+    }
+
+    [Fact]
+    public void MapFromCsv_ProfitMakerStyleAliases_MapsProdCodeProdNameAndTaxPer()
+    {
+        const string csv =
+            "ProdCode,ProdName,TaxPer\n" +
+            "PM-202,Pan D,12%\n";
+
+        var drafts = RaintechProductCatalogDraftMapper.MapFromCsv(
+            csv,
+            "FY2025-26",
+            "sample_profitmaker.csv",
+            LegacyErpSourceType.ProfitMaker);
+
+        var draft = Assert.Single(drafts);
+        Assert.Equal("PM-202", draft.ExternalProductId);
+        Assert.Equal("Pan D", draft.ProductName);
+        Assert.Equal(12m, draft.GstPercent);
+        Assert.Null(draft.HsnCode);
+        Assert.Null(draft.ManufacturerName);
+        Assert.Null(draft.PackSize);
+    }
+
+    [Fact]
+    public void MapFromCsv_TaxAmountsWithoutRateColumns_LeavesGstAndOptionalFieldsNull()
+    {
+        const string csv =
+            "ProductID,ProductName,CGSTAmt,SGSTAmt,IGSTAmt\n" +
+            "RT-3,Calpol 500,9.00,9.00,0.00\n";
+
+        var drafts = RaintechProductCatalogDraftMapper.MapFromCsv(csv, "FY2024-25", "sample_raintech.csv");
+
+        var draft = Assert.Single(drafts);
+        Assert.Equal("RT-3", draft.ExternalProductId);
+        Assert.Equal("Calpol 500", draft.ProductName);
+        Assert.Null(draft.GstPercent);
+        Assert.Null(draft.HsnCode);
+        Assert.Null(draft.ManufacturerName);
+        Assert.Null(draft.PackSize);
+    }
 }
