@@ -411,7 +411,7 @@
                                             {
                                                 <span class="text-nowrap">
                                                     <code>@batch.BatchNumber</code>
-                                                    <span class="text-muted">(@batch.ExpiryDate.ToString("MM/yy"), Qty @batch.QuantityAvailable)</span>
+                                                    <span class="text-muted">(@(batch.ManufactureDate.HasValue ? $"MFD {batch.ManufactureDate.Value:MM/yy}, " : "")EXP @batch.ExpiryDate.ToString("MM/yy"), Qty @batch.QuantityAvailable)</span>
                                                 </span>
                                             }
                                             @if (medBatches.Count > 3)
@@ -858,13 +858,13 @@
                 .Where(b => b.IsActive && b.Status == BatchStatus.Active && b.QuantityAvailable > 0)
                 .OrderBy(b => b.ExpiryDate)
                 .ThenBy(b => b.BatchNumber)
-                .Select(b => new { b.MedicineId, b.BatchNumber, b.ExpiryDate, b.QuantityAvailable })
+                .Select(b => new { b.MedicineId, b.BatchNumber, b.ManufactureDate, b.ExpiryDate, b.QuantityAvailable })
                 .ToListAsync();
             activeBatchesByMedicine = activeBatches
                 .GroupBy(b => b.MedicineId)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.Select(b => new ActiveBatchSummary(b.BatchNumber, b.ExpiryDate, b.QuantityAvailable)).ToList());
+                    g => g.Select(b => new ActiveBatchSummary(b.BatchNumber, b.ManufactureDate, b.ExpiryDate, b.QuantityAvailable)).ToList());
             manufacturers = await CatalogDb.Manufacturers.AsNoTracking()
                 .OrderBy(x => x.Name).Select(x => new LookupItem(x.Id, x.Name)).ToListAsync();
             categories = await CatalogDb.Categories.AsNoTracking()
@@ -909,7 +909,7 @@
             isLoading = false;
         }
     }
-    private sealed record ActiveBatchSummary(string BatchNumber, DateOnly ExpiryDate, int QuantityAvailable);
+    private sealed record ActiveBatchSummary(string BatchNumber, DateOnly? ManufactureDate, DateOnly ExpiryDate, int QuantityAvailable);
     private Dictionary<Guid, List<ActiveBatchSummary>> activeBatchesByMedicine = new();
     private string selectedScheduleFilter = string.Empty;
     private string selectedChannelFilter = "All";
