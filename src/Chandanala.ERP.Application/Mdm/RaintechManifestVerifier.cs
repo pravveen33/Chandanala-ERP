@@ -24,6 +24,8 @@ public static class RaintechManifestVerifier
     {
         ArgumentNullException.ThrowIfNull(manifestCsv);
 
+        manifestCsv = manifestCsv.TrimStart('\uFEFF');
+
         var lines = manifestCsv
             .Split(["\r\n", "\n", "\r"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
