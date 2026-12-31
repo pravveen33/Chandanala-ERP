@@ -226,6 +226,59 @@ public sealed class RaintechIngestionPipelineTests
         }
     }
 
+    [Fact]
+    public void Execute_BomPrefixedManifestHeader_VerifiesAndParsesCleanly()
+    {
+        var fyDir = CreateTempDir("raintech-pipe-bom-manifest");
+        try
+        {
+            WriteFile(fyDir, "Purchases.csv",
+                "Date,InvoiceNo,SupplierID,GrandTotal\n" +
+                "2024-04-01,P-10,SUP-10,150.00\n");
+            WriteFile(fyDir, "Purchase_Details.csv",
+                "InvoiceNo,ProductName,ProductID,Qty,FreeQty\n" +
+                "P-10,Dolo 650,PRD-10,5,0\n");
+            WriteFile(fyDir, "Stock_Movements.csv",
+                "ProductID,StockIN,StockOUT\n" +
+                "PRD-10,5,0\n");
+
+            var sb = new StringBuilder();
+            sb.AppendLine("\uFEFF\"FileName\",\"Length\",\"SHA256\"");
+            foreach (var file in Directory.GetFiles(fyDir, "*.csv").OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileName(file);
+                var info = new FileInfo(file);
+                using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                var hash = RaintechManifestVerifier.ComputeSha256Hex(stream);
+                sb.AppendLine($"\"{name}\",\"{info.Length}\",\"{hash}\"");
+            }
+
+            File.WriteAllText(
+                Path.Combine(fyDir, RaintechStagingReconciler.ManifestFileName),
+                sb.ToString(),
+                new UTF8Encoding(false));
+
+            var store = new InMemoryMdmIngestionStateStore();
+            var pipeline = new RaintechIngestionPipeline(store);
+
+            var result = pipeline.Execute(new RaintechIngestionRequest(
+                StagingDirectoryPath: fyDir,
+                FiscalYearLabel: "FY2022-23",
+                TimestampUtc: FixedUtc));
+
+            Assert.True(result.ManifestVerified);
+            Assert.False(result.ShortCircuited);
+            Assert.Null(result.FailureReason);
+            Assert.Equal(3, result.TotalProcessed);
+            Assert.Equal(3, result.MatchedCount);
+            Assert.Empty(result.Exceptions);
+        }
+        finally
+        {
+            Directory.Delete(fyDir, recursive: true);
+        }
+    }
+
     private static string CreateTempDir(string prefix)
     {
         var dir = Path.Combine(Path.GetTempPath(), $"{prefix}-{Guid.NewGuid():N}");
