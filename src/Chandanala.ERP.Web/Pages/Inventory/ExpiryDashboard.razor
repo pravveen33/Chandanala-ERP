@@ -8,8 +8,8 @@
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Infrastructure.Persistence
 
-@inject OperationsDbContext OperationsDb
-@inject ICatalogDbContext CatalogDb
+@inject IDbContextFactory<OperationsDbContext> OperationsDbFactory
+@inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject TimeProvider TimeProvider
 
 <PageTitle>Expiry Dashboard</PageTitle>
@@ -24,18 +24,31 @@
 
 <div class="row g-2 mb-3">
     <div class="col-auto">
-        <span class="badge bg-danger">Expired: @rows.Count(r => r.DaysRemaining < 0)</span>
+        <span class="badge bg-danger">Expired: @summary.ExpiredCount</span>
     </div>
     <div class="col-auto">
-        <span class="badge bg-warning text-dark">0–30 Days: @rows.Count(r => r.DaysRemaining is >= 0 and <= 30)</span>
+        <span class="badge bg-warning text-dark">0–30 Days: @summary.Days0To30Count</span>
     </div>
     <div class="col-auto">
-        <span class="badge bg-info text-dark">31–60 Days: @rows.Count(r => r.DaysRemaining is > 30 and <= 60)</span>
+        <span class="badge bg-info text-dark">31–60 Days: @summary.Days31To60Count</span>
     </div>
     <div class="col-auto">
-        <span class="badge bg-secondary">61–90 Days: @rows.Count(r => r.DaysRemaining is > 60 and <= 90)</span>
+        <span class="badge bg-secondary">61–90 Days: @summary.Days61To90Count</span>
     </div>
+    @if (summary.UnassignedLocationCount > 0)
+    {
+        <div class="col-auto">
+            <span class="badge bg-dark">Unassigned Location: @summary.UnassignedLocationCount</span>
+        </div>
+    }
 </div>
+
+@if (summary.TotalCount > MaxDisplayRows)
+{
+    <div class="alert alert-info py-2 small mb-3" role="status">
+        Showing earliest <strong>@MaxDisplayRows</strong> of <strong>@summary.TotalCount</strong> matching batches (bucket counts above include all active batches within 90 days, including unassigned locations).
+    </div>
+}
 
 <div class="card shadow-sm">
     <div class="table-responsive">
@@ -94,8 +107,10 @@
 </div>
 
 @code {
+    private const int MaxDisplayRows = 200;
     private sealed record ExpiryRow(string MedicineName, string BatchNumber, DateOnly ExpiryDate, int DaysRemaining, int QuantityAvailable);
 
+    private ExpiryBucketSummary summary = new(0, 0, 0, 0, 0);
     private List<ExpiryRow> rows = [];
 
     protected override async Task OnInitializedAsync()
@@ -103,19 +118,24 @@
         var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
         var horizon = today.AddDays(FefoBatchSelector.DefaultNearExpiryDays);
 
-        var batches = await OperationsDb.Batches
+        await using var operationsDb = await OperationsDbFactory.CreateDbContextAsync();
+        var batches = await operationsDb.Batches
             .AsNoTracking()
             .Where(b => b.IsActive && b.QuantityAvailable > 0 && b.ExpiryDate <= horizon)
             .OrderBy(b => b.ExpiryDate)
+            .ThenBy(b => b.BatchNumber)
             .ToListAsync();
 
-        var medicineIds = batches.Select(b => b.MedicineId).Distinct().ToList();
-        var names = await CatalogDb.Medicines
+        summary = ExpiryBucketCalculator.Summarize(batches, today, FefoBatchSelector.DefaultNearExpiryDays);
+
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+        var names = await catalogDb.Medicines
             .AsNoTracking()
-            .Where(m => medicineIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.BrandName })
             .ToDictionaryAsync(m => m.Id, m => m.BrandName);
 
         rows = batches
+            .Take(MaxDisplayRows)
             .Select(b => new ExpiryRow(
                 names.GetValueOrDefault(b.MedicineId, "Unknown"),
                 b.BatchNumber,

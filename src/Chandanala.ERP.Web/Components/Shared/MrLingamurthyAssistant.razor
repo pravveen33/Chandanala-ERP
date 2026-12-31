@@ -22,14 +22,7 @@
         <header class="ai-panel-header">
             <div class="d-flex align-items-center gap-2">
                 <div class="ai-avatar ai-avatar-sm" aria-hidden="true">
-                    @if (!imageFailed)
-                    {
-                        <img src="/images/mr-lingamurthy.png" alt="@L["AiPharm_Title"]" @onerror="OnImageError" />
-                    }
-                    else
-                    {
-                        <span>ML</span>
-                    }
+                    <span>ML</span>
                 </div>
                 <div>
                     <h2 id="ml-assistant-title" class="ai-title mb-0">@L["AiPharm_Title"]</h2>
@@ -97,21 +90,13 @@
         aria-label="@L["AiPharm_OpenAssistant"]"
         aria-expanded="@isOpen"
         title="@L["AiPharm_Title"]">
-    @if (!imageFailed)
-    {
-        <img src="/images/mr-lingamurthy.png" alt="@L["AiPharm_Title"]" @onerror="OnImageError" />
-    }
-    else
-    {
-        <span class="ai-fab-monogram" aria-hidden="true">ML</span>
-    }
+    <span class="ai-fab-monogram" aria-hidden="true">ML</span>
     <span class="ai-fab-indicator @(isAiEnabled ? "is-active" : "is-disabled")" aria-hidden="true"></span>
 </button>
 
 @code {
     private bool isOpen;
     private bool isAiEnabled;
-    private bool imageFailed;
     private string currentRelativePath = string.Empty;
 
     private string CurrentContextLabel
@@ -183,11 +168,6 @@
         {
             ClosePanel();
         }
-    }
-
-    private void OnImageError()
-    {
-        imageFailed = true;
     }
 
     public void Dispose()
