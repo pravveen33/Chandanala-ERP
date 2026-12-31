@@ -87,15 +87,80 @@
             </div>
             <div class="card-body">
 
-                <div class="mb-3">
+                <div class="mb-3 position-relative">
                     <label class="form-label" for="sales-medicine-select">@L["Sales_Medicine"]</label>
-                    <select id="sales-medicine-select" class="form-select" value="@selectedMedicineId" @onchange="OnMedicineChanged">
-                        <option value="0">@L["Sales_SelectMedicine"]</option>
-                        @foreach (var m in SelectableMedicines)
+                    <div class="input-group">
+                        <input id="sales-medicine-select"
+                               type="search"
+                               class="form-control"
+                               placeholder="Type 2+ chars: brand, generic, HSN, or code..."
+                               autocomplete="off"
+                               role="combobox"
+                               aria-expanded="@medicinePicker.IsOpen"
+                               aria-autocomplete="list"
+                               value="@medicinePicker.Query"
+                               @oninput="OnMedicineSearchInput"
+                               @onkeydown="OnMedicineSearchKeyDown" />
+                        @if (selectedMedicineId != Guid.Empty || !string.IsNullOrEmpty(medicinePicker.Query))
                         {
-                            <option value="@m.Id">@m.BrandName (@m.GenericName)</option>
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    aria-label="Clear medicine search"
+                                    @onclick="ClearSelectedMedicine">
+                                &times;
+                            </button>
                         }
-                    </select>
+                    </div>
+                    @if (medicinePicker.IsOpen)
+                    {
+                        <div class="list-group position-absolute w-100 shadow-sm mt-1"
+                             style="z-index: 1050; max-height: 300px; overflow-y: auto;"
+                             role="listbox"
+                             aria-label="Medicine search results">
+                            @if (isSearchingMedicines)
+                            {
+                                <div class="list-group-item py-2 text-muted small">Searching...</div>
+                            }
+                            else if (medicinePicker.Suggestions.Count == 0)
+                            {
+                                <div class="list-group-item py-2 text-muted small">No matching active medicines found.</div>
+                            }
+                            else
+                            {
+                                @for (var i = 0; i < medicinePicker.Suggestions.Count; i++)
+                                {
+                                    var index = i;
+                                    var suggestion = medicinePicker.Suggestions[i];
+                                    var isHighlighted = index == medicinePicker.HighlightedIndex;
+                                    <button type="button"
+                                            class="list-group-item list-group-item-action py-2 px-2 text-start @(isHighlighted ? "active" : "")"
+                                            role="option"
+                                            aria-selected="@isHighlighted"
+                                            @onclick="() => SelectMedicineSuggestionAsync(suggestion)">
+                                        <div class="d-flex justify-content-between align-items-center gap-2">
+                                            <strong class="text-truncate">@suggestion.BrandName</strong>
+                                            <code class="small @(isHighlighted ? "text-white" : "text-muted") flex-shrink-0">@suggestion.MedicineCode</code>
+                                        </div>
+                                        <div class="small @(isHighlighted ? "text-white-50" : "text-muted") d-flex flex-wrap gap-2">
+                                            @if (!string.IsNullOrWhiteSpace(suggestion.GenericName) && !string.Equals(suggestion.GenericName, suggestion.BrandName, StringComparison.OrdinalIgnoreCase))
+                                            {
+                                                <span>@suggestion.GenericName</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(suggestion.HsnCode))
+                                            {
+                                                <span>HSN: @suggestion.HsnCode</span>
+                                            }
+                                            @if (suggestion.GstPercent > 0m)
+                                            {
+                                                <span>GST: @suggestion.GstPercent.ToString("0.##")%</span>
+                                            }
+                                        </div>
+                                    </button>
+                                }
+                            }
+                        </div>
+                    }
+                    <div class="form-text">Showing top @SalesMedicineSearchHelper.MaxSuggestions matches server-side (active SKUs only).</div>
                 </div>
 
                 @if (selectedMedicineId != Guid.Empty)
@@ -433,7 +498,7 @@
 
 @if (selectedMedicineId != Guid.Empty)
 {
-    var activeMed = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+    var activeMed = loadedMedicinesById.GetValueOrDefault(selectedMedicineId);
     var activeBatch = availableBatches.FirstOrDefault(b => b.Id == selectedBatchId);
     if (activeMed is not null)
     {
@@ -480,11 +545,12 @@
 }
 
 @code {
-    private List<Medicine> medicines = new();
+    private Dictionary<Guid, Medicine> loadedMedicinesById = new();
+    private readonly SalesMedicinePickerState medicinePicker = new();
+    private CancellationTokenSource? medicineSearchCts;
+    private bool isSearchingMedicines;
     private HashSet<Guid> retailSellableLocationIds = [];
     private bool IsRetailSale => selectedWholesaleCustomer is null && string.IsNullOrWhiteSpace(selectedWholesaleCustomerId);
-    private IReadOnlyList<Medicine> SelectableMedicines =>
-        SalesChannelGuard.FilterMedicinesForChannel(medicines, IsRetailSale);
     private Dictionary<Guid, int> packSizeQuantities = new();
     private List<Batch> availableBatches = new();
     private List<Sale> recentSales = new();
@@ -562,9 +628,7 @@
                     if (!confirmed) break;
                 }
                 cart.Clear();
-                selectedMedicineId = Guid.Empty;
-                selectedBatchId = Guid.Empty;
-                availableBatches = new();
+                ClearSelectedMedicine();
                 message = string.Empty;
                 complianceWarning = string.Empty;
                 StateHasChanged();
@@ -602,6 +666,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        CancelPendingMedicineSearch();
         try
         {
             await JS.InvokeVoidAsync("chandanalaBillingShortcuts.unregister");
@@ -622,11 +687,6 @@
         hasActiveStoreLicence = Configuration.GetValue<bool>("Compliance:HasActiveStoreLicence", false);
 
         await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
-
-        medicines = await catalogDb.Medicines.AsNoTracking()
-            .Where(m => m.IsActive && m.Status == ProductStatus.Active)
-            .OrderBy(m => m.BrandName)
-            .ToListAsync();
 
         retailSellableLocationIds = (await OperationsDbConcrete.InventoryLocations
             .AsNoTracking()
@@ -691,23 +751,169 @@
         isLoadingSales = false;
     }
 
-    private async Task OnMedicineChanged(ChangeEventArgs e)
+    private void CancelPendingMedicineSearch()
     {
-        selectedMedicineId = Guid.TryParse(e.Value?.ToString(), out var parsedMedId) ? parsedMedId : Guid.Empty;
+        if (medicineSearchCts is not null)
+        {
+            medicineSearchCts.Cancel();
+            medicineSearchCts.Dispose();
+            medicineSearchCts = null;
+        }
+    }
+
+    private void ClearSelectedMedicine()
+    {
+        CancelPendingMedicineSearch();
+        medicinePicker.Clear();
+        isSearchingMedicines = false;
+        selectedMedicineId = Guid.Empty;
+        selectedBatchId = Guid.Empty;
+        availableBatches = new();
+        unitsPerPack = 1m;
+        sellLooseUnit = false;
+        lineMrp = 0m;
+        lineRate = 0m;
+    }
+
+    private async Task OnMedicineSearchInput(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? string.Empty;
+        medicinePicker.UpdateQuery(value);
+
+        if (selectedMedicineId != Guid.Empty &&
+            loadedMedicinesById.TryGetValue(selectedMedicineId, out var currentMed) &&
+            !string.Equals(currentMed.BrandName, value.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            selectedMedicineId = Guid.Empty;
+            selectedBatchId = Guid.Empty;
+            availableBatches = new();
+            unitsPerPack = 1m;
+            sellLooseUnit = false;
+        }
+
+        CancelPendingMedicineSearch();
+
+        if (!SalesMedicineSearchHelper.ShouldQuery(value))
+        {
+            isSearchingMedicines = false;
+            return;
+        }
+
+        var needle = value.Trim();
+        var needleLower = needle.ToLowerInvariant();
+        var isRetail = IsRetailSale;
+        var cts = new CancellationTokenSource();
+        medicineSearchCts = cts;
+        var token = cts.Token;
+
+        try
+        {
+            isSearchingMedicines = true;
+            await Task.Delay(250, token);
+
+            await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync(token);
+            var rawMatches = await catalogDb.Medicines
+                .AsNoTracking()
+                .Where(m =>
+                    m.IsActive &&
+                    m.Status == ProductStatus.Active &&
+                    (isRetail ? m.AllowRetailSale : m.AllowDistributionSale) &&
+                    (m.BrandName.ToLower().Contains(needleLower) ||
+                     m.GenericName.ToLower().Contains(needleLower) ||
+                     m.MedicineCode.ToLower().Contains(needleLower) ||
+                     (m.HsnCode != null && m.HsnCode.ToLower().Contains(needleLower))))
+                .OrderBy(m => m.BrandName)
+                .Take(SalesMedicineSearchHelper.MaxSuggestions * 3)
+                .Select(m => new SalesMedicineSuggestion(
+                    m.Id,
+                    m.MedicineCode,
+                    m.BrandName,
+                    m.GenericName,
+                    m.HsnCode,
+                    m.GstPercent))
+                .ToListAsync(token);
+
+            if (token.IsCancellationRequested)
+                return;
+
+            var ranked = SalesMedicineSearchHelper.RankAndCap(rawMatches, needle, SalesMedicineSearchHelper.MaxSuggestions);
+            medicinePicker.ApplyResults(ranked);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer input or component disposal.
+        }
+        finally
+        {
+            if (ReferenceEquals(medicineSearchCts, cts))
+            {
+                isSearchingMedicines = false;
+            }
+        }
+    }
+
+    private async Task OnMedicineSearchKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "ArrowDown":
+                medicinePicker.MoveHighlight(1);
+                break;
+            case "ArrowUp":
+                medicinePicker.MoveHighlight(-1);
+                break;
+            case "Enter":
+                var chosen = medicinePicker.SelectHighlighted();
+                if (chosen is not null)
+                {
+                    await SelectMedicineSuggestionAsync(chosen);
+                }
+                break;
+            case "Escape":
+                CancelPendingMedicineSearch();
+                isSearchingMedicines = false;
+                medicinePicker.CloseKeepQuery();
+                break;
+        }
+    }
+
+    private async Task SelectMedicineSuggestionAsync(SalesMedicineSuggestion suggestion)
+    {
+        CancelPendingMedicineSearch();
+        isSearchingMedicines = false;
+        medicinePicker.Select(suggestion);
+
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+        var medicine = await catalogDb.Medicines
+            .AsNoTracking()
+            .FirstOrDefaultAsync(m => m.Id == suggestion.Id && m.IsActive && m.Status == ProductStatus.Active);
+
+        if (medicine is null)
+        {
+            message = $"Medicine '{suggestion.BrandName}' is no longer active.";
+            ClearSelectedMedicine();
+            return;
+        }
+
+        loadedMedicinesById[medicine.Id] = medicine;
+        await LoadSelectedMedicineStateAsync(medicine);
+    }
+
+    private async Task LoadSelectedMedicineStateAsync(Medicine medicine)
+    {
+        selectedMedicineId = medicine.Id;
         selectedBatchId = Guid.Empty;
         availableBatches = new();
         unitsPerPack = 1m;
         sellLooseUnit = false;
 
-        if (selectedMedicineId == Guid.Empty) return;
-
-        var medicine = medicines.First(m => m.Id == selectedMedicineId);
         if (!medicine.IsAllowedForChannel(IsRetailSale))
         {
             message = $"Medicine '{medicine.BrandName}' is not enabled for {(IsRetailSale ? "retail" : "distribution/wholesale")} sales.";
-            selectedMedicineId = Guid.Empty;
+            ClearSelectedMedicine();
             return;
         }
+
         lineMrp = 0m;
         lineRate = 0m;
         lineGstPercent = medicine.GstPercent;
@@ -740,7 +946,7 @@
                 includeUnassignedLegacyBatches: true)
             .ToList();
 
-        // Default to the earliest-expiry batch, matching FEFO Ã¢â‚¬â€ user can override.
+        // Default to the earliest-expiry batch, matching FEFO -- user can override.
         var defaultBatch = availableBatches.FirstOrDefault();
         selectedBatchId = defaultBatch?.Id ?? Guid.Empty;
         if (defaultBatch is not null)
@@ -760,7 +966,7 @@
             return;
         }
 
-        var medicine = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+        var medicine = loadedMedicinesById.GetValueOrDefault(selectedMedicineId);
         ApplyBatchPricing(batch, medicine);
     }
 
@@ -798,7 +1004,7 @@
         var batch = availableBatches.FirstOrDefault(b => b.Id == selectedBatchId);
         if (batch is not null)
         {
-            var medicine = medicines.FirstOrDefault(m => m.Id == selectedMedicineId);
+            var medicine = loadedMedicinesById.GetValueOrDefault(selectedMedicineId);
             ApplyBatchPricing(batch, medicine);
         }
     }
@@ -869,7 +1075,12 @@
             return;
         }
 
-        var medicine = medicines.First(m => m.Id == selectedMedicineId);
+        var medicine = loadedMedicinesById.GetValueOrDefault(selectedMedicineId);
+        if (medicine is null)
+        {
+            message = "Please select a valid medicine from the search suggestions.";
+            return;
+        }
         if (!medicine.IsAllowedForChannel(IsRetailSale))
         {
             message = $"Medicine '{medicine.BrandName}' is not enabled for {(IsRetailSale ? "retail" : "distribution/wholesale")} sales.";
@@ -898,12 +1109,7 @@
             NetAmount = gstBreakdown.TotalAmount
         });
 
-        selectedMedicineId = Guid.Empty;
-        selectedBatchId = Guid.Empty;
-        lineMrp = 0m;
-        unitsPerPack = 1m;
-        sellLooseUnit = false;
-        availableBatches = new();
+        ClearSelectedMedicine();
     }
 
     private void RemoveFromCart(CartLine line) => cart.Remove(line);
@@ -918,9 +1124,7 @@
 
         if (!Guid.TryParse(selectedWholesaleCustomerId, out var customerId))
         {
-            selectedMedicineId = Guid.Empty;
-            selectedBatchId = Guid.Empty;
-            availableBatches = new();
+            ClearSelectedMedicine();
             return;
         }
 
@@ -930,9 +1134,7 @@
             return;
         }
 
-        selectedMedicineId = Guid.Empty;
-        selectedBatchId = Guid.Empty;
-        availableBatches = new();
+        ClearSelectedMedicine();
         selectedWholesaleCustomer = customer;
         selectedCustomerCode = customer.CustomerCode;
         customerName = customer.FullName;
@@ -1118,7 +1320,7 @@
             }
 
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var medicinesById = medicines.ToDictionary(m => m.Id);
+            var medicinesById = loadedMedicinesById;
             var validationLines = cart.Select(line =>
             {
                 medicinesById.TryGetValue(line.MedicineId, out var med);
@@ -1453,18 +1655,42 @@
 
     private int UnitsPerStripForMedicine(Guid medicineId)
     {
-        var packSizeId = medicines.FirstOrDefault(m => m.Id == medicineId)?.PackSizeId;
+        var packSizeId = loadedMedicinesById.GetValueOrDefault(medicineId)?.PackSizeId;
         return packSizeId.HasValue && packSizeQuantities.TryGetValue(packSizeId.Value, out var qty) ? qty : 1;
     }
 
     private static string UnitLabel(CartLine line) =>
         line.IsLooseUnit ? "tab(s)" : (line.UnitsPerStrip > 1 ? "strip(s)" : "unit(s)");
 
+    private async Task EnsureMedicinesLoadedAsync(IEnumerable<Guid> medicineIds)
+    {
+        var missingIds = medicineIds
+            .Where(id => id != Guid.Empty && !loadedMedicinesById.ContainsKey(id))
+            .Distinct()
+            .ToList();
+
+        if (missingIds.Count == 0)
+            return;
+
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+        var fetched = await catalogDb.Medicines
+            .AsNoTracking()
+            .Where(m => missingIds.Contains(m.Id))
+            .ToListAsync();
+
+        foreach (var med in fetched)
+        {
+            loadedMedicinesById[med.Id] = med;
+        }
+    }
+
     private async Task OpenInvoicePreview(Sale sale)
     {
         var items = await OperationsDb.SaleItems.AsNoTracking()
             .Where(si => si.SaleId == sale.Id)
             .ToListAsync();
+
+        await EnsureMedicinesLoadedAsync(items.Select(i => i.MedicineId));
 
         var batchIds = items.Select(i => i.BatchId).Distinct().ToList();
         var batchExpiries = await OperationsDb.Batches.AsNoTracking()
@@ -1480,7 +1706,7 @@
         var previewItems = new List<InvoicePreviewItem>();
         foreach (var item in items)
         {
-            var medicineName = medicines.FirstOrDefault(m => m.Id == item.MedicineId)?.BrandName ?? item.MedicineId.ToString();
+            var medicineName = loadedMedicinesById.GetValueOrDefault(item.MedicineId)?.BrandName ?? item.MedicineId.ToString();
             var expiryDisplay = batchExpiries.TryGetValue(item.BatchId, out var expiry)
                 ? expiry.ToString("MM/yyyy")
                 : "-";
@@ -1493,7 +1719,7 @@
             }
 
             var quantityDisplay = ExtractQuantityDisplay(matchingTx?.Remarks, item.Quantity);
-            var matchedMed = medicines.FirstOrDefault(m => m.Id == item.MedicineId);
+            var matchedMed = loadedMedicinesById.GetValueOrDefault(item.MedicineId);
             var hsnCode = matchedMed?.HsnCode ?? string.Empty;
             var scheduleCode = matchedMed is not null && schedulesById.TryGetValue(matchedMed.MedicineScheduleId, out var medSch)
                 ? (medSch.Code ?? medSch.Name ?? string.Empty)
