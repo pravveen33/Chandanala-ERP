@@ -24,6 +24,7 @@ public static class DependencyInjection
             Chandanala.ERP.Infrastructure.Medicines.Services.MedicineService>();
         services.AddScoped<IProductCodeGenerator, ProductCodeGenerator>();
         services.AddScoped<IMdmIngestionStateStore, PostgresMdmIngestionStateStore>();
+        services.AddScoped<IRaintechOperationalPromotionStore, PostgresRaintechOperationalPromotionStore>();
         services.AddSingleton<IDocumentStorageService, LocalDocumentStorageService>();
         return services;
     }
