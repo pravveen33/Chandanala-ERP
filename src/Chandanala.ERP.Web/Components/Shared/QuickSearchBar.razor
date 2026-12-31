@@ -5,7 +5,7 @@
 @using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Infrastructure.Persistence
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
-@inject IOperationsDbContext OperationsDb
+@inject IDbContextFactory<OperationsDbContext> OperationsDbFactory
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 @inject ILogger<QuickSearchBar> Logger
@@ -106,7 +106,8 @@
         try
         {
             var today = DateOnly.FromDateTime(DateTime.Today);
-            var activeBatches = await OperationsDb.Batches.AsNoTracking()
+            await using var operationsDb = await OperationsDbFactory.CreateDbContextAsync();
+            var activeBatches = await operationsDb.Batches.AsNoTracking()
                 .Where(b => b.IsActive)
                 .ToListAsync();
 

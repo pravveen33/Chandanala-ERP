@@ -58,9 +58,12 @@ builder.Services.AddScoped<CatalogDbContext>(
 builder.Services.AddDbContext<CoreDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<OperationsDbContext>(options =>
+builder.Services.AddDbContextFactory<OperationsDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+        builder.Configuration.GetConnectionString("DefaultConnection")),
+    ServiceLifetime.Scoped);
+builder.Services.AddScoped<OperationsDbContext>(
+    sp => sp.GetRequiredService<IDbContextFactory<OperationsDbContext>>().CreateDbContext());
 builder.Services.AddDbContext<FinanceDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")));
