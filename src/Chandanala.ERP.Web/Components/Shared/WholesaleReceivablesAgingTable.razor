@@ -1,0 +1,88 @@
+@using Chandanala.ERP.Application.Finance.Services
+
+<div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+        <thead>
+            <tr>
+                <th>Customer</th>
+                <th class="text-end">Open Inv</th>
+                <th class="text-end">Total</th>
+                <th class="text-end">Current</th>
+                <th class="text-end">1–30d</th>
+                <th class="text-end">31–60d</th>
+                <th class="text-end">61–90d</th>
+                <th class="text-end">90+d</th>
+                <th>Oldest Due</th>
+                @if (IsAdmin)
+                {
+                    <th class="text-center">Hold</th>
+                    <th class="text-center">Credit Blocked</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (ProjectedRows.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(IsAdmin ? 11 : 9)" class="text-center text-muted py-4">
+                        No wholesale receivables aging rows available.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var row in ProjectedRows)
+                {
+                    <tr>
+                        <td>
+                            <div class="fw-semibold">@row.CustomerName</div>
+                            <div class="small text-muted"><code>@row.CustomerCode</code></div>
+                        </td>
+                        <td class="text-end">@row.OpenInvoiceCount</td>
+                        <td class="text-end fw-semibold">₹@row.TotalReceivable.ToString("N2")</td>
+                        <td class="text-end">₹@row.BucketCurrent.ToString("N2")</td>
+                        <td class="text-end">₹@row.Bucket0To30.ToString("N2")</td>
+                        <td class="text-end">₹@row.Bucket31To60.ToString("N2")</td>
+                        <td class="text-end">₹@row.Bucket61To90.ToString("N2")</td>
+                        <td class="text-end">₹@row.Bucket90Plus.ToString("N2")</td>
+                        <td>@(row.OldestDueDate.HasValue ? row.OldestDueDate.Value.ToString("yyyy-MM-dd") : "—")</td>
+                        @if (IsAdmin)
+                        {
+                            <td class="text-center">
+                                @if (row.IsOnHold == true)
+                                {
+                                    <span class="badge bg-warning text-dark">Hold</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">No</span>
+                                }
+                            </td>
+                            <td class="text-center">
+                                @if (row.IsCreditBlocked == true)
+                                {
+                                    <span class="badge bg-danger">Blocked</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Clear</span>
+                                }
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    [Parameter]
+    public IReadOnlyList<WholesaleReceivablesAgingRowDto>? Rows { get; set; }
+
+    [Parameter]
+    public bool IsAdmin { get; set; }
+
+    private IReadOnlyList<WholesaleReceivablesAgingRowDto> ProjectedRows =>
+        WholesaleReceivablesAgingProjector.ApplyRoleRedaction(Rows, IsAdmin);
+}
