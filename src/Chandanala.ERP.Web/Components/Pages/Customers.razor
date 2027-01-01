@@ -5,13 +5,14 @@
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Finance.Ledgers
 @using Chandanala.ERP.Domain.Common.ValueObjects
 @using Chandanala.ERP.Domain.Customers.Entities
 @using Chandanala.ERP.Domain.Customers.Enums
 @using Chandanala.ERP.Web
 
-@inject ICoreDbContext CoreDb
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject IPartyLedgerService PartyLedgerService
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<Customers> Logger
@@ -384,7 +385,9 @@ else
         try
         {
             errorMessage = null;
-            allCustomers = await CoreDb.Customers
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            allCustomers = await coreDb.Customers
+                .AsNoTracking()
                 .OrderBy(c => c.FullName)
                 .ToListAsync();
 
@@ -496,9 +499,10 @@ else
                     form.Pincode ?? string.Empty);
             }
 
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
             if (editingId.HasValue)
             {
-                var entity = await CoreDb.Customers.FirstOrDefaultAsync(c => c.Id == editingId.Value);
+                var entity = await coreDb.Customers.FirstOrDefaultAsync(c => c.Id == editingId.Value);
                 if (entity is null)
                 {
                     modalError = L["Cust_SaveError"];
@@ -521,10 +525,10 @@ else
                     form.DrugLicenseRetentionDueDate, form.DrugLicenseDocumentPath,
                     address, form.District, form.DeliveryAddress,
                     form.CreditLimit, form.PaymentTermsDays, form.Remarks);
-                CoreDb.Customers.Add(entity);
+                coreDb.Customers.Add(entity);
             }
 
-            await CoreDb.SaveChangesAsync();
+            await coreDb.SaveChangesAsync();
             showModal = false;
             editingId = null;
             statusMessage = L["Cust_Saved"];
@@ -547,12 +551,19 @@ else
 
     private async Task ToggleActiveAsync(Customer customer)
     {
-        if (customer.IsActive)
-            customer.Deactivate();
-        else
-            customer.Activate();
+        await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+        var entity = await coreDb.Customers.FirstOrDefaultAsync(c => c.Id == customer.Id);
+        if (entity is null)
+        {
+            return;
+        }
 
-        await CoreDb.SaveChangesAsync();
+        if (entity.IsActive)
+            entity.Deactivate();
+        else
+            entity.Activate();
+
+        await coreDb.SaveChangesAsync();
         await LoadCustomersAsync();
     }
 
