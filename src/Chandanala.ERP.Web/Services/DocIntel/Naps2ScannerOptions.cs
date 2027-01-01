@@ -18,7 +18,7 @@ public sealed class Naps2ScannerOptions
     public string Naps2Path { get; set; } = DefaultNaps2Path;
 
     /// <summary>
-    /// Scanner backend driver: <c>"wia"</c> (USB) or <c>"escl"</c> (Wi-Fi / AirScan).
+    /// Scanner backend driver: <c>"wia"</c> (USB), <c>"escl"</c> (Wi-Fi / AirScan), or <c>"twain"</c>.
     /// </summary>
     public string DeviceDriver { get; set; } = "wia";
 
