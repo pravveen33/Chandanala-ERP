@@ -8,6 +8,7 @@
 @using Chandanala.ERP.Infrastructure.Persistence
 
 @inject OperationsDbContext OperationsDb
+@inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject TimeProvider TimeProvider
 
 <PageTitle>Stock Counts</PageTitle>
@@ -82,6 +83,9 @@
                             <td class="text-end">@c.Items.Count</td>
                             <td class="text-end">@(netVariance > 0 ? $"+{netVariance}" : netVariance.ToString())</td>
                             <td class="text-end">
+                                <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => SelectCountAsync(c)">
+                                    @(c.Status is StockCountStatus.Draft or StockCountStatus.InProgress ? "Items" : "View")
+                                </button>
                                 @if (c.Status == StockCountStatus.Draft)
                                 {
                                     <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => StartAsync(c)">Start</button>
@@ -105,10 +109,137 @@
     </div>
 </div>
 
+@if (selectedCount is not null)
+{
+    var canEditItems = selectedCount.Status is StockCountStatus.Draft or StockCountStatus.InProgress;
+    <div class="card shadow-sm mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <span class="fw-semibold">Count Items:</span>
+                <code>@selectedCount.CountNumber</code>
+                <span class="text-muted small ms-2">(@locationNames.GetValueOrDefault(selectedCount.LocationId, "-"))</span>
+                <span class="badge bg-secondary ms-2">@selectedCount.Status</span>
+            </div>
+            <button type="button" class="btn-close btn-sm" aria-label="Close items panel" @onclick="CloseSelectedCount"></button>
+        </div>
+        <div class="card-body">
+            @if (canEditItems)
+            {
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small mb-1">
+                            Batch at <strong>@locationNames.GetValueOrDefault(selectedCount.LocationId, "-")</strong>
+                            (active, non-quarantined)
+                        </label>
+                        <select class="form-select form-select-sm" @bind="selectedBatchId">
+                            <option value="">-- Select batch --</option>
+                            @foreach (var b in availableBatches)
+                            {
+                                var medLabel = medicineNames.GetValueOrDefault(b.MedicineId, "Unknown SKU");
+                                <option value="@b.Id">@b.BatchNumber — @medLabel (Exp: @b.ExpiryDate.ToString("yyyy-MM-dd"), System: @b.QuantityAvailable)</option>
+                            }
+                        </select>
+                        @if (availableBatches.Count == 0)
+                        {
+                            <div class="form-text text-muted">No additional active batches available at this location.</div>
+                        }
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small mb-1">Counted Qty</label>
+                        <input type="number" min="0" class="form-control form-control-sm" @bind="countedQuantity" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-sm btn-primary w-100"
+                                disabled="@(availableBatches.Count == 0 || string.IsNullOrWhiteSpace(selectedBatchId))"
+                                @onclick="AddItemAsync">
+                            Add Item
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead>
+                        <tr>
+                            <th>Batch #</th>
+                            <th>Medicine</th>
+                            <th>Expiry</th>
+                            <th class="text-end">System Qty</th>
+                            <th class="text-end">Counted Qty</th>
+                            <th class="text-end">Variance</th>
+                            @if (canEditItems)
+                            {
+                                <th class="text-end">Save</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (selectedCount.Items.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="@(canEditItems ? 7 : 6)" class="text-center text-muted py-3">
+                                    No batches counted yet. Add at least one batch item to enable Submit.
+                                </td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in selectedCount.Items)
+                            {
+                                itemBatches.TryGetValue(item.BatchId, out var batch);
+                                var medLabel = batch is not null
+                                    ? medicineNames.GetValueOrDefault(batch.MedicineId, "-")
+                                    : "-";
+                                var variance = item.VarianceQuantity;
+                                <tr>
+                                    <td><code>@(batch?.BatchNumber ?? item.BatchId.ToString()[..8])</code></td>
+                                    <td>@medLabel</td>
+                                    <td>@(batch is not null ? batch.ExpiryDate.ToString("yyyy-MM-dd") : "-")</td>
+                                    <td class="text-end">@item.SystemQuantity</td>
+                                    <td class="text-end">
+                                        @if (canEditItems)
+                                        {
+                                            <input type="number"
+                                                   min="0"
+                                                   class="form-control form-control-sm text-end ms-auto"
+                                                   style="max-width: 96px;"
+                                                   value="@GetPendingCountedQty(item)"
+                                                   @onchange="(e) => SetPendingCountedQty(item.Id, e.Value?.ToString())" />
+                                        }
+                                        else
+                                        {
+                                            @item.CountedQuantity
+                                        }
+                                    </td>
+                                    <td class="text-end fw-semibold">@(variance > 0 ? $"+{variance}" : variance.ToString())</td>
+                                    @if (canEditItems)
+                                    {
+                                        <td class="text-end">
+                                            <button class="btn btn-sm btn-outline-primary" @onclick="() => UpdateItemAsync(item)">Update</button>
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private List<InventoryLocation> locations = [];
     private Dictionary<Guid, string> locationNames = [];
     private List<Chandanala.ERP.Domain.Operations.Entities.StockCount> counts = [];
+    private Chandanala.ERP.Domain.Operations.Entities.StockCount? selectedCount;
+    private List<Chandanala.ERP.Domain.Operations.Entities.Batch> availableBatches = [];
+    private Dictionary<Guid, Chandanala.ERP.Domain.Operations.Entities.Batch> itemBatches = [];
+    private Dictionary<Guid, string> medicineNames = [];
+    private Dictionary<Guid, int> pendingCountedByItemId = [];
+    private string selectedBatchId = string.Empty;
+    private int countedQuantity;
     private string locationId = string.Empty;
     private string? notes;
     private string? message;
@@ -131,6 +262,176 @@
             .OrderByDescending(c => c.CreatedUtc)
             .Take(50)
             .ToListAsync();
+
+        if (selectedCount is not null)
+        {
+            selectedCount = counts.FirstOrDefault(c => c.Id == selectedCount.Id);
+            if (selectedCount is not null)
+            {
+                await LoadSelectedCountDetailsAsync(selectedCount);
+            }
+        }
+    }
+
+    private async Task SelectCountAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        selectedCount = count;
+        selectedBatchId = string.Empty;
+        countedQuantity = 0;
+        await LoadSelectedCountDetailsAsync(count);
+    }
+
+    private void CloseSelectedCount()
+    {
+        selectedCount = null;
+        availableBatches = [];
+        pendingCountedByItemId = [];
+        selectedBatchId = string.Empty;
+        countedQuantity = 0;
+    }
+
+    private async Task LoadSelectedCountDetailsAsync(Chandanala.ERP.Domain.Operations.Entities.StockCount count)
+    {
+        var existingBatchIds = count.Items.Select(i => i.BatchId).ToHashSet();
+        pendingCountedByItemId = count.Items.ToDictionary(i => i.Id, i => i.CountedQuantity);
+
+        availableBatches = count.Status is StockCountStatus.Draft or StockCountStatus.InProgress
+            ? (await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => b.LocationId == count.LocationId
+                    && b.IsActive
+                    && b.Status == BatchStatus.Active)
+                .OrderBy(b => b.ExpiryDate)
+                .ThenBy(b => b.BatchNumber)
+                .ToListAsync())
+                .Where(b => !existingBatchIds.Contains(b.Id))
+                .ToList()
+            : [];
+
+        var detailBatchIds = existingBatchIds.ToList();
+        itemBatches = detailBatchIds.Count == 0
+            ? []
+            : await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => detailBatchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id);
+
+        var medicineIds = availableBatches.Select(b => b.MedicineId)
+            .Concat(itemBatches.Values.Select(b => b.MedicineId))
+            .Distinct()
+            .ToList();
+
+        if (medicineIds.Count == 0)
+        {
+            medicineNames = [];
+            return;
+        }
+
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+        medicineNames = await catalogDb.Medicines
+            .AsNoTracking()
+            .Where(m => medicineIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => $"{m.BrandName} ({m.MedicineCode})");
+    }
+
+    private int GetPendingCountedQty(StockCountItem item) =>
+        pendingCountedByItemId.GetValueOrDefault(item.Id, item.CountedQuantity);
+
+    private void SetPendingCountedQty(Guid itemId, string? rawValue)
+    {
+        if (int.TryParse(rawValue, out var parsed) && parsed >= 0)
+        {
+            pendingCountedByItemId[itemId] = parsed;
+        }
+    }
+
+    private async Task AddItemAsync()
+    {
+        message = null;
+        isError = false;
+
+        if (selectedCount is null || selectedCount.Status is not (StockCountStatus.Draft or StockCountStatus.InProgress))
+        {
+            isError = true;
+            message = "Select a Draft or InProgress stock count first.";
+            return;
+        }
+
+        if (!Guid.TryParse(selectedBatchId, out var batchId))
+        {
+            isError = true;
+            message = "Select a batch to count.";
+            return;
+        }
+
+        if (countedQuantity < 0)
+        {
+            isError = true;
+            message = "Counted quantity cannot be negative.";
+            return;
+        }
+
+        try
+        {
+            var batch = await OperationsDb.Batches
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Id == batchId);
+
+            if (batch is null)
+            {
+                isError = true;
+                message = "Selected batch no longer exists.";
+                return;
+            }
+
+            if (batch.LocationId != selectedCount.LocationId)
+            {
+                isError = true;
+                message = $"Batch '{batch.BatchNumber}' does not belong to location '{locationNames.GetValueOrDefault(selectedCount.LocationId, "-")}'.";
+                return;
+            }
+
+            if (!batch.IsActive || batch.Status != BatchStatus.Active)
+            {
+                isError = true;
+                message = $"Batch '{batch.BatchNumber}' is not active/non-quarantined (status: {batch.Status}).";
+                return;
+            }
+
+            var item = selectedCount.AddItem(batch.Id, batch.QuantityAvailable, countedQuantity);
+            OperationsDb.StockCountItems.Add(item);
+            await OperationsDb.SaveChangesAsync();
+
+            selectedBatchId = string.Empty;
+            countedQuantity = 0;
+            message = $"Added batch '{batch.BatchNumber}' (System: {item.SystemQuantity}, Counted: {item.CountedQuantity}) to '{selectedCount.CountNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
+    }
+
+    private async Task UpdateItemAsync(StockCountItem item)
+    {
+        message = null;
+        isError = false;
+
+        try
+        {
+            var newQty = GetPendingCountedQty(item);
+            item.UpdateCountedQuantity(newQty);
+            await OperationsDb.SaveChangesAsync();
+            message = $"Updated counted quantity to {item.CountedQuantity} (Variance: {(item.VarianceQuantity > 0 ? $"+{item.VarianceQuantity}" : item.VarianceQuantity.ToString())}).";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentOutOfRangeException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
     }
 
     private async Task CreateDraftAsync()
@@ -151,7 +452,8 @@
             OperationsDb.StockCounts.Add(count);
             await OperationsDb.SaveChangesAsync();
             notes = null;
-            message = $"Created draft stock count '{count.CountNumber}'.";
+            selectedCount = count;
+            message = $"Created draft stock count '{count.CountNumber}'. Add batch items below to enable Submit.";
             await LoadAsync();
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
