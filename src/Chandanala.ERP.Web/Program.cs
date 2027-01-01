@@ -113,7 +113,22 @@ builder.Services.AddScoped<IAiFabricDbContext>(
 builder.Services.AddScoped<IComplianceDbContext>(
     sp => sp.GetRequiredService<ComplianceDbContext>());
 builder.Services.AddHttpClient(HttpScannerBridgeClient.HttpClientName);
-builder.Services.AddScoped<Chandanala.ERP.Application.DocIntel.Services.IScannerBridgeClient, HttpScannerBridgeClient>();
+builder.Services.Configure<Naps2ScannerOptions>(builder.Configuration.GetSection(Naps2ScannerOptions.SectionName));
+var scannerSection = builder.Configuration.GetSection(Naps2ScannerOptions.SectionName);
+var useNaps2Scanner =
+    scannerSection.GetValue<bool>(nameof(Naps2ScannerOptions.Enabled)) &&
+    string.Equals(
+        scannerSection.GetValue<string>(nameof(Naps2ScannerOptions.Driver)) ?? Naps2ScannerOptions.DefaultDriver,
+        Naps2ScannerOptions.DefaultDriver,
+        StringComparison.OrdinalIgnoreCase);
+if (useNaps2Scanner)
+{
+    builder.Services.AddScoped<Chandanala.ERP.Application.DocIntel.Services.IScannerBridgeClient, Naps2ScannerBridgeClient>();
+}
+else
+{
+    builder.Services.AddScoped<Chandanala.ERP.Application.DocIntel.Services.IScannerBridgeClient, HttpScannerBridgeClient>();
+}
 builder.Services.Configure<ScanInboxOptions>(builder.Configuration.GetSection(ScanInboxOptions.SectionName));
 builder.Services.AddSingleton<ScanInboxProcessor>();
 builder.Services.AddHostedService<ScanInboxBackgroundService>();
