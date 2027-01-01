@@ -7,6 +7,7 @@
 @using Chandanala.ERP.Domain.Operations.Entities
 @using Chandanala.ERP.Domain.Operations.Services
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Inventory.Services
 @using Chandanala.ERP.Domain.Administration.Entities
 @using Microsoft.Extensions.Localization
@@ -14,7 +15,7 @@
 
 @inject ICatalogDbContext CatalogDb
 @inject IOperationsDbContext OperationsDb
-@inject ICoreDbContext CoreDb
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject IStringLocalizer<SharedResources> L
 @inject ILogger<Stock> Logger
@@ -400,13 +401,14 @@
                 referenceType: "Manual",
                 remarks: string.IsNullOrWhiteSpace(receiveRemarks) ? "Manual batch receipt" : receiveRemarks));
             await OperationsDb.SaveChangesAsync();
-            CoreDb.AuditLogs.Add(AuditLog.Create(
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            coreDb.AuditLogs.Add(AuditLog.Create(
                 module: "Stock",
                 entityName: nameof(Batch),
                 entityId: entity.Id.ToString(),
                 action: AuditActions.Create,
                 details: $"Received {entity.QuantityReceived} units of {MedicineName(entity.MedicineId)} - Batch {entity.BatchNumber}"));
-            await CoreDb.SaveChangesAsync();
+            await coreDb.SaveChangesAsync();
             message = "Batch Received Successfully.";
             newBatch = NewBatchModel();
             receiveRemarks = string.Empty;
@@ -470,13 +472,14 @@
                 referenceType: "Manual",
                 remarks: adjustRemarks));
             await OperationsDb.SaveChangesAsync();
-            CoreDb.AuditLogs.Add(AuditLog.Create(
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            coreDb.AuditLogs.Add(AuditLog.Create(
                 module: "Stock",
                 entityName: nameof(Batch),
                 entityId: batch.Id.ToString(),
                 action: AuditActions.Update,
                 details: $"{adjustType} of {adjustQuantity} units on Batch {batch.BatchNumber} - {adjustRemarks}"));
-            await CoreDb.SaveChangesAsync();
+            await coreDb.SaveChangesAsync();
             message = "Adjustment Recorded Successfully.";
             adjustBatchId = Guid.Empty;
             adjustQuantity = 0;

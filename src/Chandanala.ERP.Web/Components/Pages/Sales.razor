@@ -40,7 +40,7 @@
 @inject IComplianceDbContext ComplianceDb
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
-@inject ICoreDbContext CoreDb
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject IPrintConfigurationService PrintConfigService
 @inject IOrganizationProfileService OrganizationProfileService
 @inject TimeProvider TimeProvider
@@ -744,7 +744,8 @@
             .OrderByDescending(s => s.SaleDate)
             .Take(25)
             .ToListAsync();
-        wholesaleCustomers = await CoreDb.Customers.AsNoTracking()
+        await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+        wholesaleCustomers = await coreDb.Customers.AsNoTracking()
             .Where(c => c.IsActive && c.CustomerType == CustomerType.Wholesale)
             .OrderBy(c => c.FullName)
             .ToListAsync();
@@ -1554,13 +1555,14 @@
                     : $"{complianceWarning} {glWarning}";
             }
 
-            CoreDb.AuditLogs.Add(AuditLog.Create(
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            coreDb.AuditLogs.Add(AuditLog.Create(
                 module: "Sales",
                 entityName: nameof(Sale),
                 entityId: sale.Id.ToString(),
                 action: AuditActions.Create,
                 details: $"Invoice {sale.InvoiceNumber} - {customerName} - {cartNet:N2}"));
-            await CoreDb.SaveChangesAsync();
+            await coreDb.SaveChangesAsync();
             message = $"Sale Completed Successfully. Invoice {sale.InvoiceNumber}.";
 
             cart.Clear();
@@ -1633,13 +1635,14 @@
             }
             entity.SetStatus(SaleStatus.Cancelled);
             await OperationsDb.SaveChangesAsync();
-            CoreDb.AuditLogs.Add(AuditLog.Create(
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            coreDb.AuditLogs.Add(AuditLog.Create(
                 module: "Sales",
                 entityName: nameof(Sale),
                 entityId: entity.Id.ToString(),
                 action: AuditActions.Update,
                 details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
-            await CoreDb.SaveChangesAsync();
+            await coreDb.SaveChangesAsync();
             message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
             await LoadRecentSales();
             await OpenInvoicePreview(sale);

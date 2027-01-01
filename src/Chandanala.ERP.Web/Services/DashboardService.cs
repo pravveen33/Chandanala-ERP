@@ -1,4 +1,5 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Web.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,18 +10,18 @@ public sealed class DashboardService
     private readonly ICatalogDbContext _catalogDb;
     private readonly IProcurementDbContext _procurementDb;
     private readonly IOperationsDbContext _operationsDb;
-    private readonly ICoreDbContext _coreDb;
+    private readonly IDbContextFactory<CoreDbContext> _coreDbFactory;
 
     public DashboardService(
         ICatalogDbContext catalogDb,
         IProcurementDbContext procurementDb,
         IOperationsDbContext operationsDb,
-        ICoreDbContext coreDb)
+        IDbContextFactory<CoreDbContext> coreDbFactory)
     {
         _catalogDb = catalogDb;
         _procurementDb = procurementDb;
         _operationsDb = operationsDb;
-        _coreDb = coreDb;
+        _coreDbFactory = coreDbFactory;
     }
 
     public async Task<DashboardSummary> GetDashboardAsync()
@@ -28,6 +29,7 @@ public sealed class DashboardService
         var todayDate = DateTime.Today;
         var today = DateOnly.FromDateTime(todayDate);
         var monthStart = new DateOnly(today.Year, today.Month, 1);
+        await using var coreDb = await _coreDbFactory.CreateDbContextAsync();
 
         return new DashboardSummary
         {
@@ -71,7 +73,7 @@ public sealed class DashboardService
             // Placeholder until customer module is implemented
             CustomerCount = 0,
 
-            AuditEventsToday = await _coreDb.AuditLogs
+            AuditEventsToday = await coreDb.AuditLogs
                 .CountAsync(a => a.PerformedOn.Date == todayDate),
 
             LastUpdated = DateTime.Now

@@ -3,6 +3,7 @@
 
 @using System.Globalization
 @using Chandanala.ERP.Application.Abstractions.Persistence
+@using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Application.Finance.Settlements
 @using Chandanala.ERP.Domain.Customers.Entities
 @using Chandanala.ERP.Domain.Finance.Entities
@@ -12,7 +13,7 @@
 
 @inject IFinanceDbContext FinanceDb
 @inject IProcurementDbContext ProcurementDb
-@inject ICoreDbContext CoreDb
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject ISettlementPostingService SettlementPostingService
 @inject TimeProvider TimeProvider
 
@@ -433,7 +434,8 @@
 
         supplierLabels = suppliers.ToDictionary(s => s.Id, s => $"{s.SupplierName} ({s.SupplierCode})");
 
-        customers = await CoreDb.Customers
+        await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+        customers = await coreDb.Customers
             .AsNoTracking()
             .Where(c => c.IsActive)
             .OrderBy(c => c.FullName)
