@@ -14,35 +14,28 @@ namespace Chandanala.ERP.Infrastructure.Persistence.Mdm;
 /// </summary>
 public sealed class PostgresMdmIngestionStateStore : IMdmIngestionStateStore
 {
-    private readonly CoreDbContext _dbContext;
+    private readonly IDbContextFactory<CoreDbContext> _dbContextFactory;
 
-    public PostgresMdmIngestionStateStore(CoreDbContext dbContext)
+    public PostgresMdmIngestionStateStore(IDbContextFactory<CoreDbContext> dbContextFactory)
     {
-        ArgumentNullException.ThrowIfNull(dbContext);
-        _dbContext = dbContext;
+        ArgumentNullException.ThrowIfNull(dbContextFactory);
+        _dbContextFactory = dbContextFactory;
     }
 
     public bool TryAddExternalReference(ExternalEntityReference reference)
     {
         ArgumentNullException.ThrowIfNull(reference);
 
-        var existsLocally = _dbContext.ExternalEntityReferences.Local.Any(r =>
-            string.Equals(r.SourceSystem, reference.SourceSystem, StringComparison.OrdinalIgnoreCase) &&
-            r.EntityType == reference.EntityType &&
-            string.Equals(r.ExternalId, reference.ExternalId, StringComparison.OrdinalIgnoreCase));
-
-        if (existsLocally)
-            return false;
-
-        _dbContext.ExternalEntityReferences.Add(reference);
+        using var dbContext = _dbContextFactory.CreateDbContext();
+        dbContext.ExternalEntityReferences.Add(reference);
         try
         {
-            _dbContext.SaveChanges();
+            dbContext.SaveChanges();
             return true;
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            _dbContext.Entry(reference).State = EntityState.Detached;
+            dbContext.Entry(reference).State = EntityState.Detached;
             return false;
         }
     }
@@ -56,17 +49,6 @@ public sealed class PostgresMdmIngestionStateStore : IMdmIngestionStateStore
         var normalizedFile = exception.SourceFile.Trim();
         var normalizedKey = exception.NormalizedKey.Trim().ToUpperInvariant();
         var normalizedCode = exception.ExceptionCode.Trim().ToUpperInvariant();
-
-        var existsLocally = _dbContext.MdmReconciliationExceptions.Local.Any(e =>
-            string.Equals(e.BatchId, normalizedBatchId, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.SourceFiscalYear, normalizedFy, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.SourceFile, normalizedFile, StringComparison.OrdinalIgnoreCase) &&
-            e.EntityType == exception.EntityType &&
-            string.Equals(e.NormalizedKey, normalizedKey, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.ExceptionCode, normalizedCode, StringComparison.OrdinalIgnoreCase));
-
-        if (existsLocally)
-            return false;
 
         var entity = MdmReconciliationException.Create(
             batchId: normalizedBatchId,
@@ -87,29 +69,35 @@ public sealed class PostgresMdmIngestionStateStore : IMdmIngestionStateStore
                 normalizedKey,
                 normalizedCode));
 
-        _dbContext.MdmReconciliationExceptions.Add(entity);
+        using var dbContext = _dbContextFactory.CreateDbContext();
+        dbContext.MdmReconciliationExceptions.Add(entity);
         try
         {
-            _dbContext.SaveChanges();
+            dbContext.SaveChanges();
             return true;
         }
         catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
-            _dbContext.Entry(entity).State = EntityState.Detached;
+            dbContext.Entry(entity).State = EntityState.Detached;
             return false;
         }
     }
 
-    public IReadOnlyList<ExternalEntityReference> GetExternalReferences() =>
-        _dbContext.ExternalEntityReferences
+    public IReadOnlyList<ExternalEntityReference> GetExternalReferences()
+    {
+        using var dbContext = _dbContextFactory.CreateDbContext();
+        return dbContext.ExternalEntityReferences
             .AsNoTracking()
             .OrderBy(r => r.SourceFiscalYear)
             .ThenBy(r => r.EntityType)
             .ThenBy(r => r.ExternalId)
             .ToList();
+    }
 
-    public IReadOnlyList<ReconciliationExceptionEntry> GetExceptions() =>
-        _dbContext.MdmReconciliationExceptions
+    public IReadOnlyList<ReconciliationExceptionEntry> GetExceptions()
+    {
+        using var dbContext = _dbContextFactory.CreateDbContext();
+        return dbContext.MdmReconciliationExceptions
             .AsNoTracking()
             .OrderBy(e => e.SourceFiscalYear)
             .ThenBy(e => e.ExceptionCode)
@@ -129,6 +117,7 @@ public sealed class PostgresMdmIngestionStateStore : IMdmIngestionStateStore
                 Status: e.Status,
                 RecordedAtUtc: e.RecordedAtUtc))
             .ToList();
+    }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex) =>
         ex.InnerException is PostgresException pg &&

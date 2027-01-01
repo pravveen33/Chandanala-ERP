@@ -55,9 +55,12 @@ builder.Services.AddDbContextFactory<CatalogDbContext>(options =>
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<CatalogDbContext>(
     sp => sp.GetRequiredService<IDbContextFactory<CatalogDbContext>>().CreateDbContext());
-builder.Services.AddDbContext<CoreDbContext>(options =>
+builder.Services.AddDbContextFactory<CoreDbContext>(options =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
+        builder.Configuration.GetConnectionString("DefaultConnection")),
+    ServiceLifetime.Scoped);
+builder.Services.AddScoped<CoreDbContext>(
+    sp => sp.GetRequiredService<IDbContextFactory<CoreDbContext>>().CreateDbContext());
 builder.Services.AddDbContextFactory<OperationsDbContext>(options =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection")),

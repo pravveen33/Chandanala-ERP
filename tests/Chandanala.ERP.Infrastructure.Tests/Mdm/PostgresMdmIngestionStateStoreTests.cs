@@ -109,8 +109,7 @@ public sealed class PostgresMdmIngestionStateStoreTests
             .AddInterceptors(interceptor)
             .Options;
 
-        using var context = new CoreDbContext(options);
-        var store = new PostgresMdmIngestionStateStore(context);
+        var store = new PostgresMdmIngestionStateStore(new FixedCoreDbContextFactory(options));
 
         var extRef = ExternalEntityReference.Create(
             sourceSystem: "RAINTECH",
@@ -136,7 +135,6 @@ public sealed class PostgresMdmIngestionStateStoreTests
 
         Assert.False(store.TryAddExternalReference(extRef));
         Assert.False(store.TryAddException(exc));
-        Assert.Empty(context.ChangeTracker.Entries());
     }
 
     [Fact]
@@ -169,7 +167,9 @@ public sealed class PostgresMdmIngestionStateStoreTests
     public void DependencyInjection_InfrastructureCalledBeforeApplication_ResolvesPostgresStateStore()
     {
         var services = new ServiceCollection();
-        services.AddDbContext<CoreDbContext>(options => options.UseNpgsql(DummyConnectionString));
+        services.AddDbContextFactory<CoreDbContext>(
+            options => options.UseNpgsql(DummyConnectionString),
+            ServiceLifetime.Scoped);
         services.AddInfrastructure();
         services.AddApplication();
 
@@ -182,6 +182,12 @@ public sealed class PostgresMdmIngestionStateStoreTests
         using var scope = provider.CreateScope();
         var store = scope.ServiceProvider.GetRequiredService<IMdmIngestionStateStore>();
         Assert.IsType<PostgresMdmIngestionStateStore>(store);
+    }
+
+    private sealed class FixedCoreDbContextFactory(DbContextOptions<CoreDbContext> options)
+        : IDbContextFactory<CoreDbContext>
+    {
+        public CoreDbContext CreateDbContext() => new(options);
     }
 
     private sealed class AlwaysThrowUniqueViolationInterceptor : SaveChangesInterceptor
