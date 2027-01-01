@@ -1,12 +1,15 @@
 @implements IDisposable
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.EntityFrameworkCore
 @using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Web
 
 @inject NavigationManager Navigation
-@inject IModuleToggleService ModuleToggleService
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
+@inject TimeProvider TimeProvider
 @inject IStringLocalizer<SharedResources> L
 
 @if (isOpen)
@@ -131,7 +134,9 @@
 
         try
         {
-            isAiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            var toggleService = new ModuleToggleService(coreDb, TimeProvider);
+            isAiEnabled = await toggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
         }
         catch
         {
