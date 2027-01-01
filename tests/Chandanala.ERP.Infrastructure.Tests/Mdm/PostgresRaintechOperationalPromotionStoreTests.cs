@@ -26,7 +26,7 @@ public sealed class PostgresRaintechOperationalPromotionStoreTests
     public void DependencyInjection_ResolvesPostgresPromotionStoreAsScoped()
     {
         var services = new ServiceCollection();
-        services.AddDbContext<CoreDbContext>(o => o.UseNpgsql(DummyConnectionString));
+        services.AddDbContextFactory<CoreDbContext>(o => o.UseNpgsql(DummyConnectionString), ServiceLifetime.Scoped);
         services.AddDbContext<CatalogDbContext>(o => o.UseNpgsql(DummyConnectionString));
         services.AddDbContext<ProcurementDbContext>(o => o.UseNpgsql(DummyConnectionString));
         services.AddDbContext<OperationsDbContext>(o => o.UseNpgsql(DummyConnectionString));
