@@ -91,8 +91,8 @@ public sealed class InvoiceNumberGenerator : IInvoiceNumberGenerator
         {
             await using var command = connection.CreateCommand();
             command.CommandText = """
-                INSERT INTO operations.invoice_sequences ("Id", "Prefix", "PeriodKey", "NextNumber", "CreatedUtc", "IsDeleted")
-                VALUES (@id, @prefix, @periodKey, 2, NOW(), FALSE)
+                INSERT INTO operations.invoice_sequences ("Id", "Prefix", "PeriodKey", "NextNumber", "CreatedUtc")
+                VALUES (@id, @prefix, @periodKey, 2, NOW())
                 ON CONFLICT ("Prefix", "PeriodKey")
                 DO UPDATE SET
                     "NextNumber" = operations.invoice_sequences."NextNumber" + 1,
