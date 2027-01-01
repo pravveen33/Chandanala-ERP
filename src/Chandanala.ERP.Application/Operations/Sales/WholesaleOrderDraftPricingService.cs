@@ -4,13 +4,16 @@ public sealed class WholesaleOrderDraftPricingService
 {
     private readonly IB2BPricingCalculator _pricingCalculator;
     private readonly IWholesaleDraftOrderService _draftOrderService;
+    private readonly IWholesaleCreditEvaluator _creditEvaluator;
 
     public WholesaleOrderDraftPricingService(
         IB2BPricingCalculator pricingCalculator,
-        IWholesaleDraftOrderService draftOrderService)
+        IWholesaleDraftOrderService draftOrderService,
+        IWholesaleCreditEvaluator? creditEvaluator = null)
     {
         _pricingCalculator = pricingCalculator ?? throw new ArgumentNullException(nameof(pricingCalculator));
         _draftOrderService = draftOrderService ?? throw new ArgumentNullException(nameof(draftOrderService));
+        _creditEvaluator = creditEvaluator ?? new WholesaleCreditEvaluator();
     }
 
     public IReadOnlyList<WholesaleOrderLineDraftDto> PriceLines(
@@ -42,6 +45,23 @@ public sealed class WholesaleOrderDraftPricingService
         var subtotal = Math.Round(pricedLines.Sum(l => l.LineSubtotal), 2, MidpointRounding.AwayFromZero);
         var gstAmount = Math.Round(pricedLines.Sum(l => l.LineGstAmount), 2, MidpointRounding.AwayFromZero);
         var grandTotal = Math.Round(subtotal + gstAmount + request.RoundOff, 2, MidpointRounding.AwayFromZero);
+
+        if (request.CreditProfile is not null)
+        {
+            var creditEvaluation = _creditEvaluator.Evaluate(request.CreditProfile with
+            {
+                PaymentMode = request.PaymentMode,
+                OrderTotal = grandTotal,
+                AsOfDate = request.OrderDate
+            });
+
+            if (creditEvaluation.IsBlocked)
+            {
+                var reasonCodes = string.Join(", ", creditEvaluation.BlockingReasons);
+                throw new InvalidOperationException(
+                    $"Draft order blocked by wholesale credit/compliance checks ({reasonCodes}).");
+            }
+        }
 
         var lineInputs = pricedLines
             .Select(l => new DraftOrderLineInput(

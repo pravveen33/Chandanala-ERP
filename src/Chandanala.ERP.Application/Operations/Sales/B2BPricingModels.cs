@@ -60,4 +60,5 @@ public sealed record SavePricedWholesaleDraftRequest(
     string? DoctorName,
     string? Remarks,
     IReadOnlyList<WholesaleOrderLinePricingInput> Lines,
-    decimal RoundOff = 0m);
+    decimal RoundOff = 0m,
+    WholesaleCreditEvaluationInput? CreditProfile = null);

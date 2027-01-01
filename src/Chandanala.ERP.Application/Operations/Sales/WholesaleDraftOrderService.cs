@@ -9,13 +9,16 @@ public sealed class WholesaleDraftOrderService : IWholesaleDraftOrderService
 {
     private readonly IOperationsDbContext _operationsDb;
     private readonly ISalePostingService _salePostingService;
+    private readonly IWholesaleCreditEvaluator _creditEvaluator;
 
     public WholesaleDraftOrderService(
         IOperationsDbContext operationsDb,
-        ISalePostingService salePostingService)
+        ISalePostingService salePostingService,
+        IWholesaleCreditEvaluator? creditEvaluator = null)
     {
         _operationsDb = operationsDb ?? throw new ArgumentNullException(nameof(operationsDb));
         _salePostingService = salePostingService ?? throw new ArgumentNullException(nameof(salePostingService));
+        _creditEvaluator = creditEvaluator ?? new WholesaleCreditEvaluator();
     }
 
     public async Task<Guid> SaveDraftAsync(
@@ -91,15 +94,25 @@ public sealed class WholesaleDraftOrderService : IWholesaleDraftOrderService
                 $"Only Draft orders can be converted to an invoice (current status: '{sale.Status}').");
         }
 
-        var isCredit = string.Equals(sale.PaymentMode, "Credit", StringComparison.OrdinalIgnoreCase);
-        if (isCredit && request.CreditLimit is > 0m)
+        var creditEvaluation = _creditEvaluator.Evaluate(
+            new WholesaleCreditEvaluationInput(
+                PaymentMode: sale.PaymentMode,
+                OrderTotal: sale.GrandTotal,
+                AsOfDate: request.AsOfDate,
+                CreditLimit: request.CreditLimit,
+                CurrentOutstanding: request.CurrentOutstanding,
+                IsCreditHold: request.IsCreditHold,
+                CreditDays: request.CreditDays,
+                OldestUnpaidInvoiceDueDate: request.OldestUnpaidInvoiceDueDate,
+                DrugLicenseNumber: request.DrugLicenseNumber,
+                DrugLicenseExpiryDate: request.DrugLicenseExpiryDate,
+                RequireDrugLicense: request.RequireDrugLicense));
+
+        if (creditEvaluation.IsBlocked)
         {
-            var projected = (request.CurrentOutstanding ?? 0m) + sale.GrandTotal;
-            if (projected > request.CreditLimit.Value)
-            {
-                throw new InvalidOperationException(
-                    $"Credit limit exceeded (Projected: ₹{projected:N2}, Limit: ₹{request.CreditLimit.Value:N2}).");
-            }
+            var reasonCodes = string.Join(", ", creditEvaluation.BlockingReasons);
+            throw new InvalidOperationException(
+                $"Wholesale credit/compliance check blocked ({reasonCodes}). Projected: ₹{creditEvaluation.ProjectedOutstanding:N2}, Limit: {(creditEvaluation.CreditLimit.HasValue ? $"₹{creditEvaluation.CreditLimit.Value:N2}" : "Unset")}.");
         }
 
         var items = await _operationsDb.SaleItems

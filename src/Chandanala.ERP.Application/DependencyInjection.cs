@@ -61,6 +61,7 @@ public static class DependencyInjection
         services.AddScoped<INotePostingService, NotePostingService>();
         services.AddScoped<IStockAdjustmentService, StockAdjustmentService>();
         services.AddScoped<IB2BPricingCalculator, B2BPricingCalculator>();
+        services.AddScoped<IWholesaleCreditEvaluator, WholesaleCreditEvaluator>();
         services.AddScoped<WholesaleOrderDraftPricingService>();
         services.AddScoped<IWholesaleDraftOrderService, WholesaleDraftOrderService>();
         services.AddScoped<ISalesStatementQueryService, SalesStatementQueryService>();
