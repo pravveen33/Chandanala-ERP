@@ -7,6 +7,7 @@ using Chandanala.ERP.Web.Localization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Server.Circuits;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -22,6 +23,7 @@ using Chandanala.ERP.Infrastructure.AiFabric;
 using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Seed;
+using Chandanala.ERP.Infrastructure.Persistence.Tenancy;
 using Chandanala.ERP.Domain.MedicineKnowledge.Interfaces;
 using Chandanala.ERP.Infrastructure.Persistence.Repositories;
 using Chandanala.ERP.Web.Components;
@@ -45,44 +47,53 @@ if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
 // ======================================================
 // Database Configuration
 // ======================================================
-builder.Services.AddDbContext<AppDbContext>(options =>
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContextFactory<CatalogDbContext>(options =>
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
+builder.Services.AddDbContextFactory<CatalogDbContext>((sp, options) =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
-        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "catalog")),
+        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "catalog"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()),
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<CatalogDbContext>(
     sp => sp.GetRequiredService<IDbContextFactory<CatalogDbContext>>().CreateDbContext());
-builder.Services.AddDbContextFactory<CoreDbContext>(options =>
+builder.Services.AddDbContextFactory<CoreDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")),
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()),
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<CoreDbContext>(
     sp => sp.GetRequiredService<IDbContextFactory<CoreDbContext>>().CreateDbContext());
-builder.Services.AddDbContextFactory<OperationsDbContext>(options =>
+builder.Services.AddDbContextFactory<OperationsDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")),
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()),
     ServiceLifetime.Scoped);
 builder.Services.AddScoped<OperationsDbContext>(
     sp => sp.GetRequiredService<IDbContextFactory<OperationsDbContext>>().CreateDbContext());
-builder.Services.AddDbContext<FinanceDbContext>(options =>
+builder.Services.AddDbContext<FinanceDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<DocIntelDbContext>(options =>
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
+builder.Services.AddDbContext<DocIntelDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<AiFabricDbContext>(options =>
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
+builder.Services.AddDbContext<AiFabricDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<ProcurementDbContext>(options =>
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
+builder.Services.AddDbContext<ProcurementDbContext>((sp, options) =>
     options.UseNpgsql(
-        builder.Configuration.GetConnectionString("DefaultConnection")));
-builder.Services.AddDbContext<ComplianceDbContext>(options =>
+        builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
+builder.Services.AddDbContext<ComplianceDbContext>((sp, options) =>
     options.UseNpgsql(
         builder.Configuration.GetConnectionString("DefaultConnection"),
-        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "compliance")));
+        npgsqlOptions => npgsqlOptions.MigrationsHistoryTable("__EFMigrationsHistory", "compliance"))
+        .AddInterceptors(sp.GetRequiredService<TenantSessionDbConnectionInterceptor>()));
 builder.Services.AddScoped<ICatalogDbContext>(
     sp => sp.GetRequiredService<CatalogDbContext>());
 builder.Services.AddScoped<ICoreDbContext>(
@@ -165,6 +176,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<CircuitHandler, TenantContextCircuitHandler>();
 builder.Services.AddLocalization();
 builder.Services.AddAntiforgery(options =>
 {
@@ -236,6 +248,7 @@ if (!app.Environment.IsDevelopment())
 }
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<TenantContextMiddleware>();
 app.UseAuthorization();
 app.UseAntiforgery();
 app.MapPost("/auth/login", async (
@@ -293,11 +306,38 @@ app.MapPost("/auth/login", async (
             select r.Name)
             .ToListAsync(httpContext.RequestAborted);
 
+        Guid? tenantId = await coreDb.OrganizationProfiles
+            .AsNoTracking()
+            .Where(o => o.OwnerUserId == user.Id)
+            .Select(o => (Guid?)o.Id)
+            .FirstOrDefaultAsync(httpContext.RequestAborted);
+
+        if (!tenantId.HasValue)
+        {
+            // For non-owner staff in a single-tenant installation, bind the sole organization profile.
+            // If multiple organization profiles exist without an explicit user-org mapping, fail closed.
+            var profileIds = await coreDb.OrganizationProfiles
+                .AsNoTracking()
+                .Select(o => o.Id)
+                .Take(2)
+                .ToListAsync(httpContext.RequestAborted);
+
+            if (profileIds.Count == 1)
+            {
+                tenantId = profileIds[0];
+            }
+        }
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.Username)
         };
+
+        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
+        {
+            claims.Add(new Claim(AuthPolicy.TenantIdClaimType, tenantId.Value.ToString("D")));
+        }
 
         foreach (var roleName in roleNames.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
@@ -514,7 +554,8 @@ app.MapPost("/auth/signup", async (
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.Username),
-            new(ClaimTypes.Role, "Owner")
+            new(ClaimTypes.Role, "Owner"),
+            new(AuthPolicy.TenantIdClaimType, profile.Id.ToString("D"))
         };
 
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);

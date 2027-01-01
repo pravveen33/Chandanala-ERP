@@ -1,3 +1,4 @@
+using Chandanala.ERP.Application.Abstractions.Services;
 using Chandanala.ERP.Application.Common.Interfaces;
 using Chandanala.ERP.Application.Common.Interfaces.Persistence;
 using Chandanala.ERP.Application.DocIntel;
@@ -11,6 +12,7 @@ using Chandanala.ERP.Infrastructure.Persistence.Finance;
 using Chandanala.ERP.Infrastructure.Persistence.Mdm;
 using Chandanala.ERP.Infrastructure.Persistence.Operations;
 using Chandanala.ERP.Infrastructure.Persistence.Repositories;
+using Chandanala.ERP.Infrastructure.Persistence.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
 namespace Chandanala.ERP.Infrastructure;
 
@@ -19,6 +21,11 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services)
     {
+        // Tenancy (fail-closed scoped tenant context + pooled connection interceptor)
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
+        services.AddScoped<TenantSessionDbConnectionInterceptor>();
+
         // Persistence
         services.AddScoped<ICustomerRepository, CustomerRepository>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
