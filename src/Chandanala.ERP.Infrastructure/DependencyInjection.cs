@@ -3,9 +3,11 @@ using Chandanala.ERP.Application.Common.Interfaces.Persistence;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.Mdm;
 using Chandanala.ERP.Application.Medicines.Services;
+using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Mdm;
+using Chandanala.ERP.Infrastructure.Persistence.Operations;
 using Chandanala.ERP.Infrastructure.Persistence.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 namespace Chandanala.ERP.Infrastructure;
@@ -25,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IProductCodeGenerator, ProductCodeGenerator>();
         services.AddScoped<IMdmIngestionStateStore, PostgresMdmIngestionStateStore>();
         services.AddScoped<IRaintechOperationalPromotionStore, PostgresRaintechOperationalPromotionStore>();
+        services.AddScoped<IWholesaleBatchReservationService, WholesaleBatchReservationService>();
         services.AddSingleton<IDocumentStorageService, LocalDocumentStorageService>();
         return services;
     }
