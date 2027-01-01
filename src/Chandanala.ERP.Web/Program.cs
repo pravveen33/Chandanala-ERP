@@ -29,6 +29,7 @@ using Chandanala.ERP.Infrastructure.Persistence.Repositories;
 using Chandanala.ERP.Web.Components;
 using Chandanala.ERP.Web.Data;
 using Chandanala.ERP.Web.Services;
+using Chandanala.ERP.Web.Services.DocIntel;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Services;
 using Chandanala.ERP.Application;
@@ -111,6 +112,11 @@ builder.Services.AddScoped<IAiFabricDbContext>(
     sp => sp.GetRequiredService<AiFabricDbContext>());
 builder.Services.AddScoped<IComplianceDbContext>(
     sp => sp.GetRequiredService<ComplianceDbContext>());
+builder.Services.AddHttpClient(HttpScannerBridgeClient.HttpClientName);
+builder.Services.AddScoped<Chandanala.ERP.Application.DocIntel.Services.IScannerBridgeClient, HttpScannerBridgeClient>();
+builder.Services.Configure<ScanInboxOptions>(builder.Configuration.GetSection(ScanInboxOptions.SectionName));
+builder.Services.AddSingleton<ScanInboxProcessor>();
+builder.Services.AddHostedService<ScanInboxBackgroundService>();
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddRaintechAutoFillProvider(builder.Configuration);
@@ -189,23 +195,34 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 var app = builder.Build();
+var runMigrationsOnStartup = builder.Configuration.GetValue("Database:RunMigrationsOnStartup", defaultValue: true);
 using (var scope = app.Services.CreateScope())
 {
-    var appDbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var coreDbContext = scope.ServiceProvider.GetRequiredService<CoreDbContext>();
     var catalogDbContext = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-    var procurementDbContext = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
     var operationsDbContext = scope.ServiceProvider.GetRequiredService<OperationsDbContext>();
     var financeDbContext = scope.ServiceProvider.GetRequiredService<FinanceDbContext>();
-    var complianceDbContext = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
-    // Apply EF Core migrations across isolated persistence boundaries
-    await appDbContext.Database.MigrateAsync();
-    await coreDbContext.Database.MigrateAsync();
-    await catalogDbContext.Database.MigrateAsync();
-    await procurementDbContext.Database.MigrateAsync();
-    await operationsDbContext.Database.MigrateAsync();
-    await financeDbContext.Database.MigrateAsync();
-    await complianceDbContext.Database.MigrateAsync();
+
+    if (runMigrationsOnStartup)
+    {
+        var appDbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var procurementDbContext = scope.ServiceProvider.GetRequiredService<ProcurementDbContext>();
+        var complianceDbContext = scope.ServiceProvider.GetRequiredService<ComplianceDbContext>();
+
+        // Apply EF Core migrations across isolated persistence boundaries
+        await appDbContext.Database.MigrateAsync();
+        await coreDbContext.Database.MigrateAsync();
+        await catalogDbContext.Database.MigrateAsync();
+        await procurementDbContext.Database.MigrateAsync();
+        await operationsDbContext.Database.MigrateAsync();
+        await financeDbContext.Database.MigrateAsync();
+        await complianceDbContext.Database.MigrateAsync();
+    }
+    else
+    {
+        app.Logger.LogInformation("Skipping startup database migrations (Database:RunMigrationsOnStartup=false).");
+    }
+
     // Seed master data
     await MasterDataSeeder.SeedAsync(catalogDbContext);
     await MedicineCategorySeeder.SeedAsync(catalogDbContext);

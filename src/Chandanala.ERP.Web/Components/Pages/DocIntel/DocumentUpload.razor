@@ -12,6 +12,7 @@
 
 @inject IDocumentIngestionService IngestionService
 @inject IDistributorManifestImporter ManifestImporter
+@inject IScannerBridgeClient ScannerBridge
 @inject IModuleToggleService ModuleToggleService
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IStringLocalizer<SharedResources> L
@@ -91,34 +92,113 @@ else
             </div>
 
             <div class="row g-3">
-                <div class="col-12 col-md-6">
-                    <div class="border rounded p-3 h-100 text-center">
-                        <h6 class="fw-semibold mb-1">@L["DocUp_ScanHeading"]</h6>
-                        <p class="small text-muted mb-2">@L["DocUp_ScanHelp"]</p>
-                        <label class="btn btn-sm btn-primary @(isUploading ? "disabled" : "")">
+                <div class="col-12 col-md-4">
+                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between text-center">
+                        <div>
+                            <h6 class="fw-semibold mb-1">@L["DocUp_ScanHeading"]</h6>
+                            <p class="small text-muted mb-3">@L["DocUp_ScanHelp"]</p>
+                        </div>
+                        <label class="btn btn-lg btn-primary w-100 py-3 @(isUploading || isScanning ? "disabled" : "")"
+                               style="min-height: 52px;">
                             @L["DocUp_ScanButton"]
                             <InputFile class="d-none"
-                                       accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff"
-                                       disabled="@isUploading"
-                                       OnChange='e => HandleFileUploadAsync(e, "ScannerOrFile")' />
+                                       accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
+                                       disabled="@(isUploading || isScanning)"
+                                       OnChange='e => StageFileAsync(e, "ScannerOrFile")' />
                         </label>
                     </div>
                 </div>
-                <div class="col-12 col-md-6">
-                    <div class="border rounded p-3 h-100 text-center">
-                        <h6 class="fw-semibold mb-1">@L["DocUp_CameraHeading"]</h6>
-                        <p class="small text-muted mb-2">@L["DocUp_CameraHelp"]</p>
-                        <label class="btn btn-sm btn-outline-primary @(isUploading ? "disabled" : "")">
+                <div class="col-12 col-md-4">
+                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between text-center">
+                        <div>
+                            <h6 class="fw-semibold mb-1">@L["DocUp_CameraHeading"]</h6>
+                            <p class="small text-muted mb-3">@L["DocUp_CameraHelp"]</p>
+                        </div>
+                        <label class="btn btn-lg btn-outline-primary w-100 py-3 @(isUploading || isScanning ? "disabled" : "")"
+                               style="min-height: 52px;">
                             @L["DocUp_CameraButton"]
                             <InputFile class="d-none"
                                        accept="image/*"
                                        capture="environment"
-                                       disabled="@isUploading"
-                                       OnChange='e => HandleFileUploadAsync(e, "Camera")' />
+                                       disabled="@(isUploading || isScanning)"
+                                       OnChange='e => StageFileAsync(e, "Camera")' />
                         </label>
                     </div>
                 </div>
+                <div class="col-12 col-md-4">
+                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between text-center">
+                        <div>
+                            <h6 class="fw-semibold mb-1">Scan from Printer</h6>
+                            @if (ScannerBridge.IsConfigured)
+                            {
+                                <p class="small text-muted mb-3">Capture directly from the configured local printer/scanner bridge.</p>
+                            }
+                            else
+                            {
+                                <p class="small text-muted mb-3">
+                                    No local scanner bridge configured (<code>DocIntel:ScannerBridgeUrl</code>). Use file upload, camera, or the optional scan inbox folder.
+                                </p>
+                            }
+                        </div>
+                        <button type="button"
+                                class="btn btn-lg btn-outline-secondary w-100 py-3"
+                                style="min-height: 52px;"
+                                disabled="@(!ScannerBridge.IsConfigured || isUploading || isScanning)"
+                                @onclick="HandlePrinterScanAsync">
+                            @(isScanning ? "Scanning..." : "Scan from Printer")
+                        </button>
+                    </div>
+                </div>
             </div>
+
+            @if (stagedFile is { } preview)
+            {
+                <div class="border rounded p-3 mt-3 bg-light">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div class="d-flex align-items-start gap-3 flex-grow-1">
+                            @if (!string.IsNullOrEmpty(preview.PreviewDataUrl))
+                            {
+                                <img src="@preview.PreviewDataUrl"
+                                     alt="Preview of @preview.FileName"
+                                     class="rounded border"
+                                     style="max-width: 120px; max-height: 120px; object-fit: cover;" />
+                            }
+                            else
+                            {
+                                <div class="rounded border bg-white d-flex align-items-center justify-content-center px-3 py-4 text-muted small fw-semibold"
+                                     style="min-width: 96px; min-height: 96px;">
+                                    @(preview.ContentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase) ? "PDF" : "FILE")
+                                </div>
+                            }
+                            <div class="small">
+                                <div class="fw-semibold text-break">@preview.FileName</div>
+                                <div class="text-muted">
+                                    @FormatFileSize(preview.Content.LongLength) · @preview.ContentType · Source: @preview.SourceChannel
+                                </div>
+                                <div class="text-muted mt-1">
+                                    Ready to stage as <strong>@selectedDocumentType</strong> (no auto-post).
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button"
+                                    class="btn btn-primary btn-lg px-4"
+                                    style="min-height: 48px;"
+                                    disabled="@isUploading"
+                                    @onclick="SubmitStagedFileAsync">
+                                @(isUploading ? L["DocUp_Uploading"] : "Submit to Queue")
+                            </button>
+                            <button type="button"
+                                    class="btn btn-outline-secondary btn-lg px-3"
+                                    style="min-height: 48px;"
+                                    disabled="@isUploading"
+                                    @onclick="ClearStagedFile">
+                                Clear
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
 
             @if (isUploading)
             {
@@ -184,19 +264,24 @@ else
 }
 
 @code {
-    private const long MaxUploadBytes = 15L * 1024 * 1024;
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff"
-    };
+    private const long MaxPreviewImageBytes = 4L * 1024 * 1024;
+
+    private sealed record StagedUpload(
+        string FileName,
+        string ContentType,
+        byte[] Content,
+        string SourceChannel,
+        string? PreviewDataUrl);
 
     private bool isLoading = true;
     private bool isModuleDisabled;
     private bool isUploading;
+    private bool isScanning;
     private DocumentType selectedDocumentType = DocumentType.PurchaseInvoice;
     private string? remarks;
     private string? errorMessage;
     private DocumentIngestionResult? lastResult;
+    private StagedUpload? stagedFile;
     private bool isImportingManifest;
     private string manifestSupplierCode = string.Empty;
     private string manifestInvoiceNo = string.Empty;
@@ -212,46 +297,121 @@ else
         isLoading = false;
     }
 
-    private async Task HandleFileUploadAsync(InputFileChangeEventArgs e, string sourceChannel)
+    private async Task StageFileAsync(InputFileChangeEventArgs e, string sourceChannel)
     {
         errorMessage = null;
         lastResult = null;
+        stagedFile = null;
 
         var file = e.File;
-        var ext = Path.GetExtension(file.Name);
-        if (string.IsNullOrEmpty(ext) || !AllowedExtensions.Contains(ext))
+        var validation = DocIntelFileValidator.Validate(file.Name, file.ContentType, file.Size);
+        if (!validation.IsValid)
         {
-            errorMessage = L["DocUp_InvalidType"];
+            errorMessage = validation.ErrorCode is "empty_file" or "file_too_large"
+                ? L["DocUp_InvalidSize"]
+                : L["DocUp_InvalidType"];
             return;
         }
 
-        if (file.Size <= 0 || file.Size > MaxUploadBytes)
+        try
         {
-            errorMessage = L["DocUp_InvalidSize"];
+            await using var stream = file.OpenReadStream(DocIntelFileValidator.MaxUploadBytes);
+            using var memory = new MemoryStream();
+            await stream.CopyToAsync(memory);
+            var bytes = memory.ToArray();
+
+            stagedFile = BuildStagedUpload(
+                Path.GetFileName(file.Name),
+                validation.ResolvedContentType,
+                bytes,
+                sourceChannel);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            errorMessage = ex.Message;
+        }
+        catch
+        {
+            errorMessage = L["DocUp_UploadError"];
+        }
+    }
+
+    private async Task HandlePrinterScanAsync()
+    {
+        errorMessage = null;
+        lastResult = null;
+        stagedFile = null;
+
+        if (!ScannerBridge.IsConfigured)
+        {
+            errorMessage = "No local scanner bridge is configured (set DocIntel:ScannerBridgeUrl).";
             return;
         }
 
+        isScanning = true;
+        try
+        {
+            var scan = await ScannerBridge.ScanAsync();
+            if (!scan.Success || scan.Content is null || string.IsNullOrWhiteSpace(scan.FileName))
+            {
+                errorMessage = scan.ErrorMessage ?? "Scanner did not return a document.";
+                return;
+            }
+
+            var validation = DocIntelFileValidator.Validate(scan.FileName, scan.ContentType, scan.Content.LongLength);
+            if (!validation.IsValid)
+            {
+                errorMessage = validation.ErrorMessage;
+                return;
+            }
+
+            stagedFile = BuildStagedUpload(
+                Path.GetFileName(scan.FileName),
+                validation.ResolvedContentType,
+                scan.Content,
+                "PrinterScanner");
+        }
+        catch
+        {
+            errorMessage = "Unable to scan from printer right now. Please try file upload or camera.";
+        }
+        finally
+        {
+            isScanning = false;
+        }
+    }
+
+    private async Task SubmitStagedFileAsync()
+    {
+        if (stagedFile is null)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        lastResult = null;
         isUploading = true;
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
             var uploadedBy = authState.User.Identity?.Name ?? "authenticated-user";
-            var contentType = ResolveContentType(file.ContentType, ext);
 
-            await using var stream = file.OpenReadStream(MaxUploadBytes);
+            await using var stream = new MemoryStream(stagedFile.Content, writable: false);
             lastResult = await IngestionService.IngestAsync(new DocumentIngestionRequest(
                 Content: stream,
-                OriginalFileName: Path.GetFileName(file.Name),
-                ContentType: contentType,
+                OriginalFileName: stagedFile.FileName,
+                ContentType: stagedFile.ContentType,
                 DocumentType: selectedDocumentType,
                 UploadedBy: uploadedBy,
-                SourceChannel: sourceChannel,
+                SourceChannel: stagedFile.SourceChannel,
                 Remarks: remarks));
 
             if (!lastResult.IsDuplicate)
             {
                 remarks = null;
             }
+
+            stagedFile = null;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
@@ -267,24 +427,35 @@ else
         }
     }
 
-    private static string ResolveContentType(string? browserType, string extension)
+    private void ClearStagedFile()
     {
-        if (!string.IsNullOrWhiteSpace(browserType) &&
-            DocumentIngestionService.AllowedContentTypes.Contains(browserType.Split(';', 2)[0].Trim()))
+        stagedFile = null;
+        errorMessage = null;
+    }
+
+    private static StagedUpload BuildStagedUpload(
+        string fileName,
+        string contentType,
+        byte[] content,
+        string sourceChannel)
+    {
+        string? previewDataUrl = null;
+        if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) &&
+            !contentType.Equals("image/tiff", StringComparison.OrdinalIgnoreCase) &&
+            content.LongLength <= MaxPreviewImageBytes)
         {
-            return browserType.Split(';', 2)[0].Trim();
+            previewDataUrl = $"data:{contentType};base64,{Convert.ToBase64String(content)}";
         }
 
-        return extension.ToLowerInvariant() switch
-        {
-            ".pdf" => "application/pdf",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".png" => "image/png",
-            ".webp" => "image/webp",
-            ".tif" or ".tiff" => "image/tiff",
-            _ => "application/octet-stream"
-        };
+        return new StagedUpload(fileName, contentType, content, sourceChannel, previewDataUrl);
     }
+
+    private static string FormatFileSize(long bytes) => bytes switch
+    {
+        >= 1024 * 1024 => $"{bytes / (1024d * 1024d):0.##} MB",
+        >= 1024 => $"{bytes / 1024d:0.#} KB",
+        _ => $"{bytes} B"
+    };
 
     private async Task HandleManifestUploadAsync(InputFileChangeEventArgs e)
     {
