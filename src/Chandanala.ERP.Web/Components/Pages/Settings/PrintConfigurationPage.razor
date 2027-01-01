@@ -6,8 +6,10 @@
 @using Chandanala.ERP.Application.Core.Printing
 @using Chandanala.ERP.Domain.Core
 @using Chandanala.ERP.Web
+@using Chandanala.ERP.Web.Services.Printing
 
 @inject IPrintConfigurationService PrintConfigService
+@inject ISystemPrinterDiscoveryService SystemPrinterDiscovery
 @inject IStringLocalizer<SharedResources> L
 @inject IJSRuntime JS
 
@@ -66,6 +68,102 @@
 }
 else if (activeTab == TabPrinters)
 {
+    <div class="card shadow-sm mb-3">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2 py-2">
+            <div>
+                <strong>System Printers (Auto-Detected)</strong>
+                @if (windowsDefaultPrinter is not null)
+                {
+                    <span class="badge bg-primary ms-2">Windows Default: @windowsDefaultPrinter.Name</span>
+                }
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    disabled="@isLoadingSystemPrinters"
+                    @onclick="RefreshSystemPrintersAsync">
+                @(isLoadingSystemPrinters ? "Refreshing…" : "Refresh Printers")
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small fw-semibold mb-1" for="print-system-printer">System Printer</label>
+                    <select id="print-system-printer"
+                            class="form-select form-select-sm"
+                            @bind="selectedSystemPrinterName"
+                            disabled="@(isLoadingSystemPrinters || systemPrinters.Count == 0)">
+                        @if (systemPrinters.Count == 0)
+                        {
+                            <option value="">No Windows printers detected (using browser print dialog)</option>
+                        }
+                        else
+                        {
+                            @foreach (var sp in systemPrinters)
+                            {
+                                <option value="@sp.Name">
+                                    @sp.Name@(sp.IsDefault ? " — Default" : "")@(sp.IsNetwork ? " (Network)" : "")
+                                </option>
+                            }
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="print-pref-papersize">Paper Size</label>
+                    <select id="print-pref-papersize" class="form-select form-select-sm" @bind="systemPrintPrefsPaperSize">
+                        <option value="Thermal80mm">Thermal 80mm</option>
+                        <option value="A5">A5</option>
+                        <option value="A4">A4</option>
+                        <option value="Letter">Letter</option>
+                        <option value="Legal">Legal</option>
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="print-pref-orientation">Orientation</label>
+                    <select id="print-pref-orientation" class="form-select form-select-sm" @bind="systemPrintPrefsOrientation">
+                        <option value="Portrait">Portrait</option>
+                        <option value="Landscape">Landscape</option>
+                    </select>
+                </div>
+                <div class="col-4 col-md-1">
+                    <label class="form-label small fw-semibold mb-1" for="print-pref-color">Color</label>
+                    <select id="print-pref-color" class="form-select form-select-sm" @bind="systemPrintPrefsColorMode">
+                        <option value="Color">Color</option>
+                        <option value="Grayscale">Gray</option>
+                    </select>
+                </div>
+                <div class="col-4 col-md-1">
+                    <label class="form-label small fw-semibold mb-1" for="print-pref-copies">Copies</label>
+                    <input id="print-pref-copies" type="number" min="1" max="99" class="form-control form-control-sm" @bind="systemPrintPrefsCopies" />
+                </div>
+                <div class="col-4 col-md-2">
+                    <label class="form-label small fw-semibold mb-1" for="print-pref-duplex">Duplex</label>
+                    <select id="print-pref-duplex" class="form-select form-select-sm" @bind="systemPrintPrefsDuplex">
+                        <option value="None">Single-Sided</option>
+                        <option value="TwoSidedLongEdge">Two-Sided (Long Edge)</option>
+                        <option value="TwoSidedShortEdge">Two-Sided (Short Edge)</option>
+                    </select>
+                </div>
+            </div>
+            @if (systemPrinters.Count > 0)
+            {
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                    <div class="small text-muted">
+                        @{
+                            var activeSp = systemPrinters.FirstOrDefault(p => p.Name == selectedSystemPrinterName);
+                        }
+                        @if (activeSp is not null)
+                        {
+                            <span>Driver: <code>@(activeSp.DriverName ?? "unknown")</code> · Port: <code>@(activeSp.PortName ?? "unknown")</code></span>
+                        }
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ApplySelectedSystemPrinterToForm">
+                        Use Selected Printer in Profile Form
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
     <div class="card shadow-sm mb-3">
         <div class="card-header d-flex justify-content-between align-items-center py-2">
             <strong>@L["PrintCfg_PrintersTitle"]</strong>
@@ -318,14 +416,70 @@ else
     private string? errorMessage;
 
     private List<PrinterProfile> printers = [];
+    private List<SystemPrinterInfo> systemPrinters = [];
+    private SystemPrinterInfo? windowsDefaultPrinter;
+    private bool isLoadingSystemPrinters;
+    private string selectedSystemPrinterName = string.Empty;
+    private string systemPrintPrefsPaperSize = "A4";
+    private string systemPrintPrefsOrientation = "Portrait";
+    private string systemPrintPrefsColorMode = "Color";
+    private int systemPrintPrefsCopies = 1;
+    private string systemPrintPrefsDuplex = "None";
     private ProfileFormModel form = new();
     private PrinterFormModel printerForm = new();
 
     protected override async Task OnInitializedAsync()
     {
         printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+        await RefreshSystemPrintersAsync();
         await LoadProfileAsync(PrintProfileType.Retail);
         isLoading = false;
+    }
+
+    private async Task RefreshSystemPrintersAsync()
+    {
+        isLoadingSystemPrinters = true;
+        try
+        {
+            systemPrinters = (await SystemPrinterDiscovery.ListPrintersAsync()).ToList();
+            windowsDefaultPrinter = systemPrinters.FirstOrDefault(p => p.IsDefault);
+
+            var preferred = WindowsSystemPrinterDiscoveryService.ResolveDefaultPrinter(
+                systemPrinters,
+                string.IsNullOrWhiteSpace(selectedSystemPrinterName) ? null : selectedSystemPrinterName);
+            selectedSystemPrinterName = preferred?.Name ?? string.Empty;
+        }
+        catch
+        {
+            systemPrinters = [];
+            windowsDefaultPrinter = null;
+            selectedSystemPrinterName = string.Empty;
+        }
+        finally
+        {
+            isLoadingSystemPrinters = false;
+        }
+    }
+
+    private void ApplySelectedSystemPrinterToForm()
+    {
+        var activeSp = systemPrinters.FirstOrDefault(p => p.Name == selectedSystemPrinterName);
+        if (activeSp is null)
+        {
+            return;
+        }
+
+        printerForm.Name = activeSp.Name;
+        printerForm.IsDefault = activeSp.IsDefault;
+        printerForm.ConnectionType = activeSp.IsNetwork
+            ? PrinterConnectionType.Network
+            : PrinterConnectionType.WindowsSpooler;
+        printerForm.PaperSize = systemPrintPrefsPaperSize switch
+        {
+            "Thermal80mm" => PaperSizeOption.Thermal80mm,
+            "A5" => PaperSizeOption.A5,
+            _ => PaperSizeOption.A4
+        };
     }
 
     private async Task SelectTabAsync(string tab)
@@ -341,7 +495,10 @@ else
         else if (tab == TabBarcodeLabel)
             await LoadProfileAsync(PrintProfileType.Barcode);
         else
+        {
             printers = (await PrintConfigService.ListPrintersAsync()).ToList();
+            await RefreshSystemPrintersAsync();
+        }
     }
 
     private async Task LoadProfileAsync(PrintProfileType profileType)
