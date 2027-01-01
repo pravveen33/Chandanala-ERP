@@ -39,7 +39,13 @@ public sealed record ConvertDraftToSaleRequest(
     decimal? CurrentOutstanding = null,
     bool IsWholesale = true,
     bool IsInterState = false,
-    IReadOnlyDictionary<Guid, int>? BaseUnitsBySaleItemId = null);
+    IReadOnlyDictionary<Guid, int>? BaseUnitsBySaleItemId = null,
+    bool IsCreditHold = false,
+    int? CreditDays = null,
+    DateOnly? OldestUnpaidInvoiceDueDate = null,
+    string? DrugLicenseNumber = null,
+    DateOnly? DrugLicenseExpiryDate = null,
+    bool RequireDrugLicense = false);
 
 public sealed record ConvertDraftToSaleResult(
     Guid SaleId,
