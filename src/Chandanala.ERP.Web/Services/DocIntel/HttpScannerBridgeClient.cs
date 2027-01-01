@@ -35,6 +35,12 @@ public sealed class HttpScannerBridgeClient : IScannerBridgeClient
 
     public bool IsConfigured => _bridgeUri is not null;
 
+    public Task<IReadOnlyList<ScannerDeviceInfo>> ListDevicesAsync(CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<ScannerDeviceInfo>>([]);
+
+    public Task<ScannerBridgeScanResult> ScanAsync(ScannerScanOptions options, CancellationToken ct = default)
+        => ScanAsync(ct);
+
     public async Task<ScannerBridgeScanResult> ScanAsync(CancellationToken ct = default)
     {
         if (_bridgeUri is null)
