@@ -8,6 +8,7 @@
 @using Chandanala.ERP.Infrastructure.Persistence
 
 @inject OperationsDbContext OperationsDb
+@inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject TimeProvider TimeProvider
 
 <PageTitle>Stock Transfers</PageTitle>
@@ -91,6 +92,9 @@
                             <td><span class="badge bg-secondary">@t.Status</span></td>
                             <td class="text-end">@t.Lines.Count</td>
                             <td class="text-end">
+                                <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => SelectTransferAsync(t)">
+                                    @(t.Status == StockTransferStatus.Draft ? "Lines" : "View")
+                                </button>
                                 @if (t.Status == StockTransferStatus.Draft)
                                 {
                                     <button class="btn btn-sm btn-outline-primary me-1" disabled="@(t.Lines.Count == 0)" @onclick="() => DispatchAsync(t)">Dispatch</button>
@@ -109,10 +113,109 @@
     </div>
 </div>
 
+@if (selectedTransfer is not null)
+{
+    <div class="card shadow-sm mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <span class="fw-semibold">Transfer Lines:</span>
+                <code>@selectedTransfer.TransferNumber</code>
+                <span class="text-muted small ms-2">
+                    (@locationNames.GetValueOrDefault(selectedTransfer.FromLocationId, "-") → @locationNames.GetValueOrDefault(selectedTransfer.ToLocationId, "-"))
+                </span>
+                <span class="badge bg-secondary ms-2">@selectedTransfer.Status</span>
+            </div>
+            <button type="button" class="btn-close btn-sm" aria-label="Close lines panel" @onclick="CloseSelectedTransfer"></button>
+        </div>
+        <div class="card-body">
+            @if (selectedTransfer.Status == StockTransferStatus.Draft)
+            {
+                <div class="row g-2 align-items-end mb-3">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small mb-1">
+                            Source Batch at <strong>@locationNames.GetValueOrDefault(selectedTransfer.FromLocationId, "-")</strong>
+                            (active, non-quarantined)
+                        </label>
+                        <select class="form-select form-select-sm" @bind="selectedBatchId">
+                            <option value="">-- Select batch --</option>
+                            @foreach (var b in availableBatches)
+                            {
+                                var avail = b.QuantityAvailable - b.ReservedQuantity;
+                                var medLabel = medicineNames.GetValueOrDefault(b.MedicineId, "Unknown SKU");
+                                <option value="@b.Id">@b.BatchNumber — @medLabel (Exp: @b.ExpiryDate.ToString("yyyy-MM-dd"), Avail: @avail)</option>
+                            }
+                        </select>
+                        @if (availableBatches.Count == 0)
+                        {
+                            <div class="form-text text-muted">No eligible non-quarantined batches available at this source location.</div>
+                        }
+                    </div>
+                    <div class="col-6 col-md-2">
+                        <label class="form-label small mb-1">Quantity</label>
+                        <input type="number" min="1" class="form-control form-control-sm" @bind="lineQuantity" />
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <button class="btn btn-sm btn-primary w-100"
+                                disabled="@(availableBatches.Count == 0 || string.IsNullOrWhiteSpace(selectedBatchId))"
+                                @onclick="AddLineAsync">
+                            Add Line
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered mb-0">
+                    <thead>
+                        <tr>
+                            <th>Batch #</th>
+                            <th>Medicine</th>
+                            <th>Expiry</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Received</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (selectedTransfer.Lines.Count == 0)
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">No lines added yet. Add at least one batch line to enable Dispatch.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            @foreach (var line in selectedTransfer.Lines)
+                            {
+                                lineBatches.TryGetValue(line.BatchId, out var batch);
+                                var medLabel = batch is not null
+                                    ? medicineNames.GetValueOrDefault(batch.MedicineId, "-")
+                                    : "-";
+                                <tr>
+                                    <td><code>@(batch?.BatchNumber ?? line.BatchId.ToString()[..8])</code></td>
+                                    <td>@medLabel</td>
+                                    <td>@(batch is not null ? batch.ExpiryDate.ToString("yyyy-MM-dd") : "-")</td>
+                                    <td class="text-end">@line.Quantity</td>
+                                    <td class="text-end">@line.ReceivedQuantity</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private List<InventoryLocation> locations = [];
     private Dictionary<Guid, string> locationNames = [];
     private List<Chandanala.ERP.Domain.Operations.Entities.StockTransfer> transfers = [];
+    private Chandanala.ERP.Domain.Operations.Entities.StockTransfer? selectedTransfer;
+    private List<Chandanala.ERP.Domain.Operations.Entities.Batch> availableBatches = [];
+    private Dictionary<Guid, Chandanala.ERP.Domain.Operations.Entities.Batch> lineBatches = [];
+    private Dictionary<Guid, string> medicineNames = [];
+    private string selectedBatchId = string.Empty;
+    private int lineQuantity = 1;
     private string fromLocationId = string.Empty;
     private string toLocationId = string.Empty;
     private string? notes;
@@ -136,6 +239,152 @@
             .OrderByDescending(t => t.CreatedUtc)
             .Take(50)
             .ToListAsync();
+
+        if (selectedTransfer is not null)
+        {
+            selectedTransfer = transfers.FirstOrDefault(t => t.Id == selectedTransfer.Id);
+            if (selectedTransfer is not null)
+            {
+                await LoadSelectedTransferDetailsAsync(selectedTransfer);
+            }
+        }
+    }
+
+    private async Task SelectTransferAsync(Chandanala.ERP.Domain.Operations.Entities.StockTransfer transfer)
+    {
+        selectedTransfer = transfer;
+        selectedBatchId = string.Empty;
+        lineQuantity = 1;
+        await LoadSelectedTransferDetailsAsync(transfer);
+    }
+
+    private void CloseSelectedTransfer()
+    {
+        selectedTransfer = null;
+        availableBatches = [];
+        selectedBatchId = string.Empty;
+        lineQuantity = 1;
+    }
+
+    private async Task LoadSelectedTransferDetailsAsync(Chandanala.ERP.Domain.Operations.Entities.StockTransfer transfer)
+    {
+        var existingLineBatchIds = transfer.Lines.Select(l => l.BatchId).ToHashSet();
+
+        availableBatches = transfer.Status == StockTransferStatus.Draft
+            ? (await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => b.LocationId == transfer.FromLocationId
+                    && b.IsActive
+                    && b.Status == BatchStatus.Active
+                    && b.QuantityAvailable > b.ReservedQuantity)
+                .OrderBy(b => b.ExpiryDate)
+                .ThenBy(b => b.BatchNumber)
+                .ToListAsync())
+                .Where(b => !existingLineBatchIds.Contains(b.Id))
+                .ToList()
+            : [];
+
+        var detailBatchIds = existingLineBatchIds.ToList();
+        lineBatches = detailBatchIds.Count == 0
+            ? []
+            : await OperationsDb.Batches
+                .AsNoTracking()
+                .Where(b => detailBatchIds.Contains(b.Id))
+                .ToDictionaryAsync(b => b.Id);
+
+        var medicineIds = availableBatches.Select(b => b.MedicineId)
+            .Concat(lineBatches.Values.Select(b => b.MedicineId))
+            .Distinct()
+            .ToList();
+
+        if (medicineIds.Count == 0)
+        {
+            medicineNames = [];
+            return;
+        }
+
+        await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
+        medicineNames = await catalogDb.Medicines
+            .AsNoTracking()
+            .Where(m => medicineIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id, m => $"{m.BrandName} ({m.MedicineCode})");
+    }
+
+    private async Task AddLineAsync()
+    {
+        message = null;
+        isError = false;
+
+        if (selectedTransfer is null || selectedTransfer.Status != StockTransferStatus.Draft)
+        {
+            isError = true;
+            message = "Select a Draft transfer first.";
+            return;
+        }
+
+        if (!Guid.TryParse(selectedBatchId, out var batchId))
+        {
+            isError = true;
+            message = "Select an eligible source batch.";
+            return;
+        }
+
+        if (lineQuantity <= 0)
+        {
+            isError = true;
+            message = "Transfer quantity must be greater than zero.";
+            return;
+        }
+
+        try
+        {
+            var batch = await OperationsDb.Batches
+                .AsNoTracking()
+                .FirstOrDefaultAsync(b => b.Id == batchId);
+
+            if (batch is null)
+            {
+                isError = true;
+                message = "Selected batch no longer exists.";
+                return;
+            }
+
+            if (batch.LocationId != selectedTransfer.FromLocationId)
+            {
+                isError = true;
+                message = $"Batch '{batch.BatchNumber}' does not belong to source location '{locationNames.GetValueOrDefault(selectedTransfer.FromLocationId, "-")}'.";
+                return;
+            }
+
+            if (!batch.IsActive || batch.Status != BatchStatus.Active)
+            {
+                isError = true;
+                message = $"Batch '{batch.BatchNumber}' is not active/non-quarantined (status: {batch.Status}).";
+                return;
+            }
+
+            var available = batch.QuantityAvailable - batch.ReservedQuantity;
+            if (lineQuantity > available)
+            {
+                isError = true;
+                message = $"Insufficient available stock in batch '{batch.BatchNumber}'. Available: {available}, Requested: {lineQuantity}.";
+                return;
+            }
+
+            var line = selectedTransfer.AddLine(batch.Id, lineQuantity);
+            OperationsDb.StockTransferLines.Add(line);
+            await OperationsDb.SaveChangesAsync();
+
+            selectedBatchId = string.Empty;
+            lineQuantity = 1;
+            message = $"Added {line.Quantity} unit(s) of batch '{batch.BatchNumber}' to '{selectedTransfer.TransferNumber}'.";
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or DbUpdateException)
+        {
+            isError = true;
+            message = ex.Message;
+        }
     }
 
     private async Task CreateDraftAsync()
@@ -156,7 +405,8 @@
             OperationsDb.StockTransfers.Add(transfer);
             await OperationsDb.SaveChangesAsync();
             notes = null;
-            message = $"Created draft transfer '{transfer.TransferNumber}'.";
+            selectedTransfer = transfer;
+            message = $"Created draft transfer '{transfer.TransferNumber}'. Add lines below to enable Dispatch.";
             await LoadAsync();
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
@@ -176,6 +426,30 @@
                 .AsNoTracking()
                 .Where(b => batchIds.Contains(b.Id))
                 .ToDictionaryAsync(b => b.Id);
+
+            foreach (var line in transfer.Lines)
+            {
+                if (!batchesById.TryGetValue(line.BatchId, out var batch))
+                {
+                    throw new InvalidOperationException("Transfer line references a missing batch.");
+                }
+
+                if (batch.LocationId != transfer.FromLocationId)
+                {
+                    throw new InvalidOperationException($"Batch '{batch.BatchNumber}' is not located at the transfer source location.");
+                }
+
+                if (!batch.IsActive || batch.Status != BatchStatus.Active)
+                {
+                    throw new InvalidOperationException($"Batch '{batch.BatchNumber}' is not active/non-quarantined (status: {batch.Status}).");
+                }
+
+                var available = batch.QuantityAvailable - batch.ReservedQuantity;
+                if (line.Quantity > available)
+                {
+                    throw new InvalidOperationException($"Insufficient available stock in batch '{batch.BatchNumber}'. Available: {available}, Requested: {line.Quantity}.");
+                }
+            }
 
             transfer.Dispatch(now.UtcDateTime);
             var entries = StockLedgerWriter.CreateTransferDispatchEntries(transfer, batchesById, now);
