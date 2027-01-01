@@ -50,7 +50,7 @@ public sealed class TokenBudgetGuardTests
             actionOnExceed: AiBudgetAction.Block));
 
         db.UsageRecords.Add(AiUsageRecord.Create(
-            "corr-1", "tenant-1", "user-1", "DocIntel", "Extract", "Gemini", "gemini-2.5-flash",
+            "corr-1", "tenant-1", "user-1", "DocIntel", "Extract", "Gemini", "gemini-3.5-flash-lite",
             inputTokens: 5_000, cachedInputTokens: 0, outputTokens: 1_500, reasoningTokens: 0,
             retryAttempt: 0, estimatedCostUsd: 0.10m, estimatedCostInr: 8.5m, latencyMs: 120,
             AiCacheStatus.Miss, AiUsageStatus.Succeeded, FixedNow));
@@ -79,7 +79,7 @@ public sealed class TokenBudgetGuardTests
             actionOnExceed: AiBudgetAction.Block));
 
         db.UsageRecords.Add(AiUsageRecord.Create(
-            "corr-1", "tenant-1", "user-1", "DocIntel", "Extract", "Gemini", "gemini-2.5-flash",
+            "corr-1", "tenant-1", "user-1", "DocIntel", "Extract", "Gemini", "gemini-3.5-flash-lite",
             inputTokens: 4_000, cachedInputTokens: 0, outputTokens: 500, reasoningTokens: 0,
             retryAttempt: 0, estimatedCostUsd: 0.10m, estimatedCostInr: 8.5m, latencyMs: 120,
             AiCacheStatus.Miss, AiUsageStatus.Succeeded, FixedNow));
