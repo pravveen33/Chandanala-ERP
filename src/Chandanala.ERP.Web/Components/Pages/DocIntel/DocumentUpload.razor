@@ -126,22 +126,91 @@ else
                     </div>
                 </div>
                 <div class="col-12 col-md-4">
-                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between text-center">
+                    <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between">
                         <div>
-                            <h6 class="fw-semibold mb-1">Scan from Printer</h6>
+                            <div class="d-flex justify-content-between align-items-center mb-1 gap-2">
+                                <h6 class="fw-semibold mb-0">Scan from Printer</h6>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary"
+                                        disabled="@(!ScannerBridge.IsConfigured || isUploading || isScanning || isLoadingScanners)"
+                                        @onclick="RefreshScannersAsync">
+                                    @(isLoadingScanners ? "Refreshing…" : "Refresh Scanners")
+                                </button>
+                            </div>
                             @if (ScannerBridge.IsConfigured)
                             {
-                                <p class="small text-muted mb-3">Capture directly from the configured local printer/scanner bridge.</p>
+                                <div class="text-start mt-2 mb-2">
+                                    <label class="form-label small fw-semibold mb-1" for="docintel-scanner-device">Device</label>
+                                    <select id="docintel-scanner-device"
+                                            class="form-select form-select-sm mb-2"
+                                            @bind="selectedScannerKey"
+                                            disabled="@(isUploading || isScanning || isLoadingScanners || detectedScanners.Count == 0)">
+                                        @if (detectedScanners.Count == 0)
+                                        {
+                                            <option value="">No scanners detected (auto-detect on scan)</option>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var device in detectedScanners)
+                                            {
+                                                var key = BuildScannerKey(device);
+                                                <option value="@key">
+                                                    @device.Name (@device.Driver.ToUpperInvariant())@(device.IsDefault ? " — Default" : "")
+                                                </option>
+                                            }
+                                        }
+                                    </select>
+                                    @if (hasRefreshedScanners && detectedScanners.Count == 0)
+                                    {
+                                        <div class="form-text small text-warning mb-2">
+                                            No scanners exposed via WIA/TWAIN/eSCL. Check USB/Wi-Fi connection or use file upload / camera.
+                                        </div>
+                                    }
+                                    <div class="row g-2">
+                                        <div class="col-6">
+                                            <label class="form-label small mb-0" for="docintel-scanner-source">Source</label>
+                                            <select id="docintel-scanner-source" class="form-select form-select-sm" @bind="scanSource" disabled="@(isUploading || isScanning)">
+                                                <option value="glass">Glass (Flatbed)</option>
+                                                <option value="feeder">Feeder (ADF)</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-0" for="docintel-scanner-dpi">DPI</label>
+                                            <select id="docintel-scanner-dpi" class="form-select form-select-sm" @bind="scanDpi" disabled="@(isUploading || isScanning)">
+                                                <option value="150">150</option>
+                                                <option value="200">200</option>
+                                                <option value="300">300</option>
+                                                <option value="600">600</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-0" for="docintel-scanner-bitdepth">Color Mode</label>
+                                            <select id="docintel-scanner-bitdepth" class="form-select form-select-sm" @bind="scanBitDepth" disabled="@(isUploading || isScanning)">
+                                                <option value="gray">Grayscale</option>
+                                                <option value="color">Color</option>
+                                                <option value="bw">Black &amp; White</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-6">
+                                            <label class="form-label small mb-0" for="docintel-scanner-pagesize">Page Size</label>
+                                            <select id="docintel-scanner-pagesize" class="form-select form-select-sm" @bind="scanPageSize" disabled="@(isUploading || isScanning)">
+                                                <option value="a4">A4</option>
+                                                <option value="letter">Letter</option>
+                                                <option value="legal">Legal</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
                             }
                             else
                             {
-                                <p class="small text-muted mb-3">
-                                    No local scanner bridge configured (<code>DocIntel:ScannerBridgeUrl</code>). Use file upload, camera, or the optional scan inbox folder.
+                                <p class="small text-muted text-center mb-3">
+                                    No local scanner bridge configured (<code>DocIntel:Scanner</code> / <code>DocIntel:ScannerBridgeUrl</code>). Use file upload, camera, or the optional scan inbox folder.
                                 </p>
                             }
                         </div>
                         <button type="button"
-                                class="btn btn-lg btn-outline-secondary w-100 py-3"
+                                class="btn btn-lg btn-outline-secondary w-100 py-3 mt-2"
                                 style="min-height: 52px;"
                                 disabled="@(!ScannerBridge.IsConfigured || isUploading || isScanning)"
                                 @onclick="HandlePrinterScanAsync">
@@ -277,6 +346,14 @@ else
     private bool isModuleDisabled;
     private bool isUploading;
     private bool isScanning;
+    private bool isLoadingScanners;
+    private bool hasRefreshedScanners;
+    private List<ScannerDeviceInfo> detectedScanners = [];
+    private string selectedScannerKey = string.Empty;
+    private string scanSource = "glass";
+    private int scanDpi = 300;
+    private string scanBitDepth = "gray";
+    private string scanPageSize = "a4";
     private DocumentType selectedDocumentType = DocumentType.PurchaseInvoice;
     private string? remarks;
     private string? errorMessage;
@@ -295,6 +372,65 @@ else
         var docIntelEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
         isModuleDisabled = !(aiEnabled && docIntelEnabled);
         isLoading = false;
+
+        if (!isModuleDisabled && ScannerBridge.IsConfigured)
+        {
+            await RefreshScannersAsync();
+        }
+    }
+
+    private async Task RefreshScannersAsync()
+    {
+        if (!ScannerBridge.IsConfigured)
+        {
+            return;
+        }
+
+        isLoadingScanners = true;
+        try
+        {
+            var devices = await ScannerBridge.ListDevicesAsync();
+            detectedScanners = devices.ToList();
+            hasRefreshedScanners = true;
+
+            if (detectedScanners.Count > 0)
+            {
+                var preferred = detectedScanners.FirstOrDefault(d => d.IsDefault) ?? detectedScanners[0];
+                if (string.IsNullOrWhiteSpace(selectedScannerKey) ||
+                    !detectedScanners.Any(d => BuildScannerKey(d) == selectedScannerKey))
+                {
+                    selectedScannerKey = BuildScannerKey(preferred);
+                }
+            }
+            else
+            {
+                selectedScannerKey = string.Empty;
+            }
+        }
+        catch
+        {
+            detectedScanners = [];
+            selectedScannerKey = string.Empty;
+            hasRefreshedScanners = true;
+        }
+        finally
+        {
+            isLoadingScanners = false;
+        }
+    }
+
+    private static string BuildScannerKey(ScannerDeviceInfo device)
+        => $"{device.Driver}|{device.Name}";
+
+    private (string? Driver, string? Name) ParseSelectedScanner()
+    {
+        if (string.IsNullOrWhiteSpace(selectedScannerKey))
+        {
+            return (null, null);
+        }
+
+        var parts = selectedScannerKey.Split('|', 2);
+        return parts.Length == 2 ? (parts[0], parts[1]) : (null, parts[0]);
     }
 
     private async Task StageFileAsync(InputFileChangeEventArgs e, string sourceChannel)
@@ -351,7 +487,16 @@ else
         isScanning = true;
         try
         {
-            var scan = await ScannerBridge.ScanAsync();
+            var (selectedDriver, selectedName) = ParseSelectedScanner();
+            var scanOptions = new ScannerScanOptions(
+                DeviceName: selectedName,
+                DeviceDriver: selectedDriver,
+                Source: scanSource,
+                Dpi: scanDpi,
+                BitDepth: scanBitDepth,
+                PageSize: scanPageSize);
+
+            var scan = await ScannerBridge.ScanAsync(scanOptions);
             if (!scan.Success || scan.Content is null || string.IsNullOrWhiteSpace(scan.FileName))
             {
                 errorMessage = scan.ErrorMessage ?? "Scanner did not return a document.";
