@@ -31,8 +31,10 @@ public sealed record MedicineAutoFillApplyOutcome(
 /// </summary>
 public static class MedicineAutoFillDraftApplier
 {
-    public static string ResolveGenericName(string? genericName, string brandName) =>
-        string.IsNullOrWhiteSpace(genericName) ? brandName.Trim() : genericName.Trim();
+    public static string ResolveGenericName(string? genericName, string? brandName) =>
+        string.IsNullOrWhiteSpace(genericName)
+            ? (string.IsNullOrWhiteSpace(brandName) ? string.Empty : brandName.Trim())
+            : genericName.Trim();
 
     public static MedicineAutoFillApplyOutcome Apply(
         MedicineAutoFillDraftTarget target,

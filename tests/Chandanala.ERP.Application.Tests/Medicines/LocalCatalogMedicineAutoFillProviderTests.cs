@@ -156,13 +156,43 @@ public sealed class LocalCatalogMedicineAutoFillProviderTests
     [InlineData(null, "  Dolo 650  ", "Dolo 650")]
     [InlineData("", "Montair LC", "Montair LC")]
     [InlineData("   ", "Pan D", "Pan D")]
+    [InlineData(null, null, "")]
     [InlineData("  Paracetamol  ", "Dolo 650", "Paracetamol")]
     public void ResolveGenericName_FallsBackToBrandNameWhenBlankAndPreservesExisting(
         string? existingGeneric,
-        string brandName,
+        string? brandName,
         string expected)
     {
         var resolved = MedicineAutoFillDraftApplier.ResolveGenericName(existingGeneric, brandName);
         Assert.Equal(expected, resolved);
+    }
+
+    [Fact]
+    public void Apply_LocalCatalogSuggestionWithNullMetadata_SetsBrandNameWithoutThrowing()
+    {
+        var target = new MedicineAutoFillDraftTarget
+        {
+            BrandName = "DOLO",
+            ManufacturerId = Guid.Empty,
+            QuickManufacturerName = string.Empty
+        };
+
+        var suggestion = new MedicineAutoFillResult(
+            ProviderName: "LocalCatalog",
+            ExternalProductId: "RT-5598",
+            ProductName: "DOLO-650 TAB 1*15",
+            HsnCode: null,
+            ManufacturerName: null,
+            GstPercent: null,
+            PackSize: null);
+
+        var outcome = MedicineAutoFillDraftApplier.Apply(target, suggestion, [], []);
+
+        Assert.Equal("DOLO-650 TAB 1*15", target.BrandName);
+        Assert.Equal(Guid.Empty, target.ManufacturerId);
+        Assert.Equal(string.Empty, target.QuickManufacturerName);
+        Assert.False(outcome.ManufacturerMatched);
+        Assert.False(outcome.ManufacturerPrefilledForQuickAdd);
+        Assert.False(outcome.PackSizeMatched);
     }
 }

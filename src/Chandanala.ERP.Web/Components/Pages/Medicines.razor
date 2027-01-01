@@ -91,7 +91,9 @@
                                     <button type="button"
                                             class="list-group-item list-group-item-action py-2 px-2 text-start"
                                             role="option"
-                                            @onclick="() => ApplyAutoFillSuggestion(suggestion)">
+                                            @onclick="() => ApplyAutoFillSuggestion(suggestion)"
+                                            @onclick:preventDefault="true"
+                                            @onclick:stopPropagation="true">
                                         <div class="d-flex justify-content-between align-items-center gap-2">
                                             <strong class="text-truncate">@suggestion.ProductName</strong>
                                             <span class="badge @(suggestion.ProviderName == "RaintechDraft" ? "bg-info text-dark" : "bg-secondary") flex-shrink-0">
@@ -669,11 +671,18 @@
 
     private void CancelPendingAutoFill()
     {
-        if (autoFillCts is not null)
+        var cts = autoFillCts;
+        autoFillCts = null;
+        if (cts is not null)
         {
-            autoFillCts.Cancel();
-            autoFillCts.Dispose();
-            autoFillCts = null;
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Already disposed by the owning OnBrandNameChanged invocation.
+            }
         }
     }
 
@@ -702,50 +711,66 @@
 
     private void ApplyAutoFillSuggestion(MedicineAutoFillResult suggestion)
     {
-        var target = new MedicineAutoFillDraftTarget
+        if (suggestion is null)
         {
-            BrandName = form.BrandName,
-            HsnCode = form.HsnCode,
-            GstPercent = form.GstPercent,
-            ManufacturerId = form.ManufacturerId,
-            QuickManufacturerName = quickManufacturerName,
-            PackSizeId = form.PackSizeId
-        };
-
-        var mfgLookups = manufacturers.Select(m => (m.Id, m.Name)).ToList();
-        var packLookups = packSizes.Select(p => (p.Id, p.Name)).ToList();
-
-        var outcome = MedicineAutoFillDraftApplier.Apply(target, suggestion, mfgLookups, packLookups);
-
-        form.BrandName = target.BrandName;
-        form.HsnCode = target.HsnCode;
-        form.GstPercent = target.GstPercent;
-        form.ManufacturerId = target.ManufacturerId;
-        quickManufacturerName = target.QuickManufacturerName;
-        form.PackSizeId = target.PackSizeId;
-
-        var localMatch = medicines.FirstOrDefault(m =>
-            string.Equals(m.BrandName, form.BrandName, StringComparison.OrdinalIgnoreCase));
-        if (localMatch is not null)
-        {
-            if (string.IsNullOrWhiteSpace(form.GenericName) && !string.IsNullOrWhiteSpace(localMatch.GenericName))
-            {
-                form.GenericName = localMatch.GenericName;
-            }
-            if ((form.StorageConditionId == Guid.Empty || form.StorageConditionId == defaultStorageConditionId)
-                && localMatch.StorageConditionId != Guid.Empty)
-            {
-                form.StorageConditionId = localMatch.StorageConditionId;
-            }
-        }
-        form.GenericName = MedicineAutoFillDraftApplier.ResolveGenericName(form.GenericName, form.BrandName);
-
-        if (outcome.ManufacturerPrefilledForQuickAdd)
-        {
-            message = $"Draft applied. Manufacturer '{quickManufacturerName}' is not in catalog yet — click Auto-Add if you want to create it.";
+            CloseAutoFillDropdown();
+            return;
         }
 
-        CloseAutoFillDropdown();
+        try
+        {
+            var target = new MedicineAutoFillDraftTarget
+            {
+                BrandName = form.BrandName ?? string.Empty,
+                HsnCode = form.HsnCode,
+                GstPercent = form.GstPercent,
+                ManufacturerId = form.ManufacturerId,
+                QuickManufacturerName = quickManufacturerName ?? string.Empty,
+                PackSizeId = form.PackSizeId
+            };
+
+            var mfgLookups = manufacturers.Select(m => (m.Id, m.Name)).ToList();
+            var packLookups = packSizes.Select(p => (p.Id, p.Name)).ToList();
+
+            var outcome = MedicineAutoFillDraftApplier.Apply(target, suggestion, mfgLookups, packLookups);
+
+            form.BrandName = target.BrandName;
+            form.HsnCode = target.HsnCode;
+            form.GstPercent = target.GstPercent;
+            form.ManufacturerId = target.ManufacturerId;
+            quickManufacturerName = target.QuickManufacturerName;
+            form.PackSizeId = target.PackSizeId;
+
+            var localMatch = medicines.FirstOrDefault(m =>
+                string.Equals(m.BrandName, form.BrandName, StringComparison.OrdinalIgnoreCase));
+            if (localMatch is not null)
+            {
+                if (string.IsNullOrWhiteSpace(form.GenericName) && !string.IsNullOrWhiteSpace(localMatch.GenericName))
+                {
+                    form.GenericName = localMatch.GenericName;
+                }
+                if ((form.StorageConditionId == Guid.Empty || form.StorageConditionId == defaultStorageConditionId)
+                    && localMatch.StorageConditionId != Guid.Empty)
+                {
+                    form.StorageConditionId = localMatch.StorageConditionId;
+                }
+            }
+            form.GenericName = MedicineAutoFillDraftApplier.ResolveGenericName(form.GenericName, form.BrandName);
+
+            if (outcome.ManufacturerPrefilledForQuickAdd)
+            {
+                message = $"Draft applied. Manufacturer '{quickManufacturerName}' is not in catalog yet — click Auto-Add if you want to create it.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to apply medicine auto-fill suggestion '{ProductName}'.", suggestion.ProductName);
+            message = "Could not apply suggestion. Please fill the fields manually.";
+        }
+        finally
+        {
+            CloseAutoFillDropdown();
+        }
     }
 
     private static readonly string[] CommonStrengths =
@@ -780,7 +805,7 @@
             return;
         }
 
-        var cts = new CancellationTokenSource();
+        using var cts = new CancellationTokenSource();
         autoFillCts = cts;
         var token = cts.Token;
 
@@ -814,6 +839,10 @@
         {
             // Superseded by a newer keystroke, close action, or component disposal.
         }
+        catch (ObjectDisposedException)
+        {
+            // Superseded cancellation source already disposed cleanly.
+        }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Medicine auto-fill search failed.");
@@ -823,6 +852,7 @@
         {
             if (ReferenceEquals(autoFillCts, cts))
             {
+                autoFillCts = null;
                 isAutoFillLoading = false;
             }
         }
