@@ -30,6 +30,7 @@ using Chandanala.ERP.Web.Components;
 using Chandanala.ERP.Web.Data;
 using Chandanala.ERP.Web.Services;
 using Chandanala.ERP.Web.Services.DocIntel;
+using Chandanala.ERP.Web.Services.Printing;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Repositories;
 using Chandanala.ERP.Web.Modules.Procurement.SupplierMaster.Services;
 using Chandanala.ERP.Application;
@@ -132,6 +133,7 @@ else
 builder.Services.Configure<ScanInboxOptions>(builder.Configuration.GetSection(ScanInboxOptions.SectionName));
 builder.Services.AddSingleton<ScanInboxProcessor>();
 builder.Services.AddHostedService<ScanInboxBackgroundService>();
+builder.Services.AddScoped<Chandanala.ERP.Application.Core.Printing.ISystemPrinterDiscoveryService, WindowsSystemPrinterDiscoveryService>();
 builder.Services.AddInfrastructure();
 builder.Services.AddApplication();
 builder.Services.AddRaintechAutoFillProvider(builder.Configuration);
