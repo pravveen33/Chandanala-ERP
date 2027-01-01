@@ -1,21 +1,31 @@
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Chandanala.ERP.Application.DocIntel.Services;
 using Microsoft.Extensions.Options;
 
 namespace Chandanala.ERP.Web.Services.DocIntel;
 
 /// <summary>
-/// Local NAPS2 CLI implementation of <see cref="IScannerBridgeClient"/> supporting WIA (USB) and eSCL (Wi-Fi).
+/// Local NAPS2 CLI implementation of <see cref="IScannerBridgeClient"/> supporting WIA (USB), TWAIN, and eSCL (Wi-Fi).
 /// Invokes <c>NAPS2.Console.exe</c> strictly via <see cref="ProcessStartInfo.ArgumentList"/> with no shell interpolation.
 /// </summary>
 public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
 {
+    public const int MaxErrorDetailLength = 200;
     public static readonly TimeSpan DefaultScanTimeout = TimeSpan.FromSeconds(60);
+
+    private static readonly Regex LocalPathRegex = new(
+        @"(?:[A-Za-z]:\\|\\\\)[^\s""',;]+",
+        RegexOptions.Compiled);
+
+    private static readonly string[] DiscoveryDrivers = ["wia", "twain", "escl"];
 
     private static readonly HashSet<string> AllowedDeviceDrivers = new(StringComparer.OrdinalIgnoreCase)
     {
         "wia",
-        "escl"
+        "escl",
+        "twain"
     };
 
     private static readonly HashSet<string> AllowedSources = new(StringComparer.OrdinalIgnoreCase)
@@ -31,30 +41,42 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
         "bw"
     };
 
+    private static readonly HashSet<string> AllowedPageSizes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "a4",
+        "letter",
+        "legal"
+    };
+
     private readonly Naps2ScannerOptions _options;
     private readonly ILogger<Naps2ScannerBridgeClient> _logger;
     private readonly Func<string, bool> _fileExists;
+    private readonly Func<string?> _defaultPrinterProvider;
     private readonly TimeSpan _timeout;
 
     public Naps2ScannerBridgeClient(
         IOptions<Naps2ScannerOptions> options,
         ILogger<Naps2ScannerBridgeClient> logger,
         Func<string, bool>? fileExists = null,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        Func<string?>? defaultPrinterProvider = null)
     {
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _fileExists = fileExists ?? File.Exists;
         _timeout = timeout ?? DefaultScanTimeout;
+        _defaultPrinterProvider = defaultPrinterProvider ?? TryGetWindowsDefaultPrinterName;
     }
 
     public bool IsConfigured =>
         _options.Enabled &&
         !string.IsNullOrWhiteSpace(_options.Naps2Path) &&
-        _fileExists(_options.Naps2Path) &&
-        !string.IsNullOrWhiteSpace(_options.DeviceName);
+        _fileExists(_options.Naps2Path);
 
-    public static IReadOnlyList<string> BuildScanArguments(Naps2ScannerOptions options, string outputPdfPath)
+    public static IReadOnlyList<string> BuildScanArguments(
+        Naps2ScannerOptions options,
+        string outputPdfPath,
+        ScannerScanOptions? scanOverride = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (string.IsNullOrWhiteSpace(outputPdfPath))
@@ -62,20 +84,38 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
             throw new ArgumentException("Output PDF path is required.", nameof(outputPdfPath));
         }
 
-        var deviceDriver = NormalizeOrDefault(options.DeviceDriver, AllowedDeviceDrivers, "wia");
-        var source = NormalizeOrDefault(options.Source, AllowedSources, "glass");
-        var bitDepth = NormalizeOrDefault(options.BitDepth, AllowedBitDepths, "gray");
-        var dpi = Math.Clamp(options.Dpi <= 0 ? 300 : options.Dpi, 75, 1200);
+        var rawDriver = !string.IsNullOrWhiteSpace(scanOverride?.DeviceDriver)
+            ? scanOverride.DeviceDriver
+            : options.DeviceDriver;
+        var rawDevice = !string.IsNullOrWhiteSpace(scanOverride?.DeviceName)
+            ? scanOverride.DeviceName
+            : options.DeviceName;
+        var rawSource = !string.IsNullOrWhiteSpace(scanOverride?.Source)
+            ? scanOverride.Source
+            : options.Source;
+        var rawDpi = scanOverride is not null && scanOverride.Dpi > 0
+            ? scanOverride.Dpi
+            : options.Dpi;
+        var rawBitDepth = !string.IsNullOrWhiteSpace(scanOverride?.BitDepth)
+            ? scanOverride.BitDepth
+            : options.BitDepth;
+        var rawPageSize = scanOverride?.PageSize;
+
+        var deviceDriver = NormalizeOrDefault(rawDriver, AllowedDeviceDrivers, "wia");
+        var source = NormalizeOrDefault(rawSource, AllowedSources, "glass");
+        var bitDepth = NormalizeOrDefault(rawBitDepth, AllowedBitDepths, "gray");
+        var pageSize = NormalizeOrDefault(rawPageSize, AllowedPageSizes, "a4");
+        var dpi = Math.Clamp(rawDpi <= 0 ? 300 : rawDpi, 75, 1200);
 
         return
         [
             "-o", outputPdfPath,
             "--driver", deviceDriver,
-            "--device", options.DeviceName.Trim(),
+            "--device", (rawDevice ?? string.Empty).Trim(),
             "--source", source,
-            "--dpi", dpi.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--dpi", dpi.ToString(CultureInfo.InvariantCulture),
             "--bitdepth", bitDepth,
-            "--pagesize", "a4",
+            "--pagesize", pageSize,
             "--force"
         ];
     }
@@ -86,8 +126,93 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
         return ["--listdevices", "--driver", normalizedDriver];
     }
 
-    public async Task<ScannerBridgeScanResult> ScanAsync(CancellationToken ct = default)
+    public static IReadOnlyList<ScannerDeviceInfo> BuildDeviceList(
+        IReadOnlyList<(string Driver, IReadOnlyList<string> Names)> driverResults,
+        string? configuredDeviceName,
+        string? configuredDriver,
+        string? windowsDefaultPrinterName)
     {
+        ArgumentNullException.ThrowIfNull(driverResults);
+
+        var dedup = new List<(string Name, string Driver)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var (driver, names) in driverResults)
+        {
+            var normalizedDriver = NormalizeOrDefault(driver, AllowedDeviceDrivers, "wia");
+            foreach (var rawName in names)
+            {
+                var trimmedName = rawName?.Trim();
+                if (string.IsNullOrWhiteSpace(trimmedName))
+                {
+                    continue;
+                }
+
+                var key = $"{normalizedDriver}|{trimmedName}";
+                if (seen.Add(key))
+                {
+                    dedup.Add((trimmedName, normalizedDriver));
+                }
+            }
+        }
+
+        if (dedup.Count == 0)
+        {
+            return [];
+        }
+
+        var defaultIndex = ResolveDefaultDeviceIndex(
+            dedup,
+            configuredDeviceName,
+            configuredDriver,
+            windowsDefaultPrinterName);
+
+        var results = new List<ScannerDeviceInfo>(dedup.Count);
+        for (var i = 0; i < dedup.Count; i++)
+        {
+            results.Add(new ScannerDeviceInfo(dedup[i].Name, dedup[i].Driver, i == defaultIndex));
+        }
+
+        return results;
+    }
+
+    public async Task<IReadOnlyList<ScannerDeviceInfo>> ListDevicesAsync(CancellationToken ct = default)
+    {
+        if (!IsConfigured)
+        {
+            return [];
+        }
+
+        var collected = new List<(string Driver, IReadOnlyList<string> Names)>(DiscoveryDrivers.Length);
+        foreach (var driver in DiscoveryDrivers)
+        {
+            ct.ThrowIfCancellationRequested();
+            var names = await ListDevicesAsync(driver, ct).ConfigureAwait(false);
+            if (names.Count > 0)
+            {
+                collected.Add((driver, names));
+            }
+        }
+
+        var windowsDefault = _defaultPrinterProvider();
+        return BuildDeviceList(collected, _options.DeviceName, _options.DeviceDriver, windowsDefault);
+    }
+
+    public Task<ScannerBridgeScanResult> ScanAsync(CancellationToken ct = default)
+        => ScanAsync(
+            new ScannerScanOptions(
+                DeviceName: _options.DeviceName,
+                DeviceDriver: _options.DeviceDriver,
+                Source: _options.Source,
+                Dpi: _options.Dpi,
+                BitDepth: _options.BitDepth,
+                PageSize: "a4"),
+            ct);
+
+    public async Task<ScannerBridgeScanResult> ScanAsync(ScannerScanOptions options, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
         if (!IsConfigured)
         {
             return new ScannerBridgeScanResult(
@@ -95,7 +220,42 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
                 null,
                 null,
                 null,
-                "NAPS2 scanner is not configured. Enable DocIntel:Scanner:Enabled, verify Naps2Path exists, and set DeviceName via user-secrets.");
+                "NAPS2 scanner is not configured. Enable DocIntel:Scanner:Enabled and verify Naps2Path exists.");
+        }
+
+        var effectiveOptions = options;
+        if (string.IsNullOrWhiteSpace(effectiveOptions.DeviceName))
+        {
+            if (!string.IsNullOrWhiteSpace(_options.DeviceName))
+            {
+                effectiveOptions = effectiveOptions with
+                {
+                    DeviceName = _options.DeviceName,
+                    DeviceDriver = string.IsNullOrWhiteSpace(effectiveOptions.DeviceDriver)
+                        ? _options.DeviceDriver
+                        : effectiveOptions.DeviceDriver
+                };
+            }
+            else
+            {
+                var devices = await ListDevicesAsync(ct).ConfigureAwait(false);
+                var chosen = devices.FirstOrDefault(d => d.IsDefault) ?? devices.FirstOrDefault();
+                if (chosen is null)
+                {
+                    return new ScannerBridgeScanResult(
+                        false,
+                        null,
+                        null,
+                        null,
+                        "No scanners were detected by NAPS2 (WIA/TWAIN/eSCL). Check scanner power and USB/Wi-Fi connection.");
+                }
+
+                effectiveOptions = effectiveOptions with
+                {
+                    DeviceName = chosen.Name,
+                    DeviceDriver = chosen.Driver
+                };
+            }
         }
 
         var fileName = $"naps2-scan-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.pdf";
@@ -103,7 +263,7 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
 
         try
         {
-            var args = BuildScanArguments(_options, tempPdfPath);
+            var args = BuildScanArguments(_options, tempPdfPath, effectiveOptions);
             var startInfo = CreateStartInfo(_options.Naps2Path, args);
 
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -136,17 +296,17 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
             }
 
             var stdErr = await stdErrTask.ConfigureAwait(false);
-            _ = await stdOutTask.ConfigureAwait(false);
+            var stdOut = await stdOutTask.ConfigureAwait(false);
 
             if (process.ExitCode != 0)
             {
-                _logger.LogWarning("NAPS2 exited with code {ExitCode}: {StdErr}", process.ExitCode, stdErr);
+                _logger.LogWarning("NAPS2 exited with code {ExitCode}: {StdErr} {StdOut}", process.ExitCode, stdErr, stdOut);
                 return new ScannerBridgeScanResult(
                     false,
                     null,
                     null,
                     null,
-                    $"NAPS2 scan failed (exit code {process.ExitCode}). Check scanner power, connection, and DeviceName.");
+                    FormatErrorMessage(process.ExitCode, stdErr, stdOut));
             }
 
             return await ReadAndValidateOutputAsync(tempPdfPath, Path.GetFileName(tempPdfPath), ct).ConfigureAwait(false);
@@ -165,6 +325,27 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
         {
             TryDeleteTempFile(tempPdfPath);
         }
+    }
+
+    public static string FormatErrorMessage(int exitCode, string? stdErr, string? stdOut)
+    {
+        var raw = !string.IsNullOrWhiteSpace(stdErr) ? stdErr : stdOut;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return $"NAPS2 scan failed (exit code {exitCode}). Check scanner power, connection, and DeviceName.";
+        }
+
+        var singleLine = string.Join(
+            ' ',
+            raw.Split(['\r', '\n', '\t', ' '], StringSplitOptions.RemoveEmptyEntries));
+        var sanitized = LocalPathRegex.Replace(singleLine, "[path]");
+
+        if (sanitized.Length > MaxErrorDetailLength)
+        {
+            sanitized = string.Concat(sanitized.AsSpan(0, MaxErrorDetailLength - 1).TrimEnd(), "…");
+        }
+
+        return $"NAPS2 scan failed (exit code {exitCode}): {sanitized}";
     }
 
     public async Task<IReadOnlyList<string>> ListDevicesAsync(string driver, CancellationToken ct = default)
@@ -239,6 +420,110 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
         }
 
         return new ScannerBridgeScanResult(true, bytes, fileName, validation.ResolvedContentType, null);
+    }
+
+    private static int ResolveDefaultDeviceIndex(
+        IReadOnlyList<(string Name, string Driver)> devices,
+        string? configuredDeviceName,
+        string? configuredDriver,
+        string? windowsDefaultPrinterName)
+    {
+        if (!string.IsNullOrWhiteSpace(configuredDeviceName))
+        {
+            var trimmedName = configuredDeviceName.Trim();
+            var trimmedDriver = configuredDriver?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(trimmedDriver))
+            {
+                for (var i = 0; i < devices.Count; i++)
+                {
+                    if (devices[i].Name.Equals(trimmedName, StringComparison.OrdinalIgnoreCase) &&
+                        devices[i].Driver.Equals(trimmedDriver, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            for (var i = 0; i < devices.Count; i++)
+            {
+                if (devices[i].Name.Equals(trimmedName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(windowsDefaultPrinterName))
+        {
+            var winDefault = windowsDefaultPrinterName.Trim();
+            for (var i = 0; i < devices.Count; i++)
+            {
+                if (devices[i].Name.Equals(winDefault, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+
+            for (var i = 0; i < devices.Count; i++)
+            {
+                if (devices[i].Name.Contains(winDefault, StringComparison.OrdinalIgnoreCase) ||
+                    winDefault.Contains(devices[i].Name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    private static string? TryGetWindowsDefaultPrinterName()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-NonInteractive");
+            startInfo.ArgumentList.Add("-Command");
+            startInfo.ArgumentList.Add("(Get-CimInstance -ClassName Win32_Printer -Filter 'Default = TRUE' | Select-Object -First 1 -ExpandProperty Name)");
+
+            using var process = new Process { StartInfo = startInfo };
+            if (!process.Start())
+            {
+                return null;
+            }
+
+            if (!process.WaitForExit(3000))
+            {
+                TryKillProcess(process);
+                return null;
+            }
+
+            if (process.ExitCode != 0)
+            {
+                return null;
+            }
+
+            var name = process.StandardOutput.ReadToEnd().Trim();
+            return string.IsNullOrWhiteSpace(name) ? null : name;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static ProcessStartInfo CreateStartInfo(string executablePath, IReadOnlyList<string> arguments)

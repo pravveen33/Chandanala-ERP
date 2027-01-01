@@ -52,22 +52,19 @@ public sealed class Naps2ScannerBridgeClientTests
     }
 
     [Theory]
-    [InlineData(false, true, "Scanner One", false)]
-    [InlineData(true, false, "Scanner One", false)]
-    [InlineData(true, true, "", false)]
-    [InlineData(true, true, "   ", false)]
-    [InlineData(true, true, "Scanner One", true)]
-    public void IsConfigured_RequiresEnabledExistingPathAndDeviceName(
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    [InlineData(true, true, true)]
+    public void IsConfigured_RequiresEnabledAndExistingPath(
         bool enabled,
         bool pathExists,
-        string deviceName,
         bool expected)
     {
         var options = Options.Create(new Naps2ScannerOptions
         {
             Enabled = enabled,
             Naps2Path = @"C:\Program Files\NAPS2\NAPS2.Console.exe",
-            DeviceName = deviceName
+            DeviceName = string.Empty
         });
 
         var client = new Naps2ScannerBridgeClient(
@@ -76,6 +73,86 @@ public sealed class Naps2ScannerBridgeClientTests
             fileExists: _ => pathExists);
 
         Assert.Equal(expected, client.IsConfigured);
+    }
+
+    [Fact]
+    public void BuildScanArguments_WithCustomScannerScanOptions_AppliesOverrides()
+    {
+        var defaults = new Naps2ScannerOptions
+        {
+            DeviceDriver = "wia",
+            DeviceName = "Default Scanner",
+            Source = "glass",
+            Dpi = 300,
+            BitDepth = "gray"
+        };
+
+        var overrideOpts = new ScannerScanOptions(
+            DeviceName: "EPSON L3250 Series",
+            DeviceDriver: "twain",
+            Source: "feeder",
+            Dpi: 600,
+            BitDepth: "color",
+            PageSize: "legal");
+
+        var args = Naps2ScannerBridgeClient.BuildScanArguments(defaults, @"C:\Temp\custom.pdf", overrideOpts);
+
+        Assert.Equal(
+            [
+                "-o", @"C:\Temp\custom.pdf",
+                "--driver", "twain",
+                "--device", "EPSON L3250 Series",
+                "--source", "feeder",
+                "--dpi", "600",
+                "--bitdepth", "color",
+                "--pagesize", "legal",
+                "--force"
+            ],
+            args);
+    }
+
+    [Fact]
+    public void BuildDeviceList_DeduplicatesAcrossDrivers_AndMarksDefaultByConfigOrWindowsPrinter()
+    {
+        var discovered = new List<(string Driver, IReadOnlyList<string> Names)>
+        {
+            ("wia", ["HP ScanJet", "HP ScanJet"]),
+            ("twain", ["EPSON L3250 Series"]),
+            ("escl", ["Brother MFC Network"])
+        };
+
+        // Case 1: Match Windows default printer when no DeviceName configured
+        var byWinDefault = Naps2ScannerBridgeClient.BuildDeviceList(
+            discovered,
+            configuredDeviceName: null,
+            configuredDriver: null,
+            windowsDefaultPrinterName: "EPSON L3250 Series");
+
+        Assert.Equal(3, byWinDefault.Count);
+        Assert.False(byWinDefault[0].IsDefault);
+        Assert.True(byWinDefault[1].IsDefault);
+        Assert.Equal("twain", byWinDefault[1].Driver);
+        Assert.False(byWinDefault[2].IsDefault);
+
+        // Case 2: Configured DeviceName wins over Windows default printer
+        var byConfig = Naps2ScannerBridgeClient.BuildDeviceList(
+            discovered,
+            configuredDeviceName: "Brother MFC Network",
+            configuredDriver: "escl",
+            windowsDefaultPrinterName: "EPSON L3250 Series");
+
+        Assert.True(byConfig[2].IsDefault);
+        Assert.Single(byConfig, d => d.IsDefault);
+
+        // Case 3: Fallback to first device when neither matches
+        var byFallback = Naps2ScannerBridgeClient.BuildDeviceList(
+            discovered,
+            configuredDeviceName: null,
+            configuredDriver: null,
+            windowsDefaultPrinterName: "NonExistent Printer");
+
+        Assert.True(byFallback[0].IsDefault);
+        Assert.Single(byFallback, d => d.IsDefault);
     }
 
     [Fact]
@@ -134,14 +211,66 @@ public sealed class Naps2ScannerBridgeClientTests
             args);
     }
 
+    [Fact]
+    public void BuildScanArguments_ForTwainAndGlass_BuildsExpectedArgumentList()
+    {
+        var options = new Naps2ScannerOptions
+        {
+            DeviceDriver = "twain",
+            DeviceName = "EPSON L3250 Series",
+            Source = "glass",
+            Dpi = 300,
+            BitDepth = "gray"
+        };
+
+        var args = Naps2ScannerBridgeClient.BuildScanArguments(options, @"C:\Temp\epson.pdf");
+
+        Assert.Equal(
+            [
+                "-o", @"C:\Temp\epson.pdf",
+                "--driver", "twain",
+                "--device", "EPSON L3250 Series",
+                "--source", "glass",
+                "--dpi", "300",
+                "--bitdepth", "gray",
+                "--pagesize", "a4",
+                "--force"
+            ],
+            args);
+    }
+
     [Theory]
     [InlineData("wia", "wia")]
     [InlineData("escl", "escl")]
+    [InlineData("twain", "twain")]
     [InlineData("invalid", "wia")]
     public void BuildListDevicesArguments_NormalizesDriver(string input, string expectedDriver)
     {
         var args = Naps2ScannerBridgeClient.BuildListDevicesArguments(input);
         Assert.Equal(["--listdevices", "--driver", expectedDriver], args);
+    }
+
+    [Fact]
+    public void FormatErrorMessage_UsesStdErrOrStdOut_RedactsPaths_AndCapsLength()
+    {
+        var fromStdErr = Naps2ScannerBridgeClient.FormatErrorMessage(
+            1,
+            @"No scanned pages. File C:\Temp\secret.pdf not created.",
+            "ignored stdout");
+        Assert.Contains("No scanned pages.", fromStdErr);
+        Assert.Contains("[path]", fromStdErr);
+        Assert.DoesNotContain(@"C:\Temp\secret.pdf", fromStdErr);
+        Assert.DoesNotContain("ignored stdout", fromStdErr);
+
+        var fromStdOut = Naps2ScannerBridgeClient.FormatErrorMessage(1, "   ", "Device busy");
+        Assert.Equal("NAPS2 scan failed (exit code 1): Device busy", fromStdOut);
+
+        var longMessage = Naps2ScannerBridgeClient.FormatErrorMessage(1, new string('x', 300), null);
+        Assert.EndsWith("…", longMessage);
+        Assert.True(longMessage.Length <= "NAPS2 scan failed (exit code 1): ".Length + Naps2ScannerBridgeClient.MaxErrorDetailLength);
+
+        var fallback = Naps2ScannerBridgeClient.FormatErrorMessage(1, null, null);
+        Assert.Equal("NAPS2 scan failed (exit code 1). Check scanner power, connection, and DeviceName.", fallback);
     }
 
     [Fact]
