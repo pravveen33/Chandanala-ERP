@@ -8,6 +8,7 @@ namespace Chandanala.ERP.Web.Auth;
 public static class AuthPolicy
 {
     public const string CookieName = "chandanala.auth";
+    public const string TenantIdClaimType = "tenant_id";
     public const string LoginPath = "/login";
     public const string AccessDeniedPath = "/login";
     public const string ErpMergeAdminPolicy = "ErpMergeAdmin";
