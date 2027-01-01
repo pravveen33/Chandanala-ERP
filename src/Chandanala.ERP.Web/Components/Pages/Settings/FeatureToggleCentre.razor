@@ -2,12 +2,13 @@
 @rendermode InteractiveServer
 
 @using System.Globalization
-@using Chandanala.ERP.Application.Abstractions.Persistence
 @using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Infrastructure.Persistence
+@using Microsoft.EntityFrameworkCore
 
-@inject IModuleToggleService ModuleToggleService
-@inject ICoreDbContext CoreDb
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
+@inject TimeProvider TimeProvider
 
 <PageTitle>Feature Toggle Centre — Shaarada Pharmacy</PageTitle>
 
@@ -247,7 +248,8 @@ else
     {
         try
         {
-            await state.LoadAsync(CoreDb);
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            await state.LoadAsync(coreDb);
         }
         catch (Exception ex)
         {
@@ -264,7 +266,9 @@ else
         isBusy = true;
         try
         {
-            await state.ConfirmToggleAsync(ModuleToggleService, CoreDb);
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            var toggleService = new ModuleToggleService(coreDb, TimeProvider);
+            await state.ConfirmToggleAsync(toggleService, coreDb);
         }
         finally
         {

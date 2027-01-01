@@ -1,13 +1,12 @@
-﻿@page "/users"
+@page "/users"
 @rendermode InteractiveServer
 @using System.ComponentModel.DataAnnotations
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
 @using Chandanala.ERP.Application.Administration.UserManagement
-@inject GetUsersAndRoleMatrixHandler GetUsersAndRoleMatrixHandler
-@inject SaveUserHandler SaveUserHandler
-@inject AssignUserRolesHandler AssignUserRolesHandler
-@inject SetUserActiveStateHandler SetUserActiveStateHandler
+@using Chandanala.ERP.Infrastructure.Persistence
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject Microsoft.JSInterop.IJSRuntime JS
 @inject ILogger<Users> Logger
 <h3 class="mb-4">User Management</h3>
@@ -191,7 +190,8 @@
         isLoading = true;
         try
         {
-            var matrix = await GetUsersAndRoleMatrixHandler.HandleAsync();
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            var matrix = await new GetUsersAndRoleMatrixHandler(coreDb).HandleAsync();
             users = matrix.Users;
             allRoles = matrix.Roles;
             roleNameById = allRoles.ToDictionary(r => r.Id, r => r.Name);
@@ -242,12 +242,13 @@
                 PasswordHash: passwordHash,
                 IsActive: form.IsActive,
                 PerformedBy: "System");
-            var userId = await SaveUserHandler.HandleAsync(saveCommand);
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            var userId = await new SaveUserHandler(coreDb).HandleAsync(saveCommand);
             var rolesCommand = new AssignUserRolesCommand(
                 UserId: userId,
                 RoleIds: selectedRoleIds.ToList(),
                 PerformedBy: "System");
-            await AssignUserRolesHandler.HandleAsync(rolesCommand);
+            await new AssignUserRolesHandler(coreDb).HandleAsync(rolesCommand);
             ShowMessage(isNew ? "User Saved Successfully." : "User Updated Successfully.", error: false);
             await LoadDataAsync();
             ClearForm();
@@ -288,7 +289,8 @@
                 UserId: user.Id,
                 IsActive: !user.IsActive,
                 PerformedBy: "System");
-            var updated = await SetUserActiveStateHandler.HandleAsync(command);
+            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+            var updated = await new SetUserActiveStateHandler(coreDb).HandleAsync(command);
             if (updated)
             {
                 ShowMessage($"User {(user.IsActive ? "Deactivated" : "Activated")} Successfully.", error: false);

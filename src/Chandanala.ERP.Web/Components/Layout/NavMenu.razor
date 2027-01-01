@@ -1,12 +1,15 @@
 @inherits LayoutComponentBase
 @using Chandanala.ERP.Application.Core.ModuleToggles
 @using Chandanala.ERP.Domain.Core
+@using Chandanala.ERP.Infrastructure.Persistence
 @using Chandanala.ERP.Web.Auth
 @using Chandanala.ERP.Web.Components.Pages.Settings
 @using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.EntityFrameworkCore
 @using Microsoft.Extensions.Localization
 @using Chandanala.ERP.Web
-@inject IModuleToggleService ModuleToggleService
+@inject IDbContextFactory<CoreDbContext> CoreDbFactory
+@inject TimeProvider TimeProvider
 @inject IStringLocalizer<SharedResources> L
 
 <div class="top-row ps-3 navbar navbar-dark">
@@ -272,8 +275,10 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var aiEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
-        var docIntelEnabled = await ModuleToggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
+        await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
+        var toggleService = new ModuleToggleService(coreDb, TimeProvider);
+        var aiEnabled = await toggleService.IsEnabledAsync(ModuleToggleCatalog.D9OptionalAI);
+        var docIntelEnabled = await toggleService.IsEnabledAsync(ModuleToggleCatalog.DocIntel);
         showDocIntelLink = FeatureToggleCentreState.ShouldShowDocIntelLink(aiEnabled, docIntelEnabled);
     }
 }
