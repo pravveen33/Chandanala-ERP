@@ -13,7 +13,6 @@ public interface IStoreSettingsAtomicStore
     Task<StoreSettings> UpsertWithAuditAsync(
         Guid tenantId,
         bool newEnabled,
-        bool? previousEnabled,
         StoreSettingsActorContext actor,
         string? reason,
         DateTimeOffset utcNow,
@@ -96,12 +95,10 @@ public sealed class StoreSettingsService : IStoreSettingsService
                 "Authenticated tenant context is required to update store settings.");
         }
 
-        var existing = await _store.GetByTenantIdAsync(tenantId.Value, ct).ConfigureAwait(false);
         var nowUtc = _timeProvider.GetUtcNow();
         var updated = await _store.UpsertWithAuditAsync(
             tenantId.Value,
             command.Enabled,
-            existing?.AllowQuickAddEnabled,
             actor,
             command.Reason,
             nowUtc,
@@ -116,6 +113,8 @@ public sealed class StoreSettingsService : IStoreSettingsService
             IsDefaultFallback: false);
     }
 
+    public const int MaxAuditReasonLength = 200;
+
     public static string BuildAuditDetails(
         Guid tenantId,
         StoreSettingsActorContext actor,
@@ -126,8 +125,30 @@ public sealed class StoreSettingsService : IStoreSettingsService
     {
         var oldVal = previousEnabled.HasValue ? previousEnabled.Value.ToString() : "default(false)";
         var actorId = actor.UserId?.ToString("D") ?? "unknown";
-        var reasonPart = string.IsNullOrWhiteSpace(reason) ? string.Empty : $"; reason={reason.Trim()}";
+        var sanitizedReason = SanitizeReason(reason);
+        var reasonPart = sanitizedReason is null ? string.Empty : $"; reason={sanitizedReason}";
         return $"tenant={tenantId:D}; actor={actorId}; role={actor.Role}; allow_quick_add={oldVal}->{newEnabled}; at={utcNow:O}{reasonPart}";
+    }
+
+    public static string? SanitizeReason(string? reason)
+    {
+        if (string.IsNullOrWhiteSpace(reason))
+        {
+            return null;
+        }
+
+        var flattened = reason.Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal)
+            .Trim();
+
+        if (flattened.Length == 0)
+        {
+            return null;
+        }
+
+        return flattened.Length > MaxAuditReasonLength
+            ? flattened[..MaxAuditReasonLength]
+            : flattened;
     }
 }
 
@@ -152,7 +173,6 @@ public sealed class CoreDbStoreSettingsAtomicStore : IStoreSettingsAtomicStore
     public async Task<StoreSettings> UpsertWithAuditAsync(
         Guid tenantId,
         bool newEnabled,
-        bool? previousEnabled,
         StoreSettingsActorContext actor,
         string? reason,
         DateTimeOffset utcNow,
@@ -169,6 +189,8 @@ public sealed class CoreDbStoreSettingsAtomicStore : IStoreSettingsAtomicStore
             var entity = await coreDb.StoreSettings
                 .FirstOrDefaultAsync(s => s.TenantId == tenantId, ct)
                 .ConfigureAwait(false);
+
+            bool? previousEnabled = entity?.AllowQuickAddEnabled;
 
             if (entity is null)
             {

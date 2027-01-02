@@ -20,6 +20,7 @@ public sealed class StoreSettingsRazorGuardrailTests
         Assert.DoesNotContain("@inject CoreDbContext", text);
         Assert.DoesNotContain("@inject OperationsDbContext", text);
         Assert.DoesNotContain("SaveChangesAsync", text);
+        Assert.Contains("@attribute [Authorize]", text);
         Assert.Contains("IStoreSettingsService", text);
     }
 }
