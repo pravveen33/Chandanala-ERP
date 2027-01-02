@@ -199,6 +199,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     .AddCookie(AuthPolicy.ConfigureCookieOptions);
 builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<Chandanala.ERP.Application.Core.Settings.IStoreSettingsActorAccessor, WebStoreSettingsActorAccessor>();
 builder.Services.AddScoped<CircuitHandler, TenantContextCircuitHandler>();
 builder.Services.AddLocalization();
 builder.Services.AddAntiforgery(options =>
@@ -340,25 +342,37 @@ app.MapPost("/auth/login", async (
             select r.Name)
             .ToListAsync(httpContext.RequestAborted);
 
-        Guid? tenantId = await coreDb.OrganizationProfiles
-            .AsNoTracking()
-            .Where(o => o.OwnerUserId == user.Id)
-            .Select(o => (Guid?)o.Id)
-            .FirstOrDefaultAsync(httpContext.RequestAborted);
-
-        if (!tenantId.HasValue)
+        Guid? tenantId = null;
+        if (coreDb is CoreDbContext loginCoreDb && loginCoreDb.Database.IsNpgsql())
         {
-            // For non-owner staff in a single-tenant installation, bind the sole organization profile.
-            // If multiple organization profiles exist without an explicit user-org mapping, fail closed.
-            var profileIds = await coreDb.OrganizationProfiles
-                .AsNoTracking()
-                .Select(o => o.Id)
-                .Take(2)
-                .ToListAsync(httpContext.RequestAborted);
-
-            if (profileIds.Count == 1)
+            var loginConn = loginCoreDb.Database.GetDbConnection();
+            var openedLoginConn = loginConn.State != System.Data.ConnectionState.Open;
+            if (openedLoginConn)
             {
-                tenantId = profileIds[0];
+                await loginCoreDb.Database.OpenConnectionAsync(httpContext.RequestAborted);
+            }
+
+            try
+            {
+                await using var cmd = loginConn.CreateCommand();
+                cmd.CommandText = "SELECT core.resolve_login_tenant_id(@p_user_id);";
+                var param = cmd.CreateParameter();
+                param.ParameterName = "@p_user_id";
+                param.Value = user.Id;
+                cmd.Parameters.Add(param);
+
+                var scalar = await cmd.ExecuteScalarAsync(httpContext.RequestAborted);
+                if (scalar is Guid resolvedGuid && resolvedGuid != Guid.Empty)
+                {
+                    tenantId = resolvedGuid;
+                }
+            }
+            finally
+            {
+                if (openedLoginConn)
+                {
+                    await loginCoreDb.Database.CloseConnectionAsync();
+                }
             }
         }
 
@@ -528,9 +542,37 @@ app.MapPost("/auth/signup", async (
 
         if (!string.IsNullOrEmpty(gstin))
         {
-            var gstinExists = await coreDb.OrganizationProfiles
-                .AsNoTracking()
-                .AnyAsync(o => o.Gstin == gstin, httpContext.RequestAborted);
+            bool gstinExists = false;
+            if (coreDb is CoreDbContext gstinCoreDb && gstinCoreDb.Database.IsNpgsql())
+            {
+                var gstinConn = gstinCoreDb.Database.GetDbConnection();
+                var openedGstinConn = gstinConn.State != System.Data.ConnectionState.Open;
+                if (openedGstinConn)
+                {
+                    await gstinCoreDb.Database.OpenConnectionAsync(httpContext.RequestAborted);
+                }
+
+                try
+                {
+                    await using var cmd = gstinConn.CreateCommand();
+                    cmd.CommandText = "SELECT core.organization_gstin_exists(@p_gstin);";
+                    var param = cmd.CreateParameter();
+                    param.ParameterName = "@p_gstin";
+                    param.Value = gstin;
+                    cmd.Parameters.Add(param);
+
+                    var scalar = await cmd.ExecuteScalarAsync(httpContext.RequestAborted);
+                    gstinExists = scalar is bool exists && exists;
+                }
+                finally
+                {
+                    if (openedGstinConn)
+                    {
+                        await gstinCoreDb.Database.CloseConnectionAsync();
+                    }
+                }
+            }
+
             if (gstinExists)
             {
                 return Results.LocalRedirect("/signup?signupError=gstin_exists");
@@ -577,6 +619,13 @@ app.MapPost("/auth/signup", async (
             registeredPharmacistName: pharmacistName,
             pharmacistRegistrationNo: pharmacistRegNo);
         coreDb.OrganizationProfiles.Add(profile);
+        if (signupTx is not null && coreDb is CoreDbContext tenantBindDb)
+        {
+            await tenantBindDb.Database.ExecuteSqlRawAsync(
+                "SELECT set_config('app.tenant_id', {0}, true);",
+                [profile.Id.ToString("D")],
+                httpContext.RequestAborted);
+        }
 
         await coreDb.SaveChangesAsync(httpContext.RequestAborted);
         if (signupTx is not null)
