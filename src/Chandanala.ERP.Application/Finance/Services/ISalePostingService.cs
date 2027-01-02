@@ -1,3 +1,4 @@
+using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Domain.Finance.Entities;
 
 namespace Chandanala.ERP.Application.Finance.Services;
@@ -14,7 +15,8 @@ public sealed record PostCompletedSaleRequest(
     string PostedBy,
     Guid? CustomerId = null,
     bool IsWholesale = false,
-    bool IsInterState = false);
+    bool IsInterState = false,
+    IReadOnlyList<SalePaymentLegCommand>? Payments = null);
 
 public sealed record SalePostingResult(
     Guid SaleId,

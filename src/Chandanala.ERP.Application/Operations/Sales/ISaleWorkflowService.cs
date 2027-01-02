@@ -28,6 +28,19 @@ public sealed record CompleteSaleLineCommand(
     string? PrescriberRegistrationNumber = null,
     string? DuplicateCopyReference = null);
 
+public sealed record SalePaymentLegCommand(
+    string TenderMode,
+    decimal Amount,
+    decimal? TenderedAmount = null,
+    string? ReferenceNo = null);
+
+public sealed record NormalizedSalePaymentLeg(
+    string TenderMode,
+    decimal Amount,
+    decimal? TenderedAmount,
+    decimal ChangeReturned,
+    string? ReferenceNo);
+
 public sealed record CompleteSaleCommand(
     string IdempotencyKey,
     string PaymentMode,
@@ -44,7 +57,9 @@ public sealed record CompleteSaleCommand(
     Guid ActorUserId,
     string ActorUserName,
     string ActorRole,
-    Guid? VerifiedByPharmacistId = null);
+    Guid? VerifiedByPharmacistId = null,
+    Guid? CustomerId = null,
+    IReadOnlyList<SalePaymentLegCommand>? Payments = null);
 
 public sealed record VerifiedSaleLineTotals(
     decimal GrossAmount,
@@ -199,5 +214,135 @@ public static class SaleMathVerifier
             RoundOff: roundOff,
             GrandTotal: grandTotal,
             Lines: verifiedLines);
+    }
+}
+
+/// <summary>
+/// Deterministic validator for split tender legs on retail/wholesale sales.
+/// Enforces positive amounts, allowed tender modes, UPI UTR presence, Cash-only change,
+/// CustomerId requirement for Credit legs, and exact sum equality to GrandTotal.
+/// </summary>
+public static class SplitPaymentValidator
+{
+    public const string Cash = "CASH";
+    public const string Upi = "UPI";
+    public const string Card = "CARD";
+    public const string Credit = "CREDIT";
+
+    private static readonly HashSet<string> AllowedModes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Cash,
+        Upi,
+        Card,
+        Credit
+    };
+
+    public static IReadOnlyList<NormalizedSalePaymentLeg> ValidateAndNormalize(
+        IReadOnlyList<SalePaymentLegCommand> legs,
+        decimal grandTotal,
+        Guid? customerId)
+    {
+        ArgumentNullException.ThrowIfNull(legs);
+
+        if (legs.Count == 0)
+        {
+            throw new InvalidOperationException("At least one payment leg is required.");
+        }
+
+        var expectedTotal = Math.Round(grandTotal, 2, MidpointRounding.AwayFromZero);
+        if (expectedTotal <= 0m)
+        {
+            throw new InvalidOperationException("GrandTotal must be greater than zero for split payments.");
+        }
+
+        var normalized = new List<NormalizedSalePaymentLeg>(legs.Count);
+        decimal sum = 0m;
+
+        for (var i = 0; i < legs.Count; i++)
+        {
+            var leg = legs[i];
+            if (leg is null)
+            {
+                throw new InvalidOperationException($"Payment leg at index {i} cannot be null.");
+            }
+
+            if (string.IsNullOrWhiteSpace(leg.TenderMode))
+            {
+                throw new InvalidOperationException($"Payment leg {i + 1} is missing TenderMode.");
+            }
+
+            var mode = leg.TenderMode.Trim().ToUpperInvariant();
+            if (!AllowedModes.Contains(mode))
+            {
+                throw new InvalidOperationException(
+                    $"Unsupported tender mode '{leg.TenderMode}' on leg {i + 1}. Allowed: CASH, UPI, CARD, CREDIT.");
+            }
+
+            var amount = Math.Round(leg.Amount, 2, MidpointRounding.AwayFromZero);
+            if (amount <= 0m)
+            {
+                throw new InvalidOperationException(
+                    $"Tender amount must be greater than zero on {mode} leg {i + 1}.");
+            }
+
+            decimal? tendered = leg.TenderedAmount.HasValue
+                ? Math.Round(leg.TenderedAmount.Value, 2, MidpointRounding.AwayFromZero)
+                : null;
+
+            decimal changeReturned;
+            if (mode == Cash)
+            {
+                if (tendered.HasValue && tendered.Value < amount)
+                {
+                    throw new InvalidOperationException(
+                        $"CASH tendered amount ({tendered.Value:N2}) cannot be less than tender amount ({amount:N2}).");
+                }
+
+                changeReturned = tendered.HasValue ? tendered.Value - amount : 0m;
+            }
+            else
+            {
+                if (tendered.HasValue && tendered.Value != amount)
+                {
+                    throw new InvalidOperationException(
+                        $"Non-cash tender mode '{mode}' cannot have tendered amount ({tendered.Value:N2}) different from amount ({amount:N2}).");
+                }
+
+                changeReturned = 0m;
+            }
+
+            var referenceNo = string.IsNullOrWhiteSpace(leg.ReferenceNo) ? null : leg.ReferenceNo.Trim();
+            if (mode == Upi && referenceNo is null)
+            {
+                throw new InvalidOperationException("UPI tender leg requires a non-blank UTR/reference number.");
+            }
+
+            if (referenceNo is not null && referenceNo.Length > 100)
+            {
+                throw new InvalidOperationException($"Reference number on {mode} leg {i + 1} cannot exceed 100 characters.");
+            }
+
+            if (mode == Credit && (!customerId.HasValue || customerId.Value == Guid.Empty))
+            {
+                throw new InvalidOperationException("CREDIT tender leg requires a valid CustomerId.");
+            }
+
+            sum += amount;
+            normalized.Add(new NormalizedSalePaymentLeg(
+                TenderMode: mode,
+                Amount: amount,
+                TenderedAmount: tendered,
+                ChangeReturned: changeReturned,
+                ReferenceNo: referenceNo));
+        }
+
+        sum = Math.Round(sum, 2, MidpointRounding.AwayFromZero);
+        if (sum != expectedTotal)
+        {
+            throw new InvalidOperationException(
+                $"Split payment total ({sum:N2}) must equal GrandTotal ({expectedTotal:N2}).");
+        }
+
+        return normalized;
     }
 }

@@ -1,4 +1,5 @@
 using Chandanala.ERP.Application.Abstractions.Persistence;
+using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -84,30 +85,67 @@ public sealed class SalePostingService : ISalePostingService
             narration: $"Sale invoice {request.InvoiceNumber.Trim()} ({request.PaymentMode})",
             sourceEntityId: request.SaleId);
 
-        // Debit Cash / Bank / Accounts Receivable (1200)
-        var isCredit = string.Equals(request.PaymentMode?.Trim(), "Credit", StringComparison.OrdinalIgnoreCase);
-        var isCash = string.Equals(request.PaymentMode?.Trim(), "Cash", StringComparison.OrdinalIgnoreCase);
-
-        if (isCredit)
+        // Debit Cash / Bank / Accounts Receivable (1200) — one line per tender leg when split payments are supplied
+        if (request.Payments is { Count: > 0 })
         {
-            var arAccount = ResolveAccount(accountsByCode, AccountsReceivableCode, "Accounts Receivable");
-            journalEntry.AddLine(
-                arAccount.Id,
-                debitAmount: request.GrandTotal,
-                creditAmount: 0m,
-                partyType: request.CustomerId.HasValue && request.CustomerId.Value != Guid.Empty ? PartyType.Customer : null,
-                partyId: request.CustomerId.HasValue && request.CustomerId.Value != Guid.Empty ? request.CustomerId : null,
-                description: $"Invoice {request.InvoiceNumber.Trim()} (Credit)");
+            var normalizedLegs = SplitPaymentValidator.ValidateAndNormalize(
+                request.Payments,
+                request.GrandTotal,
+                request.CustomerId);
+
+            foreach (var leg in normalizedLegs)
+            {
+                if (leg.TenderMode == SplitPaymentValidator.Credit)
+                {
+                    var arAccount = ResolveAccount(accountsByCode, AccountsReceivableCode, "Accounts Receivable");
+                    journalEntry.AddLine(
+                        arAccount.Id,
+                        debitAmount: leg.Amount,
+                        creditAmount: 0m,
+                        partyType: PartyType.Customer,
+                        partyId: request.CustomerId!.Value,
+                        description: $"Invoice {request.InvoiceNumber.Trim()} (CREDIT)");
+                }
+                else
+                {
+                    var isCashLeg = leg.TenderMode == SplitPaymentValidator.Cash;
+                    var receiptCode = isCashLeg ? CashAccountCode : BankAccountCode;
+                    var receiptAccount = ResolveAccount(accountsByCode, receiptCode, isCashLeg ? "Cash in Hand" : "Primary Bank Account");
+                    var refSuffix = leg.ReferenceNo is not null ? $" Ref:{leg.ReferenceNo}" : string.Empty;
+                    journalEntry.AddLine(
+                        receiptAccount.Id,
+                        debitAmount: leg.Amount,
+                        creditAmount: 0m,
+                        description: $"Invoice {request.InvoiceNumber.Trim()} ({leg.TenderMode}{refSuffix})");
+                }
+            }
         }
         else
         {
-            var receiptCode = isCash ? CashAccountCode : BankAccountCode;
-            var receiptAccount = ResolveAccount(accountsByCode, receiptCode, isCash ? "Cash in Hand" : "Primary Bank Account");
-            journalEntry.AddLine(
-                receiptAccount.Id,
-                debitAmount: request.GrandTotal,
-                creditAmount: 0m,
-                description: $"Invoice {request.InvoiceNumber.Trim()} ({request.PaymentMode})");
+            var isCredit = string.Equals(request.PaymentMode?.Trim(), "Credit", StringComparison.OrdinalIgnoreCase);
+            var isCash = string.Equals(request.PaymentMode?.Trim(), "Cash", StringComparison.OrdinalIgnoreCase);
+
+            if (isCredit)
+            {
+                var arAccount = ResolveAccount(accountsByCode, AccountsReceivableCode, "Accounts Receivable");
+                journalEntry.AddLine(
+                    arAccount.Id,
+                    debitAmount: request.GrandTotal,
+                    creditAmount: 0m,
+                    partyType: request.CustomerId.HasValue && request.CustomerId.Value != Guid.Empty ? PartyType.Customer : null,
+                    partyId: request.CustomerId.HasValue && request.CustomerId.Value != Guid.Empty ? request.CustomerId : null,
+                    description: $"Invoice {request.InvoiceNumber.Trim()} (Credit)");
+            }
+            else
+            {
+                var receiptCode = isCash ? CashAccountCode : BankAccountCode;
+                var receiptAccount = ResolveAccount(accountsByCode, receiptCode, isCash ? "Cash in Hand" : "Primary Bank Account");
+                journalEntry.AddLine(
+                    receiptAccount.Id,
+                    debitAmount: request.GrandTotal,
+                    creditAmount: 0m,
+                    description: $"Invoice {request.InvoiceNumber.Trim()} ({request.PaymentMode})");
+            }
         }
 
         // Credit Sales Revenue

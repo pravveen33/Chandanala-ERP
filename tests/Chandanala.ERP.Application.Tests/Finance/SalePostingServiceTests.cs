@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Chandanala.ERP.Application.Abstractions.Persistence;
 using Chandanala.ERP.Application.Finance.Services;
+using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Domain.Finance.Entities;
 using Chandanala.ERP.Domain.Finance.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +103,95 @@ public sealed class SalePostingServiceTests
 
         Assert.Contains("closed", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(harness.Db.JournalEntries);
+    }
+
+    [Fact]
+    public async Task PostCompletedSaleAsync_SplitCashAndUpi_PostsSeparate1010And1020Debits()
+    {
+        var harness = CreateHarness();
+        var saleId = Guid.NewGuid();
+
+        var result = await harness.Service.PostCompletedSaleAsync(new PostCompletedSaleRequest(
+            SaleId: saleId,
+            InvoiceNumber: "INV-20261228-0005",
+            SaleDate: SaleDate,
+            Subtotal: 1000m,
+            GstAmount: 120m,
+            RoundOff: 0.40m,
+            GrandTotal: 1120.40m,
+            PaymentMode: "Split",
+            PostedBy: "pharm1",
+            Payments:
+            [
+                new SalePaymentLegCommand("CASH", 500m, TenderedAmount: 500m),
+                new SalePaymentLegCommand("UPI", 620.40m, ReferenceNo: "UTR1234567890")
+            ]));
+
+        Assert.Equal(1120.40m, result.TotalAmount);
+        var je = harness.Db.JournalEntries.Single();
+        var lines = je.Lines.ToList();
+        Assert.Equal(lines.Sum(l => l.DebitAmount), lines.Sum(l => l.CreditAmount));
+        Assert.Equal(500m, lines.Single(l => l.AccountId == harness.Accounts["1010"].Id).DebitAmount);
+        Assert.Equal(620.40m, lines.Single(l => l.AccountId == harness.Accounts["1020"].Id).DebitAmount);
+        Assert.Equal(0.40m, lines.Single(l => l.AccountId == harness.Accounts["6560"].Id).CreditAmount);
+        Assert.DoesNotContain(lines, l => l.AccountId == harness.Accounts["1200"].Id);
+    }
+
+    [Fact]
+    public async Task PostCompletedSaleAsync_SplitCashAndCredit_PostsArOnlyForCreditLeg()
+    {
+        var harness = CreateHarness();
+        var saleId = Guid.NewGuid();
+        var customerId = Guid.NewGuid();
+
+        await harness.Service.PostCompletedSaleAsync(new PostCompletedSaleRequest(
+            SaleId: saleId,
+            InvoiceNumber: "INV-20261228-0006",
+            SaleDate: SaleDate,
+            Subtotal: 1000m,
+            GstAmount: 120m,
+            RoundOff: 0m,
+            GrandTotal: 1120m,
+            PaymentMode: "Split",
+            PostedBy: "pharm1",
+            CustomerId: customerId,
+            Payments:
+            [
+                new SalePaymentLegCommand("CASH", 400m, TenderedAmount: 500m),
+                new SalePaymentLegCommand("CREDIT", 720m)
+            ]));
+
+        var je = harness.Db.JournalEntries.Single();
+        var lines = je.Lines.ToList();
+        Assert.Equal(lines.Sum(l => l.DebitAmount), lines.Sum(l => l.CreditAmount));
+        Assert.Equal(400m, lines.Single(l => l.AccountId == harness.Accounts["1010"].Id).DebitAmount);
+
+        var arLine = lines.Single(l => l.AccountId == harness.Accounts["1200"].Id);
+        Assert.Equal(720m, arLine.DebitAmount);
+        Assert.Equal(PartyType.Customer, arLine.PartyType);
+        Assert.Equal(customerId, arLine.PartyId);
+    }
+
+    [Fact]
+    public async Task PostCompletedSaleAsync_SplitNullPayments_FallsBackToSinglePaymentMode()
+    {
+        var harness = CreateHarness();
+        var saleId = Guid.NewGuid();
+
+        await harness.Service.PostCompletedSaleAsync(new PostCompletedSaleRequest(
+            SaleId: saleId,
+            InvoiceNumber: "INV-20261228-0007",
+            SaleDate: SaleDate,
+            Subtotal: 200m,
+            GstAmount: 24m,
+            RoundOff: 0m,
+            GrandTotal: 224m,
+            PaymentMode: "Card",
+            PostedBy: "pharm1",
+            Payments: null));
+
+        var je = harness.Db.JournalEntries.Single();
+        Assert.Equal(224m, je.Lines.Single(l => l.AccountId == harness.Accounts["1020"].Id).DebitAmount);
     }
 
     private static Harness CreateHarness(bool isPeriodClosed = false)
