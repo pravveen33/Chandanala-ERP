@@ -121,4 +121,15 @@ public sealed class DocumentProposal : AuditableEntity
         Status = ProposalStatus.Executed;
         ExecutedAt = executedAt ?? DateTimeOffset.UtcNow;
     }
+
+    public void UpdateProposedPayloadJson(string updatedPayloadJson)
+    {
+        if (Status == ProposalStatus.Executed)
+            throw new InvalidOperationException("Cannot modify payload of an executed proposal.");
+
+        if (string.IsNullOrWhiteSpace(updatedPayloadJson))
+            throw new ArgumentException("ProposedPayloadJson is required.", nameof(updatedPayloadJson));
+
+        ProposedPayloadJson = updatedPayloadJson;
+    }
 }
