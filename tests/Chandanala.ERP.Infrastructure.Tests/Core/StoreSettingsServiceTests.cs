@@ -126,6 +126,44 @@ public sealed class StoreSettingsServiceTests
         Assert.Empty(store.AuditLogs);
     }
 
+    [Fact]
+    public void BuildAuditDetails_SanitizesNewlinesAndClampsReasonTo200Chars()
+    {
+        var actor = new StoreSettingsActorContext(Guid.NewGuid(), "admin", "Admin");
+        var rawReason = "Line1\r\nLine2\n" + new string('X', 250);
+
+        var details = StoreSettingsService.BuildAuditDetails(TenantA, actor, false, true, rawReason, FixedUtc);
+
+        Assert.DoesNotContain("\r", details);
+        Assert.DoesNotContain("\n", details);
+        var marker = "; reason=";
+        var reasonPart = details[(details.IndexOf(marker, StringComparison.Ordinal) + marker.Length)..];
+        Assert.Equal(StoreSettingsService.MaxAuditReasonLength, reasonPart.Length);
+        Assert.StartsWith("Line1  Line2 X", reasonPart, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SetQuickAddEnabled_UsesPreviousValueLoadedInsideUpsertWithAuditAsync()
+    {
+        var tenantCtx = new TenantContext();
+        tenantCtx.SetTenant(TenantA);
+        var actorId = Guid.NewGuid();
+        var store = new FakeAtomicStore();
+        store.Rows[TenantA] = StoreSettings.Create(TenantA, true, actorId, "Admin", FixedUtc);
+
+        var service = new StoreSettingsService(
+            tenantCtx,
+            new FakeActorAccessor(new StoreSettingsActorContext(actorId, "pharm", "Pharmacist")),
+            store,
+            new FixedTimeProvider(FixedUtc));
+
+        await service.SetQuickAddEnabledAsync(new UpdateQuickAddToggleCommand(false, "Closing"));
+
+        Assert.Equal(0, store.GetByTenantIdCalls);
+        var audit = Assert.Single(store.AuditLogs);
+        Assert.Contains("allow_quick_add=True->False", audit);
+    }
+
     private sealed class FakeActorAccessor(StoreSettingsActorContext actor) : IStoreSettingsActorAccessor
     {
         public Task<StoreSettingsActorContext> GetCurrentActorAsync(CancellationToken ct = default)
@@ -142,21 +180,24 @@ public sealed class StoreSettingsServiceTests
         public Dictionary<Guid, StoreSettings> Rows { get; } = [];
         public List<string> AuditLogs { get; } = [];
         public bool FailAuditWrite { get; set; }
+        public int GetByTenantIdCalls { get; private set; }
 
         public Task<StoreSettings?> GetByTenantIdAsync(Guid tenantId, CancellationToken ct = default)
-            => Task.FromResult(Rows.GetValueOrDefault(tenantId));
+        {
+            GetByTenantIdCalls++;
+            return Task.FromResult(Rows.GetValueOrDefault(tenantId));
+        }
 
         public Task<StoreSettings> UpsertWithAuditAsync(
             Guid tenantId,
             bool newEnabled,
-            bool? previousEnabled,
             StoreSettingsActorContext actor,
             string? reason,
             DateTimeOffset utcNow,
             CancellationToken ct = default)
         {
             var hadPrevious = Rows.TryGetValue(tenantId, out var prev);
-            var previousValue = prev?.AllowQuickAddEnabled;
+            bool? previousValue = hadPrevious ? prev!.AllowQuickAddEnabled : null;
             var updated = StoreSettings.Create(tenantId, newEnabled, actor.UserId, actor.Role, utcNow);
             Rows[tenantId] = updated;
 
@@ -167,7 +208,7 @@ public sealed class StoreSettingsServiceTests
                     throw new InvalidOperationException("Simulated audit log failure.");
                 }
 
-                AuditLogs.Add(StoreSettingsService.BuildAuditDetails(tenantId, actor, previousEnabled, newEnabled, reason, utcNow));
+                AuditLogs.Add(StoreSettingsService.BuildAuditDetails(tenantId, actor, previousValue, newEnabled, reason, utcNow));
                 return Task.FromResult(updated);
             }
             catch

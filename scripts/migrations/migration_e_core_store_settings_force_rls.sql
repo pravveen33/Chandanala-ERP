@@ -31,6 +31,7 @@ DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'chandanala_app') THEN
         GRANT SELECT, INSERT, UPDATE ON TABLE core.store_settings TO chandanala_app;
+        REVOKE DELETE ON TABLE core.store_settings FROM chandanala_app;
     END IF;
 END $$;
 
