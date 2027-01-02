@@ -74,6 +74,7 @@ public static class DependencyInjection
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();
         services.AddScoped<IStatutoryRegisterQueryService, StatutoryRegisterQueryService>();
+        services.AddScoped<IScheduleRegisterExporter, ScheduleRegisterExporter>();
         services.AddScoped<IGstr1Exporter, Gstr1Exporter>();
         services.AddScoped<IModuleToggleService, ModuleToggleService>();
         services.AddScoped<IOrganizationProfileService, OrganizationProfileService>();
