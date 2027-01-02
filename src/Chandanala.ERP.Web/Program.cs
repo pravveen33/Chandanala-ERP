@@ -201,6 +201,7 @@ builder.Services.AddAuthorization(AuthPolicy.ConfigureAuthorizationOptions);
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Chandanala.ERP.Application.Core.Settings.IStoreSettingsActorAccessor, WebStoreSettingsActorAccessor>();
+builder.Services.AddScoped<Chandanala.ERP.Application.DocIntel.Suppliers.ISupplierLinkActorAccessor, WebSupplierLinkActorAccessor>();
 builder.Services.AddScoped<CircuitHandler, TenantContextCircuitHandler>();
 builder.Services.AddLocalization();
 builder.Services.AddAntiforgery(options =>

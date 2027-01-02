@@ -1,0 +1,112 @@
+.ocr-review-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-text-primary);
+}
+
+.ocr-review-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.ocr-review-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--color-brand-primary);
+}
+
+.ocr-review-muted {
+    color: var(--color-text-muted);
+}
+
+.new-supplier-card,
+.ocr-lines-card {
+    background-color: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+    padding: 0.65rem 0.75rem;
+}
+
+.new-supplier-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.new-supplier-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1.3fr 1fr 0.9fr;
+    gap: 0.5rem;
+}
+
+.new-supplier-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.55rem;
+}
+
+.ocr-lookup-box {
+    background-color: var(--color-surface-muted);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 4px;
+    padding: 0.5rem;
+}
+
+.ocr-lookup-row {
+    padding: 0.25rem 0.35rem;
+    border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.ocr-lines-table {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-subtle);
+}
+
+.ocr-lines-table thead th {
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
+    font-size: 0.78rem;
+}
+
+.ocr-lines-table tbody td {
+    font-size: 0.82rem;
+    vertical-align: middle;
+}
+
+.sku-drawer-cell {
+    background-color: var(--color-surface-muted);
+    padding: 0.65rem;
+}
+
+.new-sku-drawer {
+    background-color: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+    padding: 0.65rem 0.75rem;
+}
+
+.new-sku-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 0.8fr 0.9fr 0.7fr 0.8fr 1fr 1.1fr;
+    gap: 0.45rem;
+}
+
+.ocr-review-shell :focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 1px;
+}
+
+@media (max-width: 1200px) {
+    .new-supplier-grid,
+    .new-sku-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}

@@ -1,0 +1,653 @@
+@page "/procurement/ocr-review"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@using Chandanala.ERP.Application.DocIntel.Medicines
+@using Chandanala.ERP.Application.DocIntel.Suppliers
+@using Chandanala.ERP.Application.DocIntel.Validation
+
+@inject ICreateAndLinkSupplierService SupplierLinkService
+@inject ICreateAndLinkMedicineSkuService MedicineSkuService
+
+<PageTitle>Purchase OCR Review — Shaarada Pharmacy</PageTitle>
+
+<div class="ocr-review-shell">
+    <header class="ocr-review-header">
+        <div>
+            <h1 class="ocr-review-title">Purchase OCR Review</h1>
+            <div class="ocr-review-muted small">Verify OCR supplier and line items before manual approval (zero auto-create, zero auto-post).</div>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger py-1 px-2 mb-2 small" role="alert">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success py-1 px-2 mb-2 small" role="status">@statusMessage</div>
+    }
+
+    @if (MatchedSupplierId is null)
+    {
+        <section class="new-supplier-card" aria-label="New supplier pre-fill">
+            <div class="new-supplier-header">
+                <div>
+                    <strong class="small">Unmatched Supplier — Create &amp; Link Inline</strong>
+                    <span class="ocr-review-muted small ms-2">Pre-filled from OCR header (Admin/Pharmacist only)</span>
+                </div>
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        disabled="@isSavingSupplier"
+                        @onclick="ToggleLinkExistingAsync">
+                    Link Existing Instead
+                </button>
+            </div>
+
+            <div class="new-supplier-grid">
+                <div>
+                    <label class="form-label small fw-semibold mb-1" for="ocrSupplierName">Supplier Name *</label>
+                    <input id="ocrSupplierName"
+                           type="text"
+                           class="form-control form-control-sm"
+                           @bind="supplierName"
+                           @bind:event="oninput"
+                           disabled="@isSavingSupplier" />
+                </div>
+
+                <div>
+                    <label class="form-label small fw-semibold mb-1" for="ocrSupplierGstin">
+                        GSTIN *
+                        @if (gstinCheck.IsValid)
+                        {
+                            <span class="badge bg-success ms-1">Valid · State @gstinCheck.StateCode</span>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(supplierGstin))
+                        {
+                            <span class="badge bg-warning text-dark ms-1">Check GSTIN</span>
+                        }
+                    </label>
+                    <input id="ocrSupplierGstin"
+                           type="text"
+                           class="form-control form-control-sm text-uppercase"
+                           maxlength="15"
+                           @bind="supplierGstin"
+                           @bind:event="oninput"
+                           @bind:after="ValidateGstin"
+                           disabled="@isSavingSupplier" />
+                    @if (!gstinCheck.IsValid && !string.IsNullOrWhiteSpace(supplierGstin))
+                    {
+                        <div class="small text-warning mt-1">@gstinCheck.Error</div>
+                    }
+                </div>
+
+                <div>
+                    <label class="form-label small fw-semibold mb-1" for="ocrSupplierDl">Drug License #</label>
+                    <input id="ocrSupplierDl"
+                           type="text"
+                           class="form-control form-control-sm"
+                           maxlength="100"
+                           @bind="drugLicenseNo"
+                           disabled="@isSavingSupplier" />
+                </div>
+
+                <div>
+                    <label class="form-label small fw-semibold mb-1" for="ocrSupplierPhone">Phone</label>
+                    <input id="ocrSupplierPhone"
+                           type="text"
+                           class="form-control form-control-sm"
+                           maxlength="20"
+                           @bind="phone"
+                           disabled="@isSavingSupplier" />
+                </div>
+            </div>
+
+            <div class="new-supplier-actions">
+                <button type="button"
+                        class="btn btn-sm btn-primary"
+                        disabled="@(!CanSaveNewSupplier || isSavingSupplier)"
+                        @onclick="SaveAndLinkSupplierAsync">
+                    @(isSavingSupplier ? "Saving..." : "Save & Link Supplier")
+                </button>
+                @if (conflictSupplierId.HasValue)
+                {
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary"
+                            disabled="@isSavingSupplier"
+                            @onclick="() => LinkExistingSupplierAsync(conflictSupplierId.Value)">
+                        Link Existing (@conflictSupplierName)
+                    </button>
+                }
+            </div>
+
+            @if (showExistingLookup)
+            {
+                <div class="ocr-lookup-box mt-2">
+                    <div class="d-flex gap-2 mb-2">
+                        <input type="text"
+                               class="form-control form-control-sm"
+                               placeholder="Search existing supplier by name, code, or GSTIN..."
+                               @bind="lookupQuery"
+                               @bind:event="oninput" />
+                        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SearchExistingAsync">Search</button>
+                    </div>
+                    @if (existingSuppliers.Count == 0)
+                    {
+                        <div class="small ocr-review-muted">No matching suppliers found.</div>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-1">
+                            @foreach (var sup in existingSuppliers)
+                            {
+                                <div class="d-flex justify-content-between align-items-center small ocr-lookup-row">
+                                    <span><strong>@sup.SupplierName</strong> (@sup.SupplierCode) · @(sup.Gstin ?? "No GSTIN")</span>
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-success py-0"
+                                            disabled="@isSavingSupplier"
+                                            @onclick="() => LinkExistingSupplierAsync(sup.Id)">
+                                        Link
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="alert alert-success py-2 small mb-2">
+            Linked supplier: <strong>@linkedSupplierDisplay</strong> (<code>@MatchedSupplierId</code>)
+        </div>
+    }
+
+    <section class="ocr-lines-card" aria-label="OCR invoice line items">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong class="small">Extracted Invoice Line Items</strong>
+            <span class="ocr-review-muted small">Verify HSN, GST%, and Schedule marking before saving SKU</span>
+        </div>
+
+        <table class="table table-sm table-bordered mb-0 ocr-lines-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Item Name</th>
+                    <th>Pack</th>
+                    <th>HSN</th>
+                    <th class="text-end">GST %</th>
+                    <th class="text-end">MRP</th>
+                    <th>SKU Status / Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (LineItems.Count == 0)
+                {
+                    <tr>
+                        <td colspan="7" class="text-center ocr-review-muted py-3">
+                            No line items extracted yet.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @for (var i = 0; i < LineItems.Count; i++)
+                    {
+                        var idx = i;
+                        var line = LineItems[idx];
+                        <tr>
+                            <td>@(idx + 1)</td>
+                            <td>@line.Name</td>
+                            <td>@line.PackSize</td>
+                            <td>@line.HsnCode</td>
+                            <td class="text-end">@line.GstPercent.ToString("0.##")%</td>
+                            <td class="text-end">@(line.Mrp?.ToString("N2") ?? "—")</td>
+                            <td>
+                                @if (line.MatchedMedicineId.HasValue)
+                                {
+                                    <span class="badge bg-success">Linked: @(line.MatchedMedicineName ?? line.MatchedMedicineId.Value.ToString("D")[..8])</span>
+                                }
+                                else
+                                {
+                                    <div class="d-flex gap-1 flex-wrap">
+                                        <button type="button"
+                                                class="btn btn-sm btn-primary py-0"
+                                                disabled="@isSavingSku"
+                                                @onclick="() => OpenSkuDrawer(idx, line)">
+                                            Add SKU (Pre-filled)
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-secondary py-0"
+                                                disabled="@isSavingSku"
+                                                @onclick="() => OpenSkuLookupAsync(idx)">
+                                            Link Existing
+                                        </button>
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                        @if (activeSkuDrawerIndex == idx)
+                        {
+                            <tr>
+                                <td colspan="7" class="sku-drawer-cell">
+                                    <div class="new-sku-drawer" aria-label="New Medicine SKU drawer">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <strong class="small">New Medicine SKU — Line @(idx + 1) (Pre-filled from OCR)</strong>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary py-0" disabled="@isSavingSku" @onclick="CloseSkuDrawer">Close</button>
+                                        </div>
+
+                                        @if (skuErrors.Count > 0)
+                                        {
+                                            <div class="alert alert-danger py-1 px-2 small mb-2" role="alert">
+                                                @string.Join(" ", skuErrors)
+                                            </div>
+                                        }
+
+                                        <div class="new-sku-grid">
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuName">Name *</label>
+                                                <input id="skuName" type="text" class="form-control form-control-sm" maxlength="200" @bind="skuName" @bind:event="oninput" @bind:after="ValidateSkuDraft" disabled="@isSavingSku" />
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuPack">Pack Size / Units *</label>
+                                                <input id="skuPack" type="number" min="1" class="form-control form-control-sm" @bind="skuPackSize" @bind:event="oninput" @bind:after="ValidateSkuDraft" disabled="@isSavingSku" />
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuHsn">HSN (4/6/8 digits) *</label>
+                                                <input id="skuHsn" type="text" class="form-control form-control-sm" maxlength="8" @bind="skuHsn" @bind:event="oninput" @bind:after="ValidateSkuDraft" disabled="@isSavingSku" />
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuGst">GST % *</label>
+                                                <select id="skuGst" class="form-select form-select-sm" @bind="skuGstPercent" @bind:after="ValidateSkuDraft" disabled="@isSavingSku">
+                                                    <option value="0">0%</option>
+                                                    <option value="5">5%</option>
+                                                    <option value="12">12%</option>
+                                                    <option value="18">18%</option>
+                                                    <option value="28">28%</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuMrp">MRP</label>
+                                                <input id="skuMrp" type="number" step="0.01" min="0" class="form-control form-control-sm" @bind="skuMrp" @bind:after="ValidateSkuDraft" disabled="@isSavingSku" />
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuSchedule">Drug Schedule *</label>
+                                                <select id="skuSchedule" class="form-select form-select-sm" @bind="skuDrugSchedule" @bind:after="ValidateSkuDraft" disabled="@isSavingSku">
+                                                    <option value="None">None (General)</option>
+                                                    <option value="H">Schedule H</option>
+                                                    <option value="H1">Schedule H1</option>
+                                                    <option value="X">Schedule X</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="form-label small fw-semibold mb-1" for="skuMfg">Manufacturer</label>
+                                                <input id="skuMfg" type="text" class="form-control form-control-sm" @bind="skuManufacturer" disabled="@isSavingSku" />
+                                            </div>
+                                        </div>
+
+                                        <div class="form-check mt-2">
+                                            <input id="skuScheduleConfirmed"
+                                                   class="form-check-input"
+                                                   type="checkbox"
+                                                   @bind="skuScheduleConfirmed"
+                                                   @bind:after="ValidateSkuDraft"
+                                                   disabled="@isSavingSku" />
+                                            <label class="form-check-label small fw-semibold" for="skuScheduleConfirmed">
+                                                I verified HSN, GST%, and Schedule marking on the bill
+                                            </label>
+                                        </div>
+
+                                        <div class="d-flex gap-2 mt-2">
+                                            <button type="button"
+                                                    class="btn btn-sm btn-primary"
+                                                    disabled="@(!CanSaveNewSku || isSavingSku)"
+                                                    @onclick="() => SaveAndLinkSkuAsync(idx)">
+                                                @(isSavingSku ? "Saving..." : "Save & Link SKU")
+                                            </button>
+                                            @if (conflictMedicineId.HasValue)
+                                            {
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-primary"
+                                                        disabled="@isSavingSku"
+                                                        @onclick="() => LinkExistingSkuAsync(idx, conflictMedicineId.Value)">
+                                                    Link Existing SKU (@conflictMedicineName)
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                        @if (activeSkuLookupIndex == idx)
+                        {
+                            <tr>
+                                <td colspan="7" class="sku-drawer-cell">
+                                    <div class="ocr-lookup-box">
+                                        <div class="d-flex gap-2 mb-2">
+                                            <input type="text" class="form-control form-control-sm" placeholder="Search SKU by name, code, or HSN..." @bind="skuLookupQuery" @bind:event="oninput" />
+                                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SearchExistingSkusAsync">Search</button>
+                                            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => activeSkuLookupIndex = null">Close</button>
+                                        </div>
+                                        @if (existingSkus.Count == 0)
+                                        {
+                                            <div class="small ocr-review-muted">No matching SKUs found.</div>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var sku in existingSkus)
+                                            {
+                                                <div class="d-flex justify-content-between align-items-center small ocr-lookup-row">
+                                                    <span><strong>@sku.BrandName</strong> (@sku.MedicineCode) · HSN @(sku.HsnCode ?? "—") · @sku.GstPercent.ToString("0.##")%</span>
+                                                    <button type="button" class="btn btn-sm btn-outline-success py-0" disabled="@isSavingSku" @onclick="() => LinkExistingSkuAsync(idx, sku.Id)">Link</button>
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+
+@code {
+    public sealed class OcrReviewLineItem
+    {
+        public string Name { get; set; } = string.Empty;
+        public int PackSize { get; set; } = 1;
+        public string? HsnCode { get; set; }
+        public decimal GstPercent { get; set; } = 12m;
+        public decimal? Mrp { get; set; }
+        public string? Manufacturer { get; set; }
+        public Guid? MatchedMedicineId { get; set; }
+        public string? MatchedMedicineName { get; set; }
+    }
+
+    [Parameter] public Guid ProposalId { get; set; }
+    [Parameter] public Guid? MatchedSupplierId { get; set; }
+    [Parameter] public string? InitialSupplierName { get; set; }
+    [Parameter] public string? InitialSupplierGstin { get; set; }
+    [Parameter] public string? InitialDrugLicenseNo { get; set; }
+    [Parameter] public string? InitialPhone { get; set; }
+    [Parameter] public List<OcrReviewLineItem> LineItems { get; set; } = [];
+
+    private string? supplierName;
+    private string? supplierGstin;
+    private string? drugLicenseNo;
+    private string? phone;
+    private GstinValidationResult gstinCheck = GstinValidator.Validate(null);
+
+    private bool isSavingSupplier;
+    private bool showExistingLookup;
+    private string? lookupQuery;
+    private IReadOnlyList<SupplierLookupItem> existingSuppliers = [];
+    private Guid? conflictSupplierId;
+    private string? conflictSupplierName;
+    private string? linkedSupplierDisplay;
+    private string? errorMessage;
+    private string? statusMessage;
+
+    private int? activeSkuDrawerIndex;
+    private int? activeSkuLookupIndex;
+    private bool isSavingSku;
+    private string? skuName;
+    private int skuPackSize = 1;
+    private string? skuHsn;
+    private decimal skuGstPercent = 12m;
+    private decimal? skuMrp;
+    private string skuDrugSchedule = "None";
+    private bool skuScheduleConfirmed;
+    private string? skuManufacturer;
+    private IReadOnlyList<string> skuErrors = [];
+    private Guid? conflictMedicineId;
+    private string? conflictMedicineName;
+    private string? skuLookupQuery;
+    private IReadOnlyList<MedicineSkuLookupItem> existingSkus = [];
+
+    private bool CanSaveNewSupplier =>
+        !string.IsNullOrWhiteSpace(supplierName) && gstinCheck.IsValid;
+
+    private bool CanSaveNewSku =>
+        skuScheduleConfirmed &&
+        MedicineSkuDraftValidator.Validate(new MedicineSkuDraftInput(
+            skuName, skuHsn, skuGstPercent, skuPackSize, skuMrp, skuDrugSchedule, skuScheduleConfirmed, skuManufacturer)).IsValid;
+
+    protected override void OnInitialized()
+    {
+        supplierName = InitialSupplierName;
+        supplierGstin = InitialSupplierGstin;
+        drugLicenseNo = InitialDrugLicenseNo;
+        phone = InitialPhone;
+        ValidateGstin();
+    }
+
+    private void ValidateGstin()
+    {
+        gstinCheck = GstinValidator.Validate(supplierGstin);
+    }
+
+    private async Task SaveAndLinkSupplierAsync()
+    {
+        if (isSavingSupplier || !CanSaveNewSupplier)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        statusMessage = null;
+        conflictSupplierId = null;
+        conflictSupplierName = null;
+        isSavingSupplier = true;
+
+        try
+        {
+            var result = await SupplierLinkService.ExecuteAsync(new CreateAndLinkSupplierCommand(
+                ProposalId: ProposalId,
+                Name: supplierName ?? string.Empty,
+                Gstin: supplierGstin ?? string.Empty,
+                DrugLicenseNo: drugLicenseNo,
+                Phone: phone));
+
+            if (result.Status == CreateAndLinkSupplierStatus.CreatedAndLinked)
+            {
+                MatchedSupplierId = result.SupplierId;
+                linkedSupplierDisplay = $"{result.ExistingSupplierName} ({result.SupplierCode})";
+                statusMessage = result.Message;
+            }
+            else if (result.Status == CreateAndLinkSupplierStatus.DuplicateGstinConflict)
+            {
+                conflictSupplierId = result.SupplierId;
+                conflictSupplierName = result.ExistingSupplierName;
+                errorMessage = result.Message;
+            }
+            else
+            {
+                errorMessage = result.Message ?? "Unable to save supplier.";
+            }
+        }
+        finally
+        {
+            isSavingSupplier = false;
+        }
+    }
+
+    private async Task ToggleLinkExistingAsync()
+    {
+        showExistingLookup = !showExistingLookup;
+        if (showExistingLookup && existingSuppliers.Count == 0)
+        {
+            await SearchExistingAsync();
+        }
+    }
+
+    private async Task SearchExistingAsync()
+    {
+        existingSuppliers = await SupplierLinkService.SearchExistingSuppliersAsync(lookupQuery);
+    }
+
+    private async Task LinkExistingSupplierAsync(Guid existingSupplierId)
+    {
+        if (isSavingSupplier)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        statusMessage = null;
+        isSavingSupplier = true;
+        try
+        {
+            var result = await SupplierLinkService.LinkExistingAsync(ProposalId, existingSupplierId);
+            if (result.Status == CreateAndLinkSupplierStatus.CreatedAndLinked)
+            {
+                MatchedSupplierId = result.SupplierId;
+                linkedSupplierDisplay = $"{result.ExistingSupplierName} ({result.SupplierCode})";
+                statusMessage = result.Message;
+                showExistingLookup = false;
+            }
+            else
+            {
+                errorMessage = result.Message ?? "Unable to link supplier.";
+            }
+        }
+        finally
+        {
+            isSavingSupplier = false;
+        }
+    }
+
+    private void OpenSkuDrawer(int lineIndex, OcrReviewLineItem line)
+    {
+        activeSkuLookupIndex = null;
+        activeSkuDrawerIndex = lineIndex;
+        skuName = line.Name;
+        skuPackSize = line.PackSize > 0 ? line.PackSize : 1;
+        skuHsn = line.HsnCode;
+        skuGstPercent = line.GstPercent;
+        skuMrp = line.Mrp;
+        skuManufacturer = line.Manufacturer;
+        skuDrugSchedule = "None";
+        skuScheduleConfirmed = false;
+        conflictMedicineId = null;
+        conflictMedicineName = null;
+        ValidateSkuDraft();
+    }
+
+    private void CloseSkuDrawer()
+    {
+        activeSkuDrawerIndex = null;
+        skuErrors = [];
+        conflictMedicineId = null;
+        conflictMedicineName = null;
+    }
+
+    private void ValidateSkuDraft()
+    {
+        var check = MedicineSkuDraftValidator.Validate(new MedicineSkuDraftInput(
+            skuName, skuHsn, skuGstPercent, skuPackSize, skuMrp, skuDrugSchedule, skuScheduleConfirmed, skuManufacturer));
+        skuErrors = check.Errors;
+    }
+
+    private async Task SaveAndLinkSkuAsync(int lineIndex)
+    {
+        if (isSavingSku || !CanSaveNewSku)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        statusMessage = null;
+        conflictMedicineId = null;
+        conflictMedicineName = null;
+        isSavingSku = true;
+
+        try
+        {
+            var result = await MedicineSkuService.ExecuteAsync(new CreateAndLinkMedicineSkuCommand(
+                ProposalId: ProposalId,
+                LineIndex: lineIndex,
+                Name: skuName ?? string.Empty,
+                HsnCode: skuHsn ?? string.Empty,
+                GstPercent: skuGstPercent,
+                PackSize: skuPackSize,
+                Mrp: skuMrp,
+                DrugSchedule: skuDrugSchedule,
+                ScheduleConfirmed: skuScheduleConfirmed,
+                Manufacturer: skuManufacturer));
+
+            if (result.Status == CreateAndLinkMedicineSkuStatus.CreatedAndLinked)
+            {
+                LineItems[lineIndex].MatchedMedicineId = result.MedicineId;
+                LineItems[lineIndex].MatchedMedicineName = $"{result.ExistingMedicineName} ({result.MedicineCode})";
+                statusMessage = result.Message;
+                CloseSkuDrawer();
+            }
+            else if (result.Status == CreateAndLinkMedicineSkuStatus.DuplicateSkuConflict)
+            {
+                conflictMedicineId = result.MedicineId;
+                conflictMedicineName = result.ExistingMedicineName;
+                skuErrors = [result.Message ?? "Duplicate SKU found."];
+            }
+            else
+            {
+                skuErrors = result.Errors.Count > 0 ? result.Errors : [result.Message ?? "Unable to save SKU."];
+            }
+        }
+        finally
+        {
+            isSavingSku = false;
+        }
+    }
+
+    private async Task OpenSkuLookupAsync(int lineIndex)
+    {
+        activeSkuDrawerIndex = null;
+        activeSkuLookupIndex = lineIndex;
+        skuLookupQuery = LineItems[lineIndex].Name;
+        await SearchExistingSkusAsync();
+    }
+
+    private async Task SearchExistingSkusAsync()
+    {
+        existingSkus = await MedicineSkuService.SearchExistingAsync(skuLookupQuery);
+    }
+
+    private async Task LinkExistingSkuAsync(int lineIndex, Guid existingMedicineId)
+    {
+        if (isSavingSku)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        statusMessage = null;
+        isSavingSku = true;
+
+        try
+        {
+            var result = await MedicineSkuService.LinkExistingAsync(ProposalId, lineIndex, existingMedicineId);
+            if (result.Status == CreateAndLinkMedicineSkuStatus.CreatedAndLinked)
+            {
+                LineItems[lineIndex].MatchedMedicineId = result.MedicineId;
+                LineItems[lineIndex].MatchedMedicineName = $"{result.ExistingMedicineName} ({result.MedicineCode})";
+                statusMessage = result.Message;
+                activeSkuDrawerIndex = null;
+                activeSkuLookupIndex = null;
+            }
+            else
+            {
+                errorMessage = result.Message ?? "Unable to link SKU.";
+            }
+        }
+        finally
+        {
+            isSavingSku = false;
+        }
+    }
+}
