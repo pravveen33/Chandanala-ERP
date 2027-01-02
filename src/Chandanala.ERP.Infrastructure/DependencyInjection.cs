@@ -1,6 +1,7 @@
 using Chandanala.ERP.Application.Abstractions.Services;
 using Chandanala.ERP.Application.Common.Interfaces;
 using Chandanala.ERP.Application.Common.Interfaces.Persistence;
+using Chandanala.ERP.Application.Core.Settings;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Mdm;
@@ -8,6 +9,7 @@ using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Application.Operations.Sales;
 using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
+using Chandanala.ERP.Infrastructure.Persistence.Core;
 using Chandanala.ERP.Infrastructure.Persistence.Finance;
 using Chandanala.ERP.Infrastructure.Persistence.Mdm;
 using Chandanala.ERP.Infrastructure.Persistence.Operations;
@@ -37,6 +39,9 @@ public static class DependencyInjection
         services.AddScoped<IMdmIngestionStateStore, PostgresMdmIngestionStateStore>();
         services.AddScoped<IRaintechOperationalPromotionStore, PostgresRaintechOperationalPromotionStore>();
         services.AddScoped<IWholesaleBatchReservationService, WholesaleBatchReservationService>();
+        services.AddScoped<ISaleWorkflowService, SaleWorkflowService>();
+        services.AddScoped<IStoreSettingsAtomicStore, CoreDbStoreSettingsAtomicStore>();
+        services.AddScoped<IStoreSettingsService, StoreSettingsService>();
         services.AddScoped<IWholesaleReceivablesAgingQueryService, WholesaleReceivablesAgingQueryService>();
         services.AddSingleton<IDocumentStorageService, LocalDocumentStorageService>();
         return services;

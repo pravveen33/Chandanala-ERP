@@ -32,7 +32,7 @@
 @using Microsoft.Extensions.Configuration
 @inject IDbContextFactory<CatalogDbContext> CatalogDbFactory
 @inject IOperationsDbContext OperationsDb
-@inject OperationsDbContext OperationsDbConcrete
+@inject ISaleWorkflowService SaleWorkflowService
 @inject IInvoiceNumberGenerator InvoiceNumberGenerator
 @inject ISalePostingService SalePostingService
 @inject IPartyLedgerService PartyLedgerService
@@ -40,7 +40,6 @@
 @inject IComplianceDbContext ComplianceDb
 @inject AuthenticationStateProvider AuthStateProvider
 @inject IConfiguration Configuration
-@inject IDbContextFactory<CoreDbContext> CoreDbFactory
 @inject IPrintConfigurationService PrintConfigService
 @inject IOrganizationProfileService OrganizationProfileService
 @inject TimeProvider TimeProvider
@@ -387,7 +386,7 @@
                             Save as Draft
                         </button>
                         <button class="btn btn-success flex-fill" disabled="@isCheckingOut" @onclick="CompleteSale">
-                            @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} â€” â‚¹{cartNet:N2}")
+                            @(isCheckingOut ? L["Sales_Processing"] : $"{L["Sales_SaveBill"]} — ₹{cartNet:N2}")
                         </button>
                     </div>
                 }
@@ -688,12 +687,7 @@
 
         await using var catalogDb = await CatalogDbFactory.CreateDbContextAsync();
 
-        retailSellableLocationIds = (await OperationsDbConcrete.InventoryLocations
-            .AsNoTracking()
-            .Where(l => l.IsActive && l.IsRetailSellable)
-            .Select(l => l.Id)
-            .ToListAsync())
-            .ToHashSet();
+        retailSellableLocationIds = (await SaleWorkflowService.GetRetailSellableLocationIdsAsync()).ToHashSet();
 
         var packSizes = await catalogDb.PackSizes.AsNoTracking().ToListAsync();
         packSizeQuantities = packSizes.ToDictionary(
@@ -744,11 +738,7 @@
             .OrderByDescending(s => s.SaleDate)
             .Take(25)
             .ToListAsync();
-        await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
-        wholesaleCustomers = await coreDb.Customers.AsNoTracking()
-            .Where(c => c.IsActive && c.CustomerType == CustomerType.Wholesale)
-            .OrderBy(c => c.FullName)
-            .ToListAsync();
+        wholesaleCustomers = (await SaleWorkflowService.GetActiveWholesaleCustomersAsync()).ToList();
         isLoadingSales = false;
     }
 
@@ -1396,174 +1386,83 @@
                 return;
             }
 
-            var existingSale = await OperationsDb.Sales.AsNoTracking()
-                .FirstOrDefaultAsync(s => s.IdempotencyKey == currentIdempotencyKey);
-            if (existingSale is not null)
-            {
-                message = $"Duplicate submit ignored. Showing existing invoice {existingSale.InvoiceNumber}.";
-                await OpenInvoicePreview(existingSale);
-                return;
-            }
-
-            var sale = Sale.Create(
-                invoiceNumber: await GenerateInvoiceNumber(),
-                saleDate: DateOnly.FromDateTime(DateTime.UtcNow),
-                subtotal: cartSubTotal,
-                discountAmount: cart.Sum(l => l.DiscountAmount),
-                gstAmount: cartTax,
-                roundOff: 0m,
-                grandTotal: cartNet,
-                paymentMode: paymentMode,
-                customerName: customerName,
-                customerPhone: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
-                doctorName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName,
-                remarks: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference,
-                idempotencyKey: currentIdempotencyKey);
-            OperationsDb.Sales.Add(sale);
-            foreach (var line in cart)
-            {
-                var gross = line.Quantity * line.Rate;
-                var discountPercentage = gross > 0m
-                    ? Math.Round((line.DiscountAmount / gross) * 100m, 2, MidpointRounding.AwayFromZero)
-                    : 0m;
-                var baseQty = line.BaseUnits;
-                var batch = await OperationsDb.Batches.FindAsync(line.BatchId);
-                var soldUnitLabel = line.IsLooseUnit
-                    ? "Tablet"
-                    : (line.UnitsPerStrip > 1 ? "Strip" : "Unit");
-                var conversionFactor = line.IsLooseUnit && line.UnitsPerStrip > 1
-                    ? Math.Round(1m / line.UnitsPerStrip, 4, MidpointRounding.AwayFromZero)
-                    : 1m;
-                decimal? costRateSnapshot = batch is null
-                    ? null
-                    : (line.IsLooseUnit && line.UnitsPerStrip > 1
-                        ? Math.Round(batch.PurchaseRate / line.UnitsPerStrip, 4, MidpointRounding.AwayFromZero)
-                        : batch.PurchaseRate);
-                OperationsDb.SaleItems.Add(SaleItem.Create(
-                    saleId: sale.Id,
-                    medicineId: line.MedicineId,
-                    batchId: line.BatchId,
-                    batchNumber: line.BatchNo,
-                    quantity: line.Quantity,
-                    unitPrice: line.Rate,
-                    mrp: line.Mrp,
-                    discountPercentage: discountPercentage,
-                    gstPercentage: line.GstPercent,
-                    lineTotal: line.NetAmount,
-                    costRateSnapshot: costRateSnapshot,
-                    soldUnitLabel: soldUnitLabel,
-                    conversionFactor: conversionFactor));
-                if (batch is not null)
-                {
-                    batch.DeductStock(baseQty);
-                    OperationsDbConcrete.StockLedgerEntries.Add(StockLedgerWriter.CreateSaleEntry(
-                        batch: batch,
-                        baseQuantitySold: baseQty,
-                        tabletsPerStrip: line.UnitsPerStrip,
-                        isLooseUnit: line.IsLooseUnit,
-                        invoiceNumber: sale.InvoiceNumber,
-                        utcNow: TimeProvider.GetUtcNow()));
-                }
-                OperationsDb.StockTransactions.Add(StockTransaction.Record(
-                    medicineId: line.MedicineId,
-                    batchId: line.BatchId,
-                    transactionType: StockTransactionType.SaleOut,
-                    quantityChange: -baseQty,
-                    balanceAfter: batch?.QuantityAvailable ?? 0,
-                    referenceType: nameof(Sale),
-                    referenceId: sale.Id,
-                    referenceNumber: sale.InvoiceNumber,
-                    remarks: $"Invoice {sale.InvoiceNumber} ({line.Quantity} {UnitLabel(line)})"));
-            }
-            await OperationsDb.SaveChangesAsync();
-
-            var dispensedAtUtc = DateTimeOffset.UtcNow;
             var pharmacistId = currentActor.VerifiedByPharmacistId
-                ?? prescriptionContext?.VerifiedByPharmacistId
-                ?? Guid.Empty;
+                ?? prescriptionContext?.VerifiedByPharmacistId;
             var pharmacistDisplayName = string.IsNullOrWhiteSpace(currentActor.UserName)
                 ? currentActor.EffectiveRole
                 : currentActor.UserName;
-            var complianceFailures = new List<string>();
+
+            var lineCommands = new List<CompleteSaleLineCommand>(cart.Count);
             for (var i = 0; i < cart.Count; i++)
             {
                 var line = cart[i];
                 var validationLine = validationLines[i];
-                if (!StatutoryRegisterTrigger.RequiresEntry(validationLine.ScheduleType, validationLine.ControlledSubstanceType))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var registerRequest = new RecordDispenseComplianceRequest(
-                        SaleId: sale.Id,
-                        InvoiceNumber: sale.InvoiceNumber,
-                        PrescriptionId: prescriptionContext!.PrescriptionId,
-                        PrescriptionNumber: persistedPrescription!.PrescriptionNumber,
-                        PatientName: persistedPrescription.PatientName,
-                        PatientAddress: null,
-                        PrescriberName: persistedPrescription.PrescriberName,
-                        PrescriberRegistrationNumber: persistedPrescription.PrescriberRegistrationNumber,
-                        MedicineId: line.MedicineId,
-                        MedicineNameSnapshot: line.MedicineName,
-                        BatchId: line.BatchId,
-                        BatchNumber: line.BatchNo,
-                        QuantityDispensed: line.BaseUnits,
-                        ScheduleType: validationLine.ScheduleType,
-                        ControlledSubstanceType: validationLine.ControlledSubstanceType,
-                        DuplicateCopyReference: string.IsNullOrWhiteSpace(duplicateCopyReference)
-                            ? null
-                            : duplicateCopyReference.Trim(),
-                        DuplicateCopySha256: null,
-                        DispensedByPharmacistId: pharmacistId,
-                        DispensedByPharmacistName: pharmacistDisplayName,
-                        DispensedAtUtc: dispensedAtUtc);
-
-                    await StatutoryRegisterWriter.RecordDispenseAsync(registerRequest);
-                }
-                catch (Exception regEx)
-                {
-                    complianceFailures.Add($"{line.MedicineName}: {regEx.Message}");
-                }
+                lineCommands.Add(new CompleteSaleLineCommand(
+                    MedicineId: line.MedicineId,
+                    MedicineName: line.MedicineName,
+                    BatchId: line.BatchId,
+                    BatchNo: line.BatchNo,
+                    Quantity: line.Quantity,
+                    BaseUnits: line.BaseUnits,
+                    UnitsPerStrip: line.UnitsPerStrip,
+                    IsLooseUnit: line.IsLooseUnit,
+                    Rate: line.Rate,
+                    Mrp: line.Mrp,
+                    DiscountAmount: line.DiscountAmount,
+                    GstPercent: line.GstPercent,
+                    NetAmount: line.NetAmount,
+                    IsGstInclusive: isGstInclusive,
+                    ScheduleType: validationLine.ScheduleType,
+                    ControlledSubstanceType: validationLine.ControlledSubstanceType,
+                    PrescriptionId: prescriptionContext?.PrescriptionId,
+                    PrescriptionNumber: persistedPrescription?.PrescriptionNumber,
+                    PatientName: persistedPrescription?.PatientName,
+                    PrescriberName: persistedPrescription?.PrescriberName,
+                    PrescriberRegistrationNumber: persistedPrescription?.PrescriberRegistrationNumber,
+                    DuplicateCopyReference: string.IsNullOrWhiteSpace(duplicateCopyReference)
+                        ? null
+                        : duplicateCopyReference.Trim()));
             }
 
-            if (complianceFailures.Count > 0)
+            var workflowResult = await SaleWorkflowService.CompleteSaleAsync(new CompleteSaleCommand(
+                IdempotencyKey: currentIdempotencyKey,
+                PaymentMode: paymentMode,
+                CustomerName: customerName,
+                CustomerMobile: string.IsNullOrWhiteSpace(customerMobile) ? null : customerMobile,
+                DoctorName: string.IsNullOrWhiteSpace(doctorName) ? null : doctorName,
+                PrescriptionReference: string.IsNullOrWhiteSpace(prescriptionReference) ? null : prescriptionReference,
+                Subtotal: cartSubTotal,
+                DiscountAmount: cart.Sum(l => l.DiscountAmount),
+                GstAmount: cartTax,
+                RoundOff: 0m,
+                GrandTotal: cartNet,
+                Lines: lineCommands,
+                ActorUserId: currentActor.UserId ?? Guid.Empty,
+                ActorUserName: pharmacistDisplayName,
+                ActorRole: currentActor.EffectiveRole,
+                VerifiedByPharmacistId: pharmacistId));
+
+            var persistedSale = await OperationsDb.Sales.AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == workflowResult.SaleId);
+
+            if (workflowResult.IsDuplicate)
             {
-                complianceWarning =
-                    $"Sale {sale.InvoiceNumber} was saved, but statutory register recording failed for: {string.Join("; ", complianceFailures)}. Reconcile immediately.";
+                message = $"Duplicate submit ignored. Showing existing invoice {workflowResult.InvoiceNumber}.";
+                if (persistedSale is not null)
+                {
+                    await OpenInvoicePreview(persistedSale);
+                }
+                return;
             }
 
-            try
+            if (!string.IsNullOrWhiteSpace(workflowResult.ComplianceWarning) || !string.IsNullOrWhiteSpace(workflowResult.GlWarning))
             {
-                await SalePostingService.PostCompletedSaleAsync(new PostCompletedSaleRequest(
-                    SaleId: sale.Id,
-                    InvoiceNumber: sale.InvoiceNumber,
-                    SaleDate: sale.SaleDate,
-                    Subtotal: sale.Subtotal,
-                    GstAmount: sale.GstAmount,
-                    RoundOff: sale.RoundOff,
-                    GrandTotal: sale.GrandTotal,
-                    PaymentMode: sale.PaymentMode,
-                    PostedBy: string.IsNullOrWhiteSpace(currentActor.UserName) ? currentActor.EffectiveRole : currentActor.UserName));
-            }
-            catch (Exception glEx)
-            {
-                var glWarning = $"Sale {sale.InvoiceNumber} was saved, but GL posting failed: {glEx.Message}";
-                complianceWarning = string.IsNullOrWhiteSpace(complianceWarning)
-                    ? glWarning
-                    : $"{complianceWarning} {glWarning}";
+                complianceWarning = string.Join(
+                    " ",
+                    new[] { workflowResult.ComplianceWarning, workflowResult.GlWarning }.Where(w => !string.IsNullOrWhiteSpace(w)));
             }
 
-            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
-            coreDb.AuditLogs.Add(AuditLog.Create(
-                module: "Sales",
-                entityName: nameof(Sale),
-                entityId: sale.Id.ToString(),
-                action: AuditActions.Create,
-                details: $"Invoice {sale.InvoiceNumber} - {customerName} - {cartNet:N2}"));
-            await coreDb.SaveChangesAsync();
-            message = $"Sale Completed Successfully. Invoice {sale.InvoiceNumber}.";
+            message = $"Sale Completed Successfully. Invoice {workflowResult.InvoiceNumber}.";
 
             cart.Clear();
             customerName = string.Empty;
@@ -1576,7 +1475,10 @@
             currentIdempotencyKey = Guid.NewGuid().ToString("N");
 
             await LoadRecentSales();
-            await OpenInvoicePreview(sale);
+            if (persistedSale is not null)
+            {
+                await OpenInvoicePreview(persistedSale);
+            }
         }
         catch (Exception ex)
         {
@@ -1597,53 +1499,22 @@
 
         try
         {
-            var entity = await OperationsDb.Sales.FindAsync(sale.Id);
-            if (entity is null || entity.Status == SaleStatus.Cancelled) return;
-            var items = await OperationsDb.SaleItems.Where(si => si.SaleId == sale.Id).ToListAsync();
-            var saleOutTransactions = await OperationsDb.StockTransactions.AsNoTracking()
-                .Where(t => t.ReferenceType == nameof(Sale)
-                    && t.ReferenceId == entity.Id
-                    && t.TransactionType == StockTransactionType.SaleOut)
-                .ToListAsync();
-            foreach (var item in items)
-            {
-                var matchingTx = saleOutTransactions.FirstOrDefault(t =>
-                    t.BatchId == item.BatchId && t.MedicineId == item.MedicineId);
-                var restoreQty = matchingTx is not null
-                    ? Math.Abs(matchingTx.QuantityChange)
-                    : item.Quantity;
-                if (matchingTx is not null)
-                {
-                    saleOutTransactions.Remove(matchingTx);
-                }
+            var actorName = string.IsNullOrWhiteSpace(currentActor.UserName)
+                ? currentActor.EffectiveRole
+                : currentActor.UserName;
 
-                var batch = await OperationsDb.Batches.FindAsync(item.BatchId);
-                if (batch is not null)
-                {
-                    batch.AdjustStock(batch.QuantityAvailable + restoreQty);
-                }
-                OperationsDb.StockTransactions.Add(StockTransaction.Record(
-                    medicineId: item.MedicineId,
-                    batchId: item.BatchId,
-                    transactionType: StockTransactionType.ReturnIn,
-                    quantityChange: restoreQty,
-                    balanceAfter: batch?.QuantityAvailable ?? 0,
-                    referenceType: nameof(Sale),
-                    referenceId: entity.Id,
-                    referenceNumber: entity.InvoiceNumber,
-                    remarks: $"Cancellation of Invoice {entity.InvoiceNumber}"));
+            var cancelResult = await SaleWorkflowService.CancelSaleAsync(new CancelSaleCommand(
+                SaleId: sale.Id,
+                ActorUserId: currentActor.UserId ?? Guid.Empty,
+                ActorUserName: actorName,
+                ActorRole: currentActor.EffectiveRole));
+
+            if (!cancelResult.Cancelled)
+            {
+                return;
             }
-            entity.SetStatus(SaleStatus.Cancelled);
-            await OperationsDb.SaveChangesAsync();
-            await using var coreDb = await CoreDbFactory.CreateDbContextAsync();
-            coreDb.AuditLogs.Add(AuditLog.Create(
-                module: "Sales",
-                entityName: nameof(Sale),
-                entityId: entity.Id.ToString(),
-                action: AuditActions.Update,
-                details: $"Invoice {entity.InvoiceNumber} cancelled - stock restored"));
-            await coreDb.SaveChangesAsync();
-            message = $"Invoice {entity.InvoiceNumber} Cancelled Successfully â€” stock restored.";
+
+            message = $"Invoice {cancelResult.InvoiceNumber} Cancelled Successfully — stock restored.";
             await LoadRecentSales();
             await OpenInvoicePreview(sale);
         }
