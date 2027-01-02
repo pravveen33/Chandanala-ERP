@@ -2,6 +2,7 @@ using Chandanala.ERP.Application.Administration.UserManagement;
 using Chandanala.ERP.Application.AiFabric;
 using Chandanala.ERP.Application.Common.Behaviors;
 using Chandanala.ERP.Application.Compliance.Dispensing;
+using Chandanala.ERP.Application.Compliance.Gst;
 using Chandanala.ERP.Application.Compliance.Registers;
 using Chandanala.ERP.Application.Core.ModuleToggles;
 using Chandanala.ERP.Application.Core.Organization;
@@ -73,6 +74,8 @@ public static class DependencyInjection
         services.AddScoped<IDispensingValidationService, DispensingValidationService>();
         services.AddScoped<IStatutoryRegisterWriter, StatutoryRegisterWriter>();
         services.AddScoped<IStatutoryRegisterQueryService, StatutoryRegisterQueryService>();
+        services.AddScoped<IScheduleRegisterExporter, ScheduleRegisterExporter>();
+        services.AddScoped<IGstr1Exporter, Gstr1Exporter>();
         services.AddScoped<IModuleToggleService, ModuleToggleService>();
         services.AddScoped<IOrganizationProfileService, OrganizationProfileService>();
         services.AddScoped<IPrintConfigurationService, PrintConfigurationService>();
