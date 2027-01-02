@@ -84,7 +84,7 @@ public sealed class InvoiceNumberGenerator : IInvoiceNumberGenerator
 
         if (shouldClose)
         {
-            await connection.OpenAsync(cancellationToken);
+            await _operationsDb.Database.OpenConnectionAsync(cancellationToken);
         }
 
         try
