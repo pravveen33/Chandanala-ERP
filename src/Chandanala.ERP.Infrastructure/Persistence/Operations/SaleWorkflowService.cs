@@ -84,6 +84,19 @@ public sealed class SaleWorkflowService : ISaleWorkflowService
         // Authoritative server-side decimal math verification (never trust UI-submitted totals)
         var verified = SaleMathVerifier.RecomputeAndValidate(command);
 
+        IReadOnlyList<NormalizedSalePaymentLeg>? normalizedPayments = null;
+        var effectivePaymentMode = command.PaymentMode;
+        if (command.Payments is { Count: > 0 })
+        {
+            normalizedPayments = SplitPaymentValidator.ValidateAndNormalize(
+                command.Payments,
+                verified.GrandTotal,
+                command.CustomerId);
+            effectivePaymentMode = normalizedPayments.Count == 1
+                ? normalizedPayments[0].TenderMode
+                : "Split";
+        }
+
         await using var operationsDb = await _operationsDbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
         await using var coreDb = await _coreDbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
 
@@ -122,7 +135,7 @@ public sealed class SaleWorkflowService : ISaleWorkflowService
                 gstAmount: verified.GstAmount,
                 roundOff: verified.RoundOff,
                 grandTotal: verified.GrandTotal,
-                paymentMode: command.PaymentMode,
+                paymentMode: effectivePaymentMode,
                 customerName: command.CustomerName,
                 customerPhone: string.IsNullOrWhiteSpace(command.CustomerMobile) ? null : command.CustomerMobile.Trim(),
                 doctorName: string.IsNullOrWhiteSpace(command.DoctorName) ? null : command.DoctorName.Trim(),
@@ -130,6 +143,20 @@ public sealed class SaleWorkflowService : ISaleWorkflowService
                 idempotencyKey: command.IdempotencyKey);
 
             operationsDb.Sales.Add(sale);
+
+            if (normalizedPayments is not null)
+            {
+                foreach (var leg in normalizedPayments)
+                {
+                    operationsDb.SalePayments.Add(SalePayment.Create(
+                        saleId: sale.Id,
+                        tenderMode: leg.TenderMode,
+                        amount: leg.Amount,
+                        tenderedAmount: leg.TenderedAmount,
+                        referenceNo: leg.ReferenceNo,
+                        createdUtc: utcNow));
+                }
+            }
 
             for (var i = 0; i < command.Lines.Count; i++)
             {
@@ -274,7 +301,9 @@ public sealed class SaleWorkflowService : ISaleWorkflowService
                 RoundOff: completedSale.RoundOff,
                 GrandTotal: completedSale.GrandTotal,
                 PaymentMode: completedSale.PaymentMode,
-                PostedBy: pharmacistDisplayName), ct).ConfigureAwait(false);
+                PostedBy: pharmacistDisplayName,
+                CustomerId: command.CustomerId,
+                Payments: command.Payments), ct).ConfigureAwait(false);
             journalEntryId = posting.JournalEntryId;
         }
         catch (Exception glEx)

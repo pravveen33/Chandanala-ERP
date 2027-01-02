@@ -8,6 +8,7 @@ public interface IOperationsDbContext
     DbSet<StockTransaction> StockTransactions { get; }
     DbSet<Sale> Sales { get; }
     DbSet<SaleItem> SaleItems { get; }
+    DbSet<SalePayment> SalePayments { get; }
     DbSet<StockAdjustment> StockAdjustments { get; }
     DbSet<InvoiceSequence> InvoiceSequences { get; }
     DbSet<SalesReturn> SalesReturns { get; }

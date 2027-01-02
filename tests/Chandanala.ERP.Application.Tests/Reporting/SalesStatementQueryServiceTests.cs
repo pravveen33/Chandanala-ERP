@@ -163,6 +163,7 @@ public sealed class SalesStatementQueryServiceTests
         public DbSet<InvoiceSequence> InvoiceSequences { get; } = new InMemoryDbSet<InvoiceSequence>();
         public DbSet<SalesReturn> SalesReturns { get; } = new InMemoryDbSet<SalesReturn>();
         public DbSet<SalesReturnItem> SalesReturnItems { get; } = new InMemoryDbSet<SalesReturnItem>();
+        public DbSet<SalePayment> SalePayments { get; } = new InMemoryDbSet<SalePayment>();
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }
 
