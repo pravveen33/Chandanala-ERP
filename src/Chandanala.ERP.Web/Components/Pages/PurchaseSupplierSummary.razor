@@ -1,0 +1,215 @@
+@page "/reports/purchases/supplier-summary"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@using System.Globalization
+@using Chandanala.ERP.Application.Reporting.Purchases
+
+@inject IPurchaseSummaryQueryService PurchaseSummaryService
+@inject TimeProvider TimeProvider
+
+<PageTitle>Supplier Purchase Summary — Shaarada Pharmacy</PageTitle>
+
+<div class="ps-shell">
+    <header class="ps-header">
+        <div>
+            <h1 class="ps-title">Supplier-wise Purchase Summary</h1>
+            <div class="ps-muted small">Gross Purchases − Regular Returns − Expiry Debit Notes = Net Purchases (exact paisa)</div>
+        </div>
+        <a class="btn btn-sm btn-outline-primary"
+           href="@BuildCsvDataUri()"
+           download="@GetCsvFileName()">
+            Export CSV
+        </a>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger py-1 px-2 mb-1 small" role="alert">@errorMessage</div>
+    }
+
+    <section class="ps-filter-card" aria-label="Purchase summary filters">
+        <div class="ps-filter-grid">
+            <div>
+                <label class="form-label small fw-semibold mb-1" for="psGroupBy">Period Mode</label>
+                <select id="psGroupBy" class="form-select form-select-sm" @bind="groupBy">
+                    <option value="@PurchaseSummaryGroupBy.DayWise">Day-wise</option>
+                    <option value="@PurchaseSummaryGroupBy.Monthly">Monthly</option>
+                    <option value="@PurchaseSummaryGroupBy.YearWise">Year-wise</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1" for="psYearBasis">Year Basis</label>
+                <select id="psYearBasis"
+                        class="form-select form-select-sm"
+                        disabled="@(groupBy != PurchaseSummaryGroupBy.YearWise)"
+                        @bind="yearBasis">
+                    <option value="@PurchaseSummaryYearBasis.FinancialYear">Financial Year (Apr–Mar)</option>
+                    <option value="@PurchaseSummaryYearBasis.CalendarYear">Calendar Year (Jan–Dec)</option>
+                </select>
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1" for="psFromDate">From Date</label>
+                <input id="psFromDate" type="date" class="form-control form-control-sm" @bind="fromDate" />
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1" for="psToDate">To Date</label>
+                <input id="psToDate" type="date" class="form-control form-control-sm" @bind="toDate" />
+            </div>
+            <div>
+                <label class="form-label small fw-semibold mb-1" for="psSupplier">Supplier</label>
+                <select id="psSupplier" class="form-select form-select-sm" @bind="selectedSupplierIdString">
+                    <option value="">All Suppliers</option>
+                    @foreach (var s in suppliers)
+                    {
+                        <option value="@s.SupplierId.ToString("D")">@s.SupplierName</option>
+                    }
+                </select>
+            </div>
+            <div class="d-flex align-items-end">
+                <button type="button"
+                        class="btn btn-sm btn-primary w-100"
+                        disabled="@isLoading"
+                        @onclick="LoadAsync">
+                    @(isLoading ? "Loading..." : "Apply")
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section class="ps-table-card" aria-label="Purchase summary results">
+        <table class="table table-sm table-bordered mb-0 ps-table">
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    <th>Supplier</th>
+                    <th class="text-end">Bills</th>
+                    <th class="text-end">Gross Total</th>
+                    <th class="text-end">Ret #</th>
+                    <th class="text-end">Returns</th>
+                    <th class="text-end">Exp #</th>
+                    <th class="text-end">Expiry Notes</th>
+                    <th class="text-end">Net Taxable</th>
+                    <th class="text-end">Net CGST</th>
+                    <th class="text-end">Net SGST</th>
+                    <th class="text-end">Net IGST</th>
+                    <th class="text-end">Net Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (isLoading)
+                {
+                    <tr><td colspan="13" class="text-center ps-muted py-4">Loading purchase summary...</td></tr>
+                }
+                else if (rows.Count == 0)
+                {
+                    <tr><td colspan="13" class="text-center ps-muted py-4">No posted purchase movements match the selected filters.</td></tr>
+                }
+                else
+                {
+                    @foreach (var row in rows)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@row.PeriodLabel</td>
+                            <td>@row.SupplierName</td>
+                            <td class="text-end">@row.PurchaseBillCount</td>
+                            <td class="text-end">@row.GrossTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.ReturnNoteCount</td>
+                            <td class="text-end">@row.ReturnTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.ExpiryNoteCount</td>
+                            <td class="text-end">@row.ExpiryTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.NetTaxable.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.NetCgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.NetSgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end">@row.NetIgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                            <td class="text-end fw-semibold">@row.NetTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                        </tr>
+                    }
+                }
+            </tbody>
+            <tfoot>
+                <tr class="ps-totals-row">
+                    <td colspan="2">Totals</td>
+                    <td class="text-end">@totals.PurchaseBillCount</td>
+                    <td class="text-end">@totals.GrossTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.ReturnNoteCount</td>
+                    <td class="text-end">@totals.ReturnTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.ExpiryNoteCount</td>
+                    <td class="text-end">@totals.ExpiryTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.NetTaxable.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.NetCgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.NetSgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.NetIgst.ToString("N2", CultureInfo.InvariantCulture)</td>
+                    <td class="text-end">@totals.NetTotal.ToString("N2", CultureInfo.InvariantCulture)</td>
+                </tr>
+            </tfoot>
+        </table>
+    </section>
+</div>
+
+@code {
+    private PurchaseSummaryGroupBy groupBy = PurchaseSummaryGroupBy.DayWise;
+    private PurchaseSummaryYearBasis yearBasis = PurchaseSummaryYearBasis.FinancialYear;
+    private DateOnly? fromDate;
+    private DateOnly? toDate;
+    private string selectedSupplierIdString = string.Empty;
+    private bool isLoading;
+    private string? errorMessage;
+
+    private IReadOnlyList<PurchaseSupplierOption> suppliers = [];
+    private IReadOnlyList<PurchaseSummaryRow> rows = [];
+    private PurchaseSummaryTotals totals = new(0, 0m, 0, 0m, 0, 0m, 0m, 0m, 0m, 0m, 0m);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+        fromDate = today.AddDays(-30);
+        toDate = today;
+
+        try
+        {
+            suppliers = await PurchaseSummaryService.GetSuppliersAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load supplier filter: {ex.Message}";
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        errorMessage = null;
+        isLoading = true;
+        try
+        {
+            Guid? supplierId = Guid.TryParse(selectedSupplierIdString, out var parsed) ? parsed : null;
+            rows = await PurchaseSummaryService.GetSummaryAsync(new PurchaseSummaryFilter(
+                FromDate: fromDate,
+                ToDate: toDate,
+                SupplierId: supplierId,
+                GroupBy: groupBy,
+                YearBasis: yearBasis));
+            totals = PurchaseSummaryAggregator.ComputeTotals(rows);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to load purchase summary: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private string BuildCsvDataUri()
+    {
+        var csv = PurchaseSummaryAggregator.ExportToCsv(rows);
+        return $"data:text/csv;charset=utf-8,{Uri.EscapeDataString(csv)}";
+    }
+
+    private string GetCsvFileName() =>
+        $"purchase-summary-{groupBy.ToString().ToLowerInvariant()}-{DateTime.UtcNow:yyyyMMdd}.csv";
+}

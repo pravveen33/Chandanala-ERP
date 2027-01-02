@@ -1,0 +1,92 @@
+.ps-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    height: calc(100vh - 4rem);
+    max-height: 768px;
+    padding: 0.5rem 0.75rem;
+    color: var(--color-text-primary);
+}
+
+.ps-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ps-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--color-brand-primary);
+}
+
+.ps-muted {
+    color: var(--color-text-muted);
+}
+
+.ps-filter-card,
+.ps-table-card {
+    background-color: var(--color-surface-card);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+}
+
+.ps-filter-card {
+    padding: 0.55rem 0.7rem;
+}
+
+.ps-filter-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr 0.9fr 0.9fr 1.4fr 0.6fr;
+    gap: 0.45rem;
+}
+
+.ps-table-card {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.ps-table {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-subtle);
+}
+
+.ps-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
+    font-size: 0.78rem;
+}
+
+.ps-table tbody td {
+    font-size: 0.8rem;
+    vertical-align: middle;
+}
+
+.ps-totals-row td {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background-color: var(--color-surface-muted);
+    color: var(--color-text-primary);
+    font-weight: 700;
+    font-size: 0.82rem;
+    border-top: 2px solid var(--color-border-subtle);
+}
+
+.ps-shell :focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 1px;
+}
+
+@media (max-width: 1200px) {
+    .ps-filter-grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
