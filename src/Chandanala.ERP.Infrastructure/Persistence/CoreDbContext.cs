@@ -29,6 +29,7 @@ public sealed class CoreDbContext : DbContext, ICoreDbContext
     public DbSet<PrintConfiguration> PrintConfigurations => Set<PrintConfiguration>();
     public DbSet<PrinterProfile> PrinterProfiles => Set<PrinterProfile>();
     public DbSet<OrganizationProfile> OrganizationProfiles => Set<OrganizationProfile>();
+    public DbSet<StoreSettings> StoreSettings => Set<StoreSettings>();
     public DbSet<ExternalEntityReference> ExternalEntityReferences => Set<ExternalEntityReference>();
     public DbSet<MdmReconciliationException> MdmReconciliationExceptions => Set<MdmReconciliationException>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -45,6 +46,7 @@ public sealed class CoreDbContext : DbContext, ICoreDbContext
         modelBuilder.ApplyConfiguration(new PrintConfigurationConfiguration());
         modelBuilder.ApplyConfiguration(new PrinterProfileConfiguration());
         modelBuilder.ApplyConfiguration(new OrganizationProfileConfiguration());
+        modelBuilder.ApplyConfiguration(new StoreSettingsConfiguration());
         modelBuilder.ApplyConfiguration(new ExternalEntityReferenceConfiguration());
         modelBuilder.ApplyConfiguration(new MdmReconciliationExceptionConfiguration());
     }

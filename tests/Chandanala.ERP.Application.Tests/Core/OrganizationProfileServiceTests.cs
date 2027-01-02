@@ -164,6 +164,7 @@ public sealed class OrganizationProfileServiceTests
         public DbSet<ModuleToggleAuditLog> ModuleToggleAuditLogs => new AsyncInMemoryDbSet<ModuleToggleAuditLog>([]);
         public DbSet<PrintConfiguration> PrintConfigurations => new AsyncInMemoryDbSet<PrintConfiguration>([]);
         public DbSet<PrinterProfile> PrinterProfiles => new AsyncInMemoryDbSet<PrinterProfile>([]);
+        public DbSet<StoreSettings> StoreSettings => new AsyncInMemoryDbSet<StoreSettings>([]);
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }

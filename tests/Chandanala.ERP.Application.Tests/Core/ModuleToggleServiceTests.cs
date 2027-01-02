@@ -191,6 +191,7 @@ public sealed class ModuleToggleServiceTests
         public DbSet<PrintConfiguration> PrintConfigurations { get; } = new InMemoryDbSet<PrintConfiguration>();
         public DbSet<PrinterProfile> PrinterProfiles { get; } = new InMemoryDbSet<PrinterProfile>();
         public DbSet<OrganizationProfile> OrganizationProfiles { get; } = new InMemoryDbSet<OrganizationProfile>();
+        public DbSet<StoreSettings> StoreSettings { get; } = new InMemoryDbSet<StoreSettings>();
 
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => Task.FromResult(1);
     }

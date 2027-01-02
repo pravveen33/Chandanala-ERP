@@ -16,5 +16,6 @@ public interface ICoreDbContext
     DbSet<PrintConfiguration> PrintConfigurations { get; }
     DbSet<PrinterProfile> PrinterProfiles { get; }
     DbSet<OrganizationProfile> OrganizationProfiles { get; }
+    DbSet<StoreSettings> StoreSettings { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
