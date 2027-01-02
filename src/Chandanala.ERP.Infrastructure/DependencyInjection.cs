@@ -1,12 +1,14 @@
 using Chandanala.ERP.Application.Abstractions.Services;
 using Chandanala.ERP.Application.Common.Interfaces;
 using Chandanala.ERP.Application.Common.Interfaces.Persistence;
+using Chandanala.ERP.Application.Compliance.Gst;
 using Chandanala.ERP.Application.Core.Settings;
 using Chandanala.ERP.Application.DocIntel;
 using Chandanala.ERP.Application.Finance.Services;
 using Chandanala.ERP.Application.Mdm;
 using Chandanala.ERP.Application.Medicines.Services;
 using Chandanala.ERP.Application.Operations.Sales;
+using Chandanala.ERP.Infrastructure.Compliance.Gst;
 using Chandanala.ERP.Infrastructure.DocIntel;
 using Chandanala.ERP.Infrastructure.Persistence;
 using Chandanala.ERP.Infrastructure.Persistence.Core;
@@ -43,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IStoreSettingsAtomicStore, CoreDbStoreSettingsAtomicStore>();
         services.AddScoped<IStoreSettingsService, StoreSettingsService>();
         services.AddScoped<IWholesaleReceivablesAgingQueryService, WholesaleReceivablesAgingQueryService>();
+        services.AddScoped<IGstr1ReportService, Gstr1ReportService>();
         services.AddSingleton<IDocumentStorageService, LocalDocumentStorageService>();
         return services;
     }
