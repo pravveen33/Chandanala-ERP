@@ -240,6 +240,49 @@ public sealed class Naps2ScannerBridgeClientTests
     }
 
     [Theory]
+    [InlineData("a5", "a5")]
+    [InlineData("A5", "a5")]
+    [InlineData(" a5 ", "a5")]
+    [InlineData("a4", "a4")]
+    [InlineData("letter", "letter")]
+    [InlineData("legal", "legal")]
+    [InlineData("invalid", "a4")]
+    public void BuildScanArguments_NormalizesPageSize(string inputPageSize, string expectedPageSize)
+    {
+        var defaults = new Naps2ScannerOptions
+        {
+            DeviceDriver = "wia",
+            DeviceName = "EPSON L3250 Series",
+            Source = "glass",
+            Dpi = 300,
+            BitDepth = "gray"
+        };
+
+        var overrideOpts = new ScannerScanOptions(
+            DeviceName: "EPSON L3250 Series",
+            DeviceDriver: "wia",
+            Source: "glass",
+            Dpi: 300,
+            BitDepth: "gray",
+            PageSize: inputPageSize);
+
+        var args = Naps2ScannerBridgeClient.BuildScanArguments(defaults, @"C:\Temp\pagesize.pdf", overrideOpts);
+
+        Assert.Equal(
+            [
+                "-o", @"C:\Temp\pagesize.pdf",
+                "--driver", "wia",
+                "--device", "EPSON L3250 Series",
+                "--source", "glass",
+                "--dpi", "300",
+                "--bitdepth", "gray",
+                "--pagesize", expectedPageSize,
+                "--force"
+            ],
+            args);
+    }
+
+    [Theory]
     [InlineData("wia", "wia")]
     [InlineData("escl", "escl")]
     [InlineData("twain", "twain")]

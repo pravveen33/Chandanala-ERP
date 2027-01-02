@@ -44,6 +44,7 @@ public sealed class Naps2ScannerBridgeClient : IScannerBridgeClient
     private static readonly HashSet<string> AllowedPageSizes = new(StringComparer.OrdinalIgnoreCase)
     {
         "a4",
+        "a5",
         "letter",
         "legal"
     };
