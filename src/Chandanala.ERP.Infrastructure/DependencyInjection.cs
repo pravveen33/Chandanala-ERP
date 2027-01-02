@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IMdmIngestionStateStore, PostgresMdmIngestionStateStore>();
         services.AddScoped<IRaintechOperationalPromotionStore, PostgresRaintechOperationalPromotionStore>();
         services.AddScoped<IWholesaleBatchReservationService, WholesaleBatchReservationService>();
+        services.AddScoped<ISaleWorkflowService, SaleWorkflowService>();
         services.AddScoped<IWholesaleReceivablesAgingQueryService, WholesaleReceivablesAgingQueryService>();
         services.AddSingleton<IDocumentStorageService, LocalDocumentStorageService>();
         return services;
