@@ -17,6 +17,8 @@ jobs:
     steps:
 
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -54,3 +56,138 @@ jobs:
         run: dotnet build "CHANDANALA-CORE.slnx" --no-restore
       - name: Verify Structural Invariants (ENG-INVARIANTS-001)
         run: pwsh -NoProfile -File "./scripts/verify-invariants.ps1"
+
+      - name: Static Policy Guardrails (diff-scoped)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          function Get-ChangedFiles {
+            if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:GITHUB_BASE_REF) {
+              $baseRef = "origin/$($env:GITHUB_BASE_REF)"
+              git rev-parse --verify $baseRef *> $null
+              if ($LASTEXITCODE -eq 0) {
+                return @(git diff --name-only --diff-filter=ACMR "$baseRef...HEAD")
+              }
+            }
+            git rev-parse --verify HEAD~1 *> $null
+            if ($LASTEXITCODE -eq 0) {
+              return @(git diff --name-only --diff-filter=ACMR "HEAD~1...HEAD")
+            }
+            return @(git ls-files)
+          }
+
+          $changedFiles = Get-ChangedFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
+          if (-not $changedFiles -or $changedFiles.Count -eq 0) {
+            Write-Host "No changed files to inspect for static policy guardrails."
+            exit 0
+          }
+
+          $violations = [System.Collections.Generic.List[string]]::new()
+
+          $bomExts = @('.cs', '.razor', '.css', '.sql', '.md', '.yml', '.yaml', '.ps1')
+          $razorForbiddenPattern = '@inject\s+(AppDbContext|CoreDbContext|OperationsDbContext)\b|\bSaveChanges(Async)?\b'
+          $financialPathPattern = '(?i)(^|/)(Finance|Pos|Sales|Purchases|Procurement|Compliance|Reporting|Gst|Billing|Ledger|Payments)(/|$)'
+          $floatDoublePattern = '\b(float|double)\b'
+
+          foreach ($file in $changedFiles) {
+            $ext = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
+            $normalizedPath = $file -replace '\\', '/'
+
+            if ($bomExts -contains $ext) {
+              $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $file).Path)
+              if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) {
+                $violations.Add("[UTF8-BOM] ${normalizedPath}: file starts with UTF-8 BOM (0xEF 0xBB 0xBF). Re-save as UTF-8 without BOM.")
+              }
+            }
+
+            if ($ext -eq '.razor') {
+              $lines = [System.IO.File]::ReadAllLines((Resolve-Path -LiteralPath $file).Path)
+              for ($i = 0; $i -lt $lines.Count; $i++) {
+                if ($lines[$i] -match $razorForbiddenPattern) {
+                  $violations.Add("[RAZOR-GUARDRAIL] ${normalizedPath}:$($i + 1): forbidden DbContext injection or SaveChanges call in Razor component.")
+                }
+              }
+            }
+
+            if ($ext -eq '.cs' -and $normalizedPath -notmatch '(?i)(^|/)tests/' -and $normalizedPath -match $financialPathPattern) {
+              $lines = [System.IO.File]::ReadAllLines((Resolve-Path -LiteralPath $file).Path)
+              for ($i = 0; $i -lt $lines.Count; $i++) {
+                $line = $lines[$i]
+                if ($line -match '^\s*//') { continue }
+                if ($line -match $floatDoublePattern) {
+                  $violations.Add("[DECIMAL-ONLY] ${normalizedPath}:$($i + 1): avoid float/double in financial/POS/compliance/reporting code; use decimal.")
+                }
+              }
+            }
+          }
+
+          if ($violations.Count -gt 0) {
+            $violations | ForEach-Object { Write-Host $_ }
+            Write-Host "Static policy guardrails failed with $($violations.Count) violation(s)."
+            exit 1
+          }
+
+          Write-Host "Static policy guardrails passed ($($changedFiles.Count) file(s) checked)."
+
+      - name: SQL Migration Static Checks (diff-scoped)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          function Get-ChangedMigrationFiles {
+            if ($env:GITHUB_EVENT_NAME -eq 'pull_request' -and $env:GITHUB_BASE_REF) {
+              $baseRef = "origin/$($env:GITHUB_BASE_REF)"
+              git rev-parse --verify $baseRef *> $null
+              if ($LASTEXITCODE -eq 0) {
+                return @(git diff --name-only --diff-filter=ACMR "$baseRef...HEAD" -- 'scripts/migrations/*.sql')
+              }
+            }
+            git rev-parse --verify HEAD~1 *> $null
+            if ($LASTEXITCODE -eq 0) {
+              return @(git diff --name-only --diff-filter=ACMR "HEAD~1...HEAD" -- 'scripts/migrations/*.sql')
+            }
+            return @(git ls-files 'scripts/migrations/*.sql')
+          }
+
+          $sqlFiles = Get-ChangedMigrationFiles | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
+          if (-not $sqlFiles -or $sqlFiles.Count -eq 0) {
+            Write-Host "No changed scripts/migrations/*.sql files to inspect."
+            exit 0
+          }
+
+          $violations = [System.Collections.Generic.List[string]]::new()
+
+          foreach ($file in $sqlFiles) {
+            $normalizedPath = $file -replace '\\', '/'
+            $content = [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $file).Path)
+
+            if ($content -notmatch '(?im)^\s*BEGIN\s*;') {
+              $violations.Add("[SQL-TX] ${normalizedPath}: missing transaction start 'BEGIN;'. Wrap migration DDL in BEGIN; ... COMMIT;.")
+            }
+            if ($content -notmatch '(?im)^\s*COMMIT\s*;') {
+              $violations.Add("[SQL-TX] ${normalizedPath}: missing transaction end 'COMMIT;'. Wrap migration DDL in BEGIN; ... COMMIT;.")
+            }
+
+            $viewMatches = [regex]::Matches($content, '(?is)\bCREATE\s+(?:OR\s+REPLACE\s+)?VIEW\b[^;]*;')
+            foreach ($vm in $viewMatches) {
+              if ($vm.Value -notmatch '(?is)\bsecurity_invoker\s*=\s*true\b') {
+                $violations.Add("[SQL-VIEW-RLS] ${normalizedPath}: CREATE VIEW must include WITH (security_invoker = true) so tenant RLS is enforced.")
+              }
+            }
+
+            $tableMatches = [regex]::Matches($content, '(?is)\bCREATE\s+TABLE\b[^;]*;')
+            foreach ($tm in $tableMatches) {
+              if ($tm.Value -match '(?is)\btenant_id\b' -and $content -notmatch '(?is)\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b') {
+                $violations.Add("[SQL-TABLE-RLS] ${normalizedPath}: CREATE TABLE defines tenant_id but migration does not enable FORCE ROW LEVEL SECURITY.")
+              }
+            }
+          }
+
+          if ($violations.Count -gt 0) {
+            $violations | ForEach-Object { Write-Host $_ }
+            Write-Host "SQL migration static checks failed with $($violations.Count) violation(s)."
+            exit 1
+          }
+
+          Write-Host "SQL migration static checks passed ($($sqlFiles.Count) file(s) checked)."
