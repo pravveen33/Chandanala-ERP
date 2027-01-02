@@ -1,0 +1,390 @@
+@page "/pos/retail"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Components.Web
+@using Chandanala.ERP.Application.Core.Settings
+@using Chandanala.ERP.Application.Operations.Sales
+
+@inject IStoreSettingsService StoreSettingsService
+@inject ISaleWorkflowService SaleWorkflowService
+@inject IStoreSettingsActorAccessor ActorAccessor
+
+<PageTitle>Retail POS — Shaarada Pharmacy</PageTitle>
+
+<div class="pos-shell" tabindex="0" @onkeydown="HandleKeyDown">
+    <header class="pos-header">
+        <div class="pos-title-group">
+            <h1 class="pos-title">Retail POS</h1>
+            <span class="badge @(state.QuickAddEnabled ? "bg-success" : "bg-secondary") pos-badge">
+                @(state.QuickAddEnabled ? "Quick-add (/add) enabled" : RetailPosState.QuickAddDisabledMessage)
+            </span>
+        </div>
+        <div class="pos-header-meta">
+            @if (!state.QuickAddEnabled)
+            {
+                <span class="pos-hint">
+                    Read-only toggle ·
+                    <a href="/settings/store">Store Settings</a> (Admin/Pharmacist only)
+                </span>
+            }
+            <button type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    @onclick="() => showClearConfirm = true">
+                Clear (F9)
+            </button>
+        </div>
+    </header>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger py-1 px-2 mb-1 small" role="alert">@errorMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(statusMessage))
+    {
+        <div class="alert alert-success py-1 px-2 mb-1 small" role="status">@statusMessage</div>
+    }
+
+    @if (showClearConfirm)
+    {
+        <div class="alert alert-warning py-1 px-2 mb-1 small d-flex align-items-center justify-content-between" role="alertdialog">
+            <span>Clear current retail draft?</span>
+            <span class="d-flex gap-2">
+                <button type="button" class="btn btn-danger btn-sm py-0" @onclick="ConfirmClearDraft">Yes, Clear</button>
+                <button type="button" class="btn btn-secondary btn-sm py-0" @onclick="() => showClearConfirm = false">Cancel (Esc)</button>
+            </span>
+        </div>
+    }
+
+    <div class="pos-toolbar">
+        <div class="pos-field pos-field-search">
+            <label for="posSearchInput">Search Item (F2)</label>
+            <input id="posSearchInput"
+                   @ref="searchInputRef"
+                   type="text"
+                   class="form-control form-control-sm"
+                   placeholder="Medicine / barcode / batch..."
+                   @bind="searchQuery"
+                   @bind:event="oninput" />
+        </div>
+
+        <div class="pos-field pos-field-quickadd">
+            <label for="posQuickAddInput">Quick Add /add (F4)</label>
+            <div class="input-group input-group-sm">
+                <input id="posQuickAddInput"
+                       @ref="quickAddInputRef"
+                       type="text"
+                       class="form-control form-control-sm"
+                       placeholder="@(state.QuickAddEnabled ? "/add ITEM QTY" : "Disabled in Store Settings")"
+                       disabled="@(!state.QuickAddEnabled)"
+                       @bind="quickAddInput"
+                       @onkeydown="HandleQuickAddKeyDown" />
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        disabled="@(!state.QuickAddEnabled)"
+                        @onclick="SubmitQuickAdd">
+                    Run
+                </button>
+            </div>
+        </div>
+
+        <div class="pos-field pos-field-customer">
+            <label for="posCustomerName">Customer</label>
+            <input id="posCustomerName"
+                   type="text"
+                   class="form-control form-control-sm"
+                   @bind="state.CustomerName" />
+        </div>
+
+        <div class="pos-field pos-field-mobile">
+            <label for="posCustomerMobile">Mobile</label>
+            <input id="posCustomerMobile"
+                   type="text"
+                   class="form-control form-control-sm"
+                   maxlength="15"
+                   @bind="state.CustomerMobile" />
+        </div>
+    </div>
+
+    <div class="pos-main">
+        <section class="pos-grid-panel" aria-label="Bill line items">
+            <table class="table table-sm table-bordered mb-0 pos-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Item</th>
+                        <th>Batch</th>
+                        <th class="text-end">Qty</th>
+                        <th class="text-end">Rate</th>
+                        <th class="text-end">Disc</th>
+                        <th class="text-end">GST %</th>
+                        <th class="text-end">Net</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (state.Lines.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">
+                                No items added. Press <strong>F2</strong> to search.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @for (var i = 0; i < state.Lines.Count; i++)
+                        {
+                            var idx = i;
+                            var line = state.Lines[idx];
+                            <tr>
+                                <td>@(idx + 1)</td>
+                                <td>@line.MedicineName</td>
+                                <td>@line.BatchNo</td>
+                                <td class="text-end">@line.Quantity</td>
+                                <td class="text-end">@line.Rate.ToString("N2")</td>
+                                <td class="text-end">@line.DiscountAmount.ToString("N2")</td>
+                                <td class="text-end">@line.GstPercent.ToString("N2")</td>
+                                <td class="text-end fw-semibold">@line.NetAmount.ToString("N2")</td>
+                                <td class="text-center">
+                                    <button type="button"
+                                            class="btn btn-link btn-sm text-danger p-0"
+                                            aria-label="Remove line @(idx + 1)"
+                                            @onclick="() => state.Lines.RemoveAt(idx)">
+                                        ×
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <aside class="pos-side-panel" aria-label="Totals and split payments">
+            <div class="pos-totals-card">
+                <div class="pos-total-row">
+                    <span>Subtotal</span>
+                    <span>@state.Subtotal.ToString("N2")</span>
+                </div>
+                <div class="pos-total-row">
+                    <span>GST</span>
+                    <span>@state.GstTotal.ToString("N2")</span>
+                </div>
+                <div class="pos-total-row">
+                    <span>Round-Off</span>
+                    <span>@state.RoundOff.ToString("N2")</span>
+                </div>
+                <div class="pos-total-row pos-net-row">
+                    <span>Net Payable</span>
+                    <span>@state.NetPayable.ToString("N2")</span>
+                </div>
+                <div class="pos-total-row">
+                    <span>Paid Total</span>
+                    <span>@state.PaidTotal.ToString("N2")</span>
+                </div>
+                <div class="pos-total-row @(state.BalanceRemaining == 0m ? "text-success" : "text-danger") fw-semibold">
+                    <span>Balance Remaining</span>
+                    <span>@state.BalanceRemaining.ToString("N2")</span>
+                </div>
+            </div>
+
+            <div class="pos-payments-card">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong class="small">Split Payment Legs (F8)</strong>
+                    <button type="button"
+                            @ref="addLegButtonRef"
+                            class="btn btn-outline-secondary btn-sm py-0"
+                            @onclick="() => state.AddPaymentLeg()">
+                        + Leg
+                    </button>
+                </div>
+
+                @for (var i = 0; i < state.PaymentLegs.Count; i++)
+                {
+                    var idx = i;
+                    var leg = state.PaymentLegs[idx];
+                    <div class="pos-leg-row">
+                        <select class="form-select form-select-sm pos-leg-mode"
+                                aria-label="Tender mode @(idx + 1)"
+                                @bind="leg.TenderMode">
+                            <option value="@SplitPaymentValidator.Cash">CASH</option>
+                            <option value="@SplitPaymentValidator.Upi">UPI</option>
+                            <option value="@SplitPaymentValidator.Card">CARD</option>
+                            <option value="@SplitPaymentValidator.Credit">CREDIT</option>
+                        </select>
+                        <input type="number"
+                               step="0.01"
+                               min="0"
+                               class="form-control form-control-sm text-end pos-leg-amount"
+                               aria-label="Tender amount @(idx + 1)"
+                               @bind="leg.Amount" />
+                        @if (leg.TenderMode == SplitPaymentValidator.Upi)
+                        {
+                            <input type="text"
+                                   class="form-control form-control-sm pos-leg-ref"
+                                   placeholder="UTR / Ref"
+                                   maxlength="100"
+                                   @bind="leg.ReferenceNo" />
+                        }
+                        @if (state.PaymentLegs.Count > 1)
+                        {
+                            <button type="button"
+                                    class="btn btn-link btn-sm text-danger p-0"
+                                    aria-label="Remove payment leg @(idx + 1)"
+                                    @onclick="() => state.RemovePaymentLeg(idx)">
+                                ×
+                            </button>
+                        }
+                    </div>
+                }
+
+                @{
+                    var validationError = state.GetValidationError();
+                }
+                @if (validationError is not null)
+                {
+                    <div class="small text-muted mt-1">@validationError</div>
+                }
+
+                <button type="button"
+                        @ref="postButtonRef"
+                        class="btn btn-primary btn-sm w-100 mt-2"
+                        disabled="@(!state.CanCommit || isPosting)"
+                        @onclick="PostBillAsync">
+                    @(isPosting ? "Posting..." : "Post Bill (F10)")
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <footer class="pos-shortcut-bar" aria-label="Keyboard shortcuts">
+        <span><kbd>F2</kbd> Search</span>
+        <span><kbd>F4</kbd> /add</span>
+        <span><kbd>F8</kbd> Payment Leg</span>
+        <span><kbd>F9</kbd> Clear Draft</span>
+        <span><kbd>F10</kbd> Focus Post</span>
+        <span><kbd>Esc</kbd> Cancel</span>
+    </footer>
+</div>
+
+@code {
+    private readonly RetailPosState state = new();
+    private string? searchQuery;
+    private string? quickAddInput;
+    private string? statusMessage;
+    private string? errorMessage;
+    private bool isPosting;
+    private bool showClearConfirm;
+
+    private ElementReference searchInputRef;
+    private ElementReference quickAddInputRef;
+    private ElementReference addLegButtonRef;
+    private ElementReference postButtonRef;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await state.LoadQuickAddSettingAsync(StoreSettingsService);
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "F2":
+                await searchInputRef.FocusAsync();
+                break;
+            case "F4":
+                if (state.QuickAddEnabled)
+                {
+                    await quickAddInputRef.FocusAsync();
+                }
+                else
+                {
+                    errorMessage = "Quick-add (/add) is disabled. Enable it in /settings/store (Admin/Pharmacist only).";
+                }
+                break;
+            case "F8":
+                state.AddPaymentLeg();
+                await addLegButtonRef.FocusAsync();
+                break;
+            case "F9":
+                showClearConfirm = true;
+                break;
+            case "F10":
+                await postButtonRef.FocusAsync();
+                break;
+            case "Escape":
+                showClearConfirm = false;
+                errorMessage = null;
+                break;
+        }
+    }
+
+    private void HandleQuickAddKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            SubmitQuickAdd();
+        }
+    }
+
+    private void SubmitQuickAdd()
+    {
+        errorMessage = null;
+        statusMessage = null;
+        var (accepted, message) = state.TryHandleQuickAddInput(quickAddInput);
+        if (accepted)
+        {
+            statusMessage = message;
+            quickAddInput = null;
+        }
+        else
+        {
+            errorMessage = message;
+        }
+    }
+
+    private void ConfirmClearDraft()
+    {
+        state.ResetDraft();
+        showClearConfirm = false;
+        errorMessage = null;
+        statusMessage = "Draft cleared.";
+    }
+
+    private async Task PostBillAsync()
+    {
+        errorMessage = null;
+        statusMessage = null;
+        isPosting = true;
+
+        try
+        {
+            var actor = await ActorAccessor.GetCurrentActorAsync();
+            var command = state.BuildCompleteSaleCommand(actor);
+            var result = await SaleWorkflowService.CompleteSaleAsync(command);
+            statusMessage = $"Posted invoice {result.InvoiceNumber}.";
+            if (!string.IsNullOrWhiteSpace(result.GlWarning))
+            {
+                errorMessage = result.GlWarning;
+            }
+            else if (!string.IsNullOrWhiteSpace(result.ComplianceWarning))
+            {
+                errorMessage = result.ComplianceWarning;
+            }
+
+            state.ResetDraft();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Unable to post bill: {ex.Message}";
+        }
+        finally
+        {
+            isPosting = false;
+        }
+    }
+}
